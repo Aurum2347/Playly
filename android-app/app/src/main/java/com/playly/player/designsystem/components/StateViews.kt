@@ -1,5 +1,7 @@
 package com.playly.player.designsystem.components
 
+import com.playly.player.designsystem.appear
+import androidx.compose.foundation.border
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -45,12 +47,13 @@ fun EmptyState(
     StateLayout(modifier) {
         Box(
             modifier = Modifier
-                .size(72.dp)
-                .clip(PlaylyTheme.shapes.large)
-                .background(PlaylyTheme.colors.surfaceRaised),
+                .size(80.dp)
+                .clip(PlaylyTheme.shapes.xl)
+                .background(PlaylyTheme.colors.surface)
+                .border(1.dp, PlaylyTheme.colors.border, PlaylyTheme.shapes.xl),
             contentAlignment = Alignment.Center,
         ) {
-            PlaylyIcon(icon, contentDescription = null, tint = PlaylyTheme.colors.textSecondary, size = 32.dp)
+            PlaylyIcon(icon, contentDescription = null, tint = PlaylyTheme.colors.textMuted, size = 36.dp)
         }
         Spacer(Modifier.height(PlaylyTheme.spacing.lg))
         StateTexts(title, message)
@@ -97,6 +100,7 @@ private fun StateLayout(modifier: Modifier, content: @Composable () -> Unit) {
     Column(
         modifier = modifier
             .fillMaxSize()
+            .appear(PlaylyTheme.motion)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = PlaylyTheme.spacing.xxl, vertical = PlaylyTheme.spacing.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,

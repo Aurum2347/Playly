@@ -1,5 +1,11 @@
 package com.playly.player.designsystem.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -46,12 +52,16 @@ fun MediaCard(
     longClickLabel: String? = null,
 ) {
     val colors = PlaylyTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, PlaylyTheme.motion.press(), label = "cardScale")
     val nowPlaying = stringResource(R.string.playback_now_playing)
     Column(
         modifier = modifier
             .width(width + PADDING * 2)
-            .clip(PlaylyTheme.shapes.medium)
-            .combinedClickable(role = Role.Button, onLongClick = onLongClick, onLongClickLabel = longClickLabel, onClick = onClick)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(PlaylyTheme.shapes.card)
+            .combinedClickable(interactionSource = interaction, indication = androidx.compose.foundation.LocalIndication.current, role = Role.Button, onLongClick = onLongClick, onLongClickLabel = longClickLabel, onClick = onClick)
             .semantics(mergeDescendants = true) {
                 if (isActive) stateDescription = nowPlaying
                 if (onLongClick != null && longClickLabel != null) {
@@ -64,7 +74,7 @@ fun MediaCard(
             artwork = artwork,
             size = width,
             placeholderIcon = placeholderIcon,
-            shape = PlaylyTheme.shapes.medium,
+            shape = PlaylyTheme.shapes.small,
             iconSize = 40.dp,
         )
         Spacer(Modifier.height(PlaylyTheme.spacing.xs))
@@ -81,5 +91,5 @@ fun MediaCard(
     }
 }
 
-private val CARD_WIDTH = 136.dp
+private val CARD_WIDTH = 140.dp
 private val PADDING = 4.dp

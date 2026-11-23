@@ -1,7 +1,17 @@
 package com.playly.player.designsystem.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,11 +70,26 @@ fun PlaylyIconButton(
     size: Dp = PlaylyTheme.spacing.minTouch,
 ) {
     val colors = PlaylyTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) ICON_PRESS_SCALE else 1f,
+        animationSpec = PlaylyTheme.motion.press(),
+        label = "iconScale",
+    )
     Box(
         modifier = modifier
             .size(size)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(PlaylyTheme.shapes.pill)
-            .clickable(enabled = enabled, role = Role.Button, onClickLabel = contentDescription, onClick = onClick),
+            .clickable(
+                interactionSource = interaction,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                enabled = enabled,
+                role = Role.Button,
+                onClickLabel = contentDescription,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         PlaylyIcon(icon, contentDescription, tint = if (enabled) tint else colors.textFaint, size = iconSize)
@@ -93,16 +118,26 @@ fun PlaylyButton(
     )
     val (container, content) = when (style) {
         PlaylyButtonStyle.Primary -> colors.accent to colors.onAccent
-        PlaylyButtonStyle.Secondary -> colors.surfaceRaised to colors.textPrimary
+        PlaylyButtonStyle.Secondary -> colors.elementStrong to colors.textPrimary
         PlaylyButtonStyle.Text -> Color.Transparent to colors.textSecondary
-        PlaylyButtonStyle.Danger -> colors.surfaceRaised to colors.danger
+        PlaylyButtonStyle.Danger -> colors.danger.copy(alpha = 0.12f) to colors.danger
+    }
+    val shape = PlaylyTheme.shapes.medium
+    // Desktop .btn: a faint top shine and a hairline border on the quiet styles.
+    val outline = when {
+        style == PlaylyButtonStyle.Text -> null
+        style == PlaylyButtonStyle.Danger -> colors.danger.copy(alpha = 0.2f)
+        style == PlaylyButtonStyle.Secondary || !enabled -> colors.border
+        else -> null
     }
     Row(
         modifier = modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .defaultMinSize(minHeight = PlaylyTheme.spacing.minTouch)
-            .clip(PlaylyTheme.shapes.pill)
-            .background(if (enabled) container else colors.surface)
+            .clip(shape)
+            .background(if (enabled) container else colors.element)
+            .then(if (style != PlaylyButtonStyle.Text) Modifier.background(ButtonShine) else Modifier)
+            .then(if (outline != null) Modifier.border(1.dp, outline, shape) else Modifier)
             .clickable(
                 interactionSource = interaction,
                 indication = androidx.compose.foundation.LocalIndication.current,
@@ -119,6 +154,63 @@ fun PlaylyButton(
         Text(text = text, style = PlaylyTheme.typography.button, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
+
+/**
+ * Round accent play / pause button (desktop: accent circle, overshoot on press). The icon
+ * swaps with a small scale-and-fade, so the state change is felt but never delays the tap.
+ */
+@Composable
+fun PlaylyPlayButton(
+    showPlay: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 56.dp,
+    iconSize: Dp = size * 0.42f,
+    contentDescription: String? = null,
+) {
+    val colors = PlaylyTheme.colors
+    val motion = PlaylyTheme.motion
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) PLAY_PRESS_SCALE else 1f,
+        animationSpec = if (pressed) motion.press() else motion.pop(),
+        label = "playScale",
+    )
+    val label = contentDescription
+        ?: androidx.compose.ui.res.stringResource(if (showPlay) R.string.player_play else R.string.player_pause)
+    Box(
+        modifier = modifier
+            .size(size)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(PlaylyTheme.shapes.pill)
+            .background(colors.accent)
+            .clickable(
+                interactionSource = interaction,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                role = Role.Button,
+                onClickLabel = label,
+                onClick = onClick,
+            )
+            .semantics { this.contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedContent(
+            targetState = showPlay,
+            transitionSpec = {
+                (fadeIn(motion.fade()) + scaleIn(motion.pop(), initialScale = 0.6f)) togetherWith
+                    (fadeOut(motion.fade()) + scaleOut(motion.exit(), targetScale = 0.6f))
+            },
+            label = "playIcon",
+        ) { play ->
+            PlaylyIcon(if (play) R.drawable.ic_play else R.drawable.ic_pause, contentDescription = null, tint = colors.onAccent, size = iconSize)
+        }
+    }
+}
+
+private const val ICON_PRESS_SCALE = 0.9f
+private const val PLAY_PRESS_SCALE = 0.93f
+private val ButtonShine = Brush.verticalGradient(0f to Color(0x0BFFFFFF), 0.7f to Color.Transparent)
 
 /** The Playly brand mark (same artwork as the desktop and launcher icons). Decorative by default. */
 @Composable

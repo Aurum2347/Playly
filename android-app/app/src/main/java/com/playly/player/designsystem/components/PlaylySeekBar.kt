@@ -45,20 +45,36 @@ fun PlaylySeekBar(
     stateDescription: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+) = PlaylySeekBar({ fraction }, onScrub, onSeek, contentDescription, stateDescription, modifier, enabled)
+
+/**
+ * Same bar, but [fraction] is read only while drawing, so a ticking position redraws the bar
+ * without recomposing it.
+ */
+@Composable
+fun PlaylySeekBar(
+    fraction: () -> Float,
+    onScrub: (Float) -> Unit,
+    onSeek: (Float) -> Unit,
+    contentDescription: String,
+    stateDescription: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val colors = PlaylyTheme.colors
     var dragging by remember { mutableStateOf(false) }
+    val trackHeight by animateDpAsState(if (dragging) 6.dp else 4.dp, PlaylyTheme.motion.press(), label = "seekTrack")
     val thumb by animateDpAsState(
-        targetValue = if (dragging) 16.dp else 12.dp,
+        targetValue = if (dragging) 18.dp else 12.dp,
         animationSpec = PlaylyTheme.motion.press(),
         label = "seekThumb",
     )
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val latestScrub by rememberUpdatedState(onScrub)
     val latestSeek by rememberUpdatedState(onSeek)
-    val value = fraction.coerceIn(0f, 1f)
-    val active = if (enabled) colors.textPrimary else colors.textFaint
-    val inactive = colors.surfaceRaised
+    val latestFraction by rememberUpdatedState(fraction)
+    val active = if (enabled) colors.accent else colors.textFaint
+    val inactive = colors.track
 
     fun fractionAt(x: Float, width: Int): Float {
         if (width <= 0) return 0f
@@ -73,7 +89,7 @@ fun PlaylySeekBar(
             .semantics {
                 this.contentDescription = contentDescription
                 this.stateDescription = stateDescription
-                progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f)
+                progressBarRangeInfo = ProgressBarRangeInfo(latestFraction().coerceIn(0f, 1f), 0f..1f)
                 if (enabled) {
                     setProgress { target ->
                         latestSeek(target.coerceIn(0f, 1f))
@@ -112,12 +128,12 @@ fun PlaylySeekBar(
                     },
             )
             .drawBehind {
-                val track = 4.dp.toPx()
+                val track = trackHeight.toPx()
                 val radius = thumb.toPx() / 2
                 val y = size.height / 2
                 val corner = CornerRadius(track / 2)
                 drawRoundRect(inactive, Offset(0f, y - track / 2), Size(size.width, track), corner)
-                val filled = size.width * value
+                val filled = size.width * latestFraction().coerceIn(0f, 1f)
                 val start = if (rtl) size.width - filled else 0f
                 drawRoundRect(active, Offset(start, y - track / 2), Size(filled, track), corner)
                 val x = if (rtl) size.width - filled else filled

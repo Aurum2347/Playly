@@ -1,5 +1,7 @@
 package com.playly.player.data.playlists
 
+import com.playly.player.data.artwork.CoverStore
+import java.io.File
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
@@ -146,6 +148,13 @@ class PlaylistRepository(
         true
     }
 
+    /** Uses a picture the app copied itself ([com.playly.player.data.artwork.CoverStore]): no grant to take. */
+    suspend fun setOwnedCover(id: Long, fileUri: String) = withContext(io) {
+        val old = dao.get(id)?.coverUri
+        dao.updateCover(id, fileUri, clock())
+        if (old != null && old != fileUri) releaseCover(old)
+    }
+
     /** Deletes the playlist and its entries. Tracks and files stay. */
     suspend fun delete(id: Long) = withContext(io) {
         val cover = dao.get(id)?.coverUri
@@ -236,6 +245,10 @@ class PlaylistRepository(
     }
 
     private fun releaseCover(uri: String) {
+        if (CoverStore.isOwned(uri)) {
+            uri.toUri().path?.let { File(it).delete() }
+            return
+        }
         try {
             resolver.releasePersistableUriPermission(uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (_: SecurityException) {

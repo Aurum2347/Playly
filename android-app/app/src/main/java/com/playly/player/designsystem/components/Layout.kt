@@ -2,6 +2,7 @@ package com.playly.player.designsystem.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,11 +19,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,12 +70,13 @@ fun PlaylyTopBar(
     }
 }
 
+/** Small capitals above a group (desktop 11/700 uppercase labels). */
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     Text(
-        text = title,
-        style = PlaylyTheme.typography.caption,
-        color = PlaylyTheme.colors.textMuted,
+        text = title.uppercase(),
+        style = PlaylyTheme.typography.overline,
+        color = PlaylyTheme.colors.textFaint,
         modifier = modifier
             .fillMaxWidth()
             .padding(start = PlaylyTheme.spacing.page, end = PlaylyTheme.spacing.page, top = PlaylyTheme.spacing.xl, bottom = PlaylyTheme.spacing.xs)
@@ -86,15 +84,16 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Grouped block of rows on a raised surface. */
+/** Grouped block of rows on a card (desktop settings card: panel, soft border, radius 14). */
 @Composable
 fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(
         modifier = modifier
             .padding(horizontal = PlaylyTheme.spacing.md)
             .fillMaxWidth()
-            .clip(PlaylyTheme.shapes.medium)
-            .background(PlaylyTheme.colors.surface),
+            .clip(PlaylyTheme.shapes.card)
+            .background(PlaylyTheme.colors.surface)
+            .border(1.dp, PlaylyTheme.colors.borderSoft, PlaylyTheme.shapes.card),
     ) { content() }
 }
 
@@ -155,17 +154,7 @@ fun SettingsSwitchRow(
             }
         }
         // The row handles clicks so the whole line is one accessible switch.
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = colors.onAccent,
-                checkedTrackColor = colors.accent,
-                uncheckedThumbColor = colors.textMuted,
-                uncheckedTrackColor = colors.surfaceRaised,
-                uncheckedBorderColor = colors.textFaint,
-            ),
-        )
+        PlaylySwitch(checked)
     }
 }
 
@@ -176,7 +165,7 @@ fun RowDivider(modifier: Modifier = Modifier) {
             .padding(start = PlaylyTheme.spacing.md)
             .fillMaxWidth()
             .height(1.dp)
-            .background(PlaylyTheme.colors.border),
+            .background(PlaylyTheme.colors.borderFaint),
     )
 }
 
@@ -190,8 +179,9 @@ fun ArtworkPlaceholder(
     Box(
         modifier = modifier
             .size(size)
-            .clip(PlaylyTheme.shapes.small)
-            .background(PlaylyTheme.colors.surfaceRaised),
+            .clip(PlaylyTheme.shapes.xs)
+            .background(PlaylyTheme.colors.surfaceRaised)
+            .border(1.dp, PlaylyTheme.colors.borderSoft, PlaylyTheme.shapes.xs),
         contentAlignment = Alignment.Center,
     ) {
         PlaylyIcon(icon, contentDescription = null, tint = PlaylyTheme.colors.textFaint)
@@ -207,24 +197,11 @@ fun ConfirmDialog(
     onDismiss: () -> Unit,
     dangerous: Boolean = false,
 ) {
-    val colors = PlaylyTheme.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surfaceOverlay,
-        titleContentColor = colors.textPrimary,
-        textContentColor = colors.textSecondary,
-        shape = PlaylyTheme.shapes.large,
-        title = { Text(title, style = PlaylyTheme.typography.sectionTitle) },
-        text = { Text(message, style = PlaylyTheme.typography.body) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(confirmLabel, style = PlaylyTheme.typography.button, color = if (dangerous) colors.danger else colors.textPrimary)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(androidx.compose.ui.res.stringResource(R.string.action_cancel), style = PlaylyTheme.typography.button, color = colors.textSecondary)
-            }
-        },
-    )
+    PlaylyDialog(
+        title = title,
+        confirmLabel = confirmLabel,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        dangerous = dangerous,
+    ) { DialogText(message) }
 }

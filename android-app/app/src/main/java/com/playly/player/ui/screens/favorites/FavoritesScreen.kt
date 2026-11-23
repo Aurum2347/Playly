@@ -1,5 +1,15 @@
 package com.playly.player.ui.screens.favorites
 
+import com.playly.player.designsystem.components.PlaylyIcon
+import com.playly.player.designsystem.components.HeroHeader
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -47,13 +57,14 @@ fun FavoritesScreen(onBack: () -> Unit, viewModel: FavoritesViewModel = viewMode
     val selection = rememberTrackSelection()
     val listState = rememberLazyListState()
     val origins = rememberListOrigin(listState)
+    val headerGone by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     val current = page
 
     Column(Modifier.fillMaxSize()) {
         if (current != null && selection.isActive) {
             SelectionTopBar(selection, current.tracks)
         } else {
-            PlaylyTopBar(title = stringResource(R.string.favorites_title), onBack = onBack)
+            PlaylyTopBar(title = if (headerGone) stringResource(R.string.favorites_title) else "", onBack = onBack)
         }
         when {
             current == null -> LoadingState(stringResource(R.string.state_loading_library))
@@ -90,21 +101,31 @@ fun FavoritesScreen(onBack: () -> Unit, viewModel: FavoritesViewModel = viewMode
 @Composable
 private fun FavoritesHeader(page: FavoritesPage, onPlay: (shuffle: Boolean) -> Unit, onSort: (FavoriteSort) -> Unit, onSelect: () -> Unit) {
     val colors = PlaylyTheme.colors
-    Column(Modifier.fillMaxWidth().padding(start = PlaylyTheme.spacing.page, end = PlaylyTheme.spacing.xs, bottom = PlaylyTheme.spacing.xs)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                tracksSummaryLabel(page.tracks.size, page.totalDurationMs),
-                style = PlaylyTheme.typography.subtitle,
-                color = colors.textMuted,
-                modifier = Modifier.weight(1f),
-            )
-            SortButton(FavoriteSort.entries, page.sort, { it.label }, onSort)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            PlaylyButton(stringResource(R.string.action_play_all), { onPlay(false) }, icon = R.drawable.ic_play)
-            PlaylyButton(stringResource(R.string.action_shuffle_all), { onPlay(true) }, style = PlaylyButtonStyle.Secondary, icon = R.drawable.ic_shuffle)
+    Column(Modifier.fillMaxWidth()) {
+        HeroHeader(
+            title = stringResource(R.string.favorites_title),
+            tintFrom = null,
+            fallbackTint = colors.like,
+            art = { size ->
+                Box(
+                    Modifier
+                        .size(size)
+                        .clip(PlaylyTheme.shapes.medium)
+                        .background(Brush.linearGradient(listOf(colors.like, colors.like.copy(alpha = 0.35f), colors.element))),
+                    contentAlignment = Alignment.Center,
+                ) { PlaylyIcon(R.drawable.ic_favorite, contentDescription = null, tint = Color.White, size = size * 0.36f) }
+            },
+            onPlay = { onPlay(false) },
+            playLabel = stringResource(R.string.action_play_all),
+            meta = tracksSummaryLabel(page.tracks.size, page.totalDurationMs),
+            actions = {
+                PlaylyIconButton(R.drawable.ic_shuffle, stringResource(R.string.action_shuffle_all), { onPlay(true) }, tint = colors.textSecondary)
+                PlaylyIconButton(R.drawable.ic_select, stringResource(R.string.action_select), onSelect, tint = colors.textSecondary)
+            },
+        )
+        Row(Modifier.fillMaxWidth().padding(end = PlaylyTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.weight(1f))
-            PlaylyIconButton(R.drawable.ic_select, stringResource(R.string.action_select), onSelect, tint = colors.textSecondary)
+            SortButton(FavoriteSort.entries, page.sort, { it.label }, onSort)
         }
     }
 }

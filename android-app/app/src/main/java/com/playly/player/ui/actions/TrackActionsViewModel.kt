@@ -1,5 +1,6 @@
 package com.playly.player.ui.actions
 
+import com.playly.player.data.artwork.CoverStore
 import com.playly.player.core.ErrorLog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -79,6 +80,8 @@ sealed interface TrackSheet {
     data class EditTags(val trackId: Long, val saving: Boolean = false, @StringRes val error: Int? = null) : TrackSheet
     /** "Delete file?" (stage 8.4). */
     data class ConfirmDelete(val trackId: Long, val title: String) : TrackSheet
+    /** Picking another track's cover for this one (shown in Playly only, the file stays). */
+    data class PickCover(val trackUri: String) : TrackSheet
 }
 
 /**
@@ -94,6 +97,7 @@ class TrackActionsViewModel(
     private val tags: TagRepository,
     private val files: TrackFiles,
     private val settings: SettingsRepository,
+    private val covers: CoverStore,
 ) : ViewModel() {
     private val _sheet = MutableStateFlow<TrackSheet?>(null)
     val sheet: StateFlow<TrackSheet?> = _sheet.asStateFlow()
@@ -252,6 +256,20 @@ class TrackActionsViewModel(
 
     fun canDelete(track: TrackEntity): Boolean = files.canDelete(track)
 
+    fun openPickCover(trackUri: String) {
+        _sheet.value = TrackSheet.PickCover(trackUri)
+    }
+
+    fun setCover(trackUri: String, from: Artwork) {
+        viewModelScope.launch {
+            if (!covers.setTrackCover(trackUri, from)) _messages.send(UiMessage(R.string.cover_message_failed))
+        }
+    }
+
+    fun resetCover(trackUri: String) {
+        viewModelScope.launch { covers.resetTrackCover(trackUri) }
+    }
+
     fun openEditTags(trackId: Long) {
         _sheet.value = TrackSheet.EditTags(trackId)
     }
@@ -350,7 +368,7 @@ class TrackActionsViewModel(
             initializer {
                 TrackActionsViewModel(
                     container.playback, container.library, container.playlists, container.favorites,
-                    container.tags, container.trackFiles, container.settings,
+                    container.tags, container.trackFiles, container.settings, container.covers,
                 )
             }
         }

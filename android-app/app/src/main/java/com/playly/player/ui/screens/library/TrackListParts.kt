@@ -181,6 +181,7 @@ val TrackSort.label: Int
         TrackSort.Artist -> R.string.sort_artist
         TrackSort.Album -> R.string.sort_album
         TrackSort.DateAdded -> R.string.sort_date_added
+        TrackSort.Oldest -> R.string.sort_date_oldest
         TrackSort.Duration -> R.string.sort_duration
     }
 

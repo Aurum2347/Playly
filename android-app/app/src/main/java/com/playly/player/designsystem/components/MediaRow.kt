@@ -2,6 +2,13 @@ package com.playly.player.designsystem.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -11,7 +18,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,11 +65,15 @@ fun MediaRow(
 ) {
     val colors = PlaylyTheme.colors
     val listStyle = PlaylyTheme.listStyle
+    val motion = PlaylyTheme.motion
     val background by animateColorAsState(
-        targetValue = if (isActive) colors.selected else Color.Transparent,
-        animationSpec = PlaylyTheme.motion.press(),
+        targetValue = if (isActive) colors.element else Color.Transparent,
+        animationSpec = motion.press(),
         label = "rowActive",
     )
+    // Desktop "playing" marker: a short accent bar on the left edge that grows in.
+    val bar by animateFloatAsState(if (isActive) 1f else 0f, motion.pop(), label = "rowBar")
+    val accent = colors.accent
     val nowPlaying = stringResource(R.string.playback_now_playing)
     val moreLabel = moreDescription ?: stringResource(R.string.player_track_menu)
     val clicks = when {
@@ -75,8 +85,22 @@ fun MediaRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .padding(horizontal = ROW_INSET)
             .defaultMinSize(minHeight = listStyle.rowMinHeight)
-            .drawBehind { drawRect(background) }
+            .clip(PlaylyTheme.shapes.small)
+            .drawBehind {
+                drawRect(background)
+                if (bar > 0f) {
+                    val width = BAR_WIDTH.toPx()
+                    val height = size.height * BAR_HEIGHT * bar
+                    drawRoundRect(
+                        accent,
+                        topLeft = Offset(0f, (size.height - height) / 2),
+                        size = Size(width, height),
+                        cornerRadius = CornerRadius(width / 2),
+                    )
+                }
+            }
             .then(clicks)
             .semantics(mergeDescendants = true) {
                 if (isActive) stateDescription = nowPlaying
@@ -84,8 +108,8 @@ fun MediaRow(
                 if (more.isNotEmpty() || accessibilityActions.isNotEmpty()) customActions = more + accessibilityActions
             }
             .padding(
-                start = if (leading != null) PlaylyTheme.spacing.xxs else PlaylyTheme.spacing.md,
-                end = if (hasEndControls) PlaylyTheme.spacing.xxs else PlaylyTheme.spacing.md,
+                start = if (leading != null) PlaylyTheme.spacing.xxs else PlaylyTheme.spacing.sm,
+                end = if (hasEndControls) 0.dp else PlaylyTheme.spacing.sm,
                 top = listStyle.verticalPadding,
                 bottom = listStyle.verticalPadding,
             ),
@@ -123,3 +147,8 @@ fun MediaRow(
 }
 
 private const val DIMMED_ALPHA = 0.45f
+
+/** Rows sit inside the page margin with rounded highlights, like the desktop list. */
+private val ROW_INSET = 8.dp
+private val BAR_WIDTH = 3.dp
+private const val BAR_HEIGHT = 0.42f

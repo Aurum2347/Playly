@@ -1,5 +1,12 @@
 package com.playly.player.ui.screens.onboarding
 
+import com.playly.player.designsystem.components.PlaylyIcon
+import com.playly.player.designsystem.appear
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,21 +60,37 @@ fun OnboardingScreen(
     CollectMessages(viewModel.messages)
     val pickFolder = rememberFolderPicker { uri -> viewModel.addSource(uri) { onFinished(true) } }
 
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+    val motion = PlaylyTheme.motion
+    val glow = PlaylyTheme.colors.accent
+    Box(
+        Modifier
+            .fillMaxSize()
+            // A soft glow behind the logo, so the first screen is not a flat black page.
+            .drawBehind {
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(glow.copy(alpha = GLOW_ALPHA), Color.Transparent),
+                        center = Offset(size.width / 2, size.height * 0.32f),
+                        radius = size.minDimension * 0.75f,
+                    ),
+                )
+            }
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
         Column(Modifier.fillMaxSize().padding(horizontal = PlaylyTheme.spacing.xl)) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(
                     modifier = Modifier.widthIn(max = 420.dp).verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    PlaylyLogo(size = 88.dp)
+                    PlaylyLogo(size = 88.dp, modifier = Modifier.appear(motion))
                     Spacer(Modifier.height(PlaylyTheme.spacing.xl))
                     Text(
                         stringResource(R.string.onboarding_title),
                         style = PlaylyTheme.typography.pageTitle,
                         color = PlaylyTheme.colors.textPrimary,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.semantics { heading() },
+                        modifier = Modifier.appear(motion, STAGGER_MS).semantics { heading() },
                     )
                     Spacer(Modifier.height(PlaylyTheme.spacing.xs))
                     Text(
@@ -75,17 +98,18 @@ fun OnboardingScreen(
                         style = PlaylyTheme.typography.body,
                         color = PlaylyTheme.colors.textMuted,
                         textAlign = TextAlign.Center,
+                        modifier = Modifier.appear(motion, STAGGER_MS * 2),
                     )
                     Spacer(Modifier.height(PlaylyTheme.spacing.xxl))
-                    Column(verticalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.sm)) {
-                        Point(stringResource(R.string.onboarding_point_offline))
-                        Point(stringResource(R.string.onboarding_point_account))
-                        Point(stringResource(R.string.onboarding_point_device))
+                    Column(verticalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.md)) {
+                        Point(R.drawable.ic_music_note, stringResource(R.string.onboarding_point_offline), Modifier.appear(motion, STAGGER_MS * 3))
+                        Point(R.drawable.ic_check, stringResource(R.string.onboarding_point_account), Modifier.appear(motion, STAGGER_MS * 4))
+                        Point(R.drawable.ic_folder, stringResource(R.string.onboarding_point_device), Modifier.appear(motion, STAGGER_MS * 5))
                     }
                 }
             }
             Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = PlaylyTheme.spacing.md),
+                modifier = Modifier.fillMaxWidth().padding(vertical = PlaylyTheme.spacing.md).appear(motion, STAGGER_MS * 6),
                 verticalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xs),
             ) {
                 PlaylyButton(
@@ -107,10 +131,16 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun Point(text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(6.dp).clip(PlaylyTheme.shapes.pill).background(PlaylyTheme.colors.textSecondary))
+private fun Point(@DrawableRes icon: Int, text: String, modifier: Modifier = Modifier) {
+    val colors = PlaylyTheme.colors
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(36.dp).clip(PlaylyTheme.shapes.pill).background(colors.element), contentAlignment = Alignment.Center) {
+            PlaylyIcon(icon, contentDescription = null, tint = colors.textPrimary, size = 18.dp)
+        }
         Spacer(Modifier.size(PlaylyTheme.spacing.sm))
-        Text(text, style = PlaylyTheme.typography.body, color = PlaylyTheme.colors.textSecondary)
+        Text(text, style = PlaylyTheme.typography.body, color = colors.textSecondary)
     }
 }
+
+private const val STAGGER_MS = 70
+private const val GLOW_ALPHA = 0.16f

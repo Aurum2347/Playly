@@ -1,5 +1,13 @@
 package com.playly.player.ui.screens.search
 
+import com.playly.player.data.artwork.artwork
+import com.playly.player.designsystem.components.MediaCard
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,16 +76,21 @@ fun SearchScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val nowPlayingId by viewModel.nowPlayingId.collectAsStateWithLifecycle()
+    val browse by viewModel.browse.collectAsStateWithLifecycle()
     val launcher = LocalPlayerLauncher.current
     Column(Modifier.fillMaxSize().imePadding()) {
         SearchField(query = viewModel.query, onQueryChange = viewModel::onQueryChange, onBack = onBack)
         Box(Modifier.weight(1f)) {
             when (val current = state) {
-                SearchUiState.Idle -> EmptyState(
-                    icon = R.drawable.ic_search,
-                    title = stringResource(R.string.search_idle_title),
-                    message = stringResource(R.string.search_idle_message),
-                )
+                SearchUiState.Idle -> if (browse.isEmpty()) {
+                    EmptyState(
+                        icon = R.drawable.ic_search,
+                        title = stringResource(R.string.search_idle_title),
+                        message = stringResource(R.string.search_idle_message),
+                    )
+                } else {
+                    BrowseGrid(browse, onOpenCollection)
+                }
                 SearchUiState.LibraryNotReady -> EmptyState(
                     icon = R.drawable.ic_library,
                     title = stringResource(R.string.search_not_ready_title),
@@ -168,10 +181,29 @@ private fun SearchResults(
     val listState = rememberLazyListState()
     val origins = rememberListOrigin(listState)
     val actions = LocalTrackActions.current
+    var filter by rememberSaveable { mutableStateOf(ResultFilter.All) }
+    val available = remember(results) {
+        ResultFilter.entries.filter { f ->
+            when (f) {
+                ResultFilter.All -> true
+                ResultFilter.Tracks -> results.tracks.isNotEmpty()
+                ResultFilter.Albums -> results.albums.isNotEmpty()
+                ResultFilter.Artists -> results.artists.isNotEmpty()
+                ResultFilter.Playlists -> results.playlists.isNotEmpty()
+            }
+        }
+    }
+    val shown = if (filter in available) filter else ResultFilter.All
+    fun visible(f: ResultFilter) = shown == ResultFilter.All || shown == f
+    // "All" shows a few of each; a chip opens the whole section.
+    val tracks = if (shown == ResultFilter.All) results.tracks.take(ALL_TRACKS) else results.tracks
     LazyColumn(Modifier.fillMaxSize().then(origins.modifier), state = listState) {
-        if (results.tracks.isNotEmpty()) {
+        if (available.size > 2) {
+            item(key = "filters", contentType = "filters") { FilterChips(available, shown) { filter = it } }
+        }
+        if (visible(ResultFilter.Tracks) && tracks.isNotEmpty()) {
             item(key = "tracks-header") { SectionHeader(stringResource(R.string.search_section_tracks)) }
-            itemsIndexed(results.tracks, key = { _, track -> "t${track.id}" }) { index, track ->
+            itemsIndexed(tracks, key = { _, track -> "t${track.id}" }) { index, track ->
                 val subtitle = listOfNotNull(track.artist, track.album).filter { it.isNotBlank() }.joinToString(" · ")
                 val artwork = Artwork(track.uri, track.mediaStoreId, track.albumId, track.dateModified, track.sizeBytes)
                 MediaRow(
@@ -180,20 +212,39 @@ private fun SearchResults(
                     trailingText = if (track.durationMs > 0) formatClock(track.durationMs) else null,
                     artwork = artwork,
                     isActive = track.id == nowPlayingId,
-                    onClick = { onPlay(results.tracks, index, origins.of("t${track.id}")) },
+                    onClick = { onPlay(tracks, index, origins.of("t${track.id}")) },
                     onMore = actions?.let { a -> { a.open(TrackTarget(track.id, track.title, subtitle, artwork)) } },
                 )
             }
         }
-        if (results.albums.isNotEmpty()) {
+        if (visible(ResultFilter.Albums) && results.albums.isNotEmpty()) {
             item(key = "albums-header") { SectionHeader(stringResource(R.string.search_section_albums)) }
-            items(results.albums, key = { "a${it.key}" }) { group -> GroupRow(group, onOpenCollection) }
+            if (shown == ResultFilter.All) {
+                item(key = "albums-shelf", contentType = "shelf") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = PlaylyTheme.spacing.md - 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xxs),
+                    ) {
+                        items(results.albums, key = { it.key }) { album ->
+                            MediaCard(
+                                title = album.name.orEmpty(),
+                                subtitle = album.artist,
+                                artwork = album.cover?.artwork(),
+                                placeholderIcon = R.drawable.ic_album,
+                                onClick = { onOpenCollection(CollectionKind.Album, album.key) },
+                            )
+                        }
+                    }
+                }
+            } else {
+                items(results.albums, key = { "a${it.key}" }) { group -> GroupRow(group, onOpenCollection) }
+            }
         }
-        if (results.artists.isNotEmpty()) {
+        if (visible(ResultFilter.Artists) && results.artists.isNotEmpty()) {
             item(key = "artists-header") { SectionHeader(stringResource(R.string.search_section_artists)) }
             items(results.artists, key = { "r${it.key}" }) { group -> GroupRow(group, onOpenCollection) }
         }
-        if (results.playlists.isNotEmpty()) {
+        if (visible(ResultFilter.Playlists) && results.playlists.isNotEmpty()) {
             item(key = "playlists-header") { SectionHeader(stringResource(R.string.search_section_playlists)) }
             items(results.playlists, key = { "p${it.playlist.id}" }) { item ->
                 MediaRow(

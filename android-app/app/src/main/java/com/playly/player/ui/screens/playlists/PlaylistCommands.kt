@@ -1,5 +1,7 @@
 package com.playly.player.ui.screens.playlists
 
+import com.playly.player.data.artwork.CoverStore
+import com.playly.player.data.artwork.Artwork
 import android.net.Uri
 import com.playly.player.R
 import com.playly.player.data.backup.BackupRepository
@@ -22,6 +24,7 @@ class PlaylistCommands(
     private val backup: BackupRepository,
     private val scope: CoroutineScope,
     private val send: suspend (UiMessage) -> Unit,
+    private val covers: CoverStore? = null,
 ) {
     /** "Play" from the top or "Shuffle" from a random track, in the page's order; gone files are left out. */
     fun play(id: Long, name: String, shuffle: Boolean, onStarted: () -> Unit = {}) {
@@ -74,6 +77,15 @@ class PlaylistCommands(
     fun setCover(id: Long, uri: Uri?) {
         scope.launch {
             if (!playlists.setCover(id, uri)) send(UiMessage(R.string.playlist_message_cover_failed))
+        }
+    }
+
+    /** The cover of another track, copied for the playlist (it stays if that track goes). */
+    fun setCoverFrom(id: Long, artwork: Artwork) {
+        val store = covers ?: return
+        scope.launch {
+            val uri = store.copyForPlaylist(artwork)
+            if (uri == null) send(UiMessage(R.string.cover_message_failed)) else playlists.setOwnedCover(id, uri)
         }
     }
 

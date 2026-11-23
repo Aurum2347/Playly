@@ -1,5 +1,9 @@
 package com.playly.player.ui.screens.playlists
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.playly.player.ui.actions.CoverPickerSheet
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,7 +47,10 @@ fun PlaylistScreen(
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    var coverFromTracks by rememberSaveable { mutableStateOf(false) }
     val id = viewModel.playlistId
+    val listState = rememberLazyListState()
+    val headerGone by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
 
     LaunchedEffect(state) {
         if (state is PlaylistPageState.Missing) {
@@ -68,7 +75,8 @@ fun PlaylistScreen(
     val exportTo = rememberCreateDocument(PlaylistCommands.M3U_MIME) { uri -> viewModel.commands.export(id, latestName, uri) }
     Column(Modifier.fillMaxSize()) {
         PlaylyTopBar(
-            title = page?.card?.name.orEmpty(),
+            // The big header carries the name; the bar shows it once the header scrolls away.
+            title = if (headerGone) page?.card?.name.orEmpty() else "",
             onBack = onBack,
             actions = {
                 if (page != null) PlaylyIconButton(R.drawable.ic_more_vert, stringResource(R.string.playlist_menu), { menuOpen = true })
@@ -76,7 +84,7 @@ fun PlaylistScreen(
         )
         when (state) {
             PlaylistPageState.Loading, PlaylistPageState.Missing -> LoadingState(stringResource(R.string.state_loading_playlists))
-            is PlaylistPageState.Ready -> if (page != null) PlaylistTracks(page, nowPlayingId, viewModel, onAddTracks = { onAddTracks(id) })
+            is PlaylistPageState.Ready -> if (page != null) PlaylistTracks(page, nowPlayingId, viewModel, onAddTracks = { onAddTracks(id) }, listState = listState)
         }
     }
 
@@ -93,9 +101,16 @@ fun PlaylistScreen(
                 onDelete = { deleting = true },
                 onPickCover = pickCover,
                 onResetCover = { viewModel.commands.setCover(id, null) },
+                onCoverFromTracks = { coverFromTracks = true },
                 onExport = { exportTo(PlaylistCommands.exportFileName(card.name)) },
             ),
             onDismiss = { menuOpen = false },
+        )
+    }
+    if (coverFromTracks) {
+        CoverPickerSheet(
+            onPick = { art -> viewModel.commands.setCoverFrom(id, art) },
+            onDismiss = { coverFromTracks = false },
         )
     }
     if (editing) PlaylistEditDialog(card, viewModel.commands, onDone = { editing = false })

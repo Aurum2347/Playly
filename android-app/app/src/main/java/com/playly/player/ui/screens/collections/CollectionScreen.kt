@@ -1,5 +1,7 @@
 package com.playly.player.ui.screens.collections
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,6 +53,7 @@ fun CollectionScreen(
     val selection = rememberTrackSelection()
     val listState = rememberLazyListState()
     val origins = rememberListOrigin(listState)
+    val headerGone by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
 
     LaunchedEffect(state) {
         if (state is CollectionPageState.Missing) {
@@ -69,7 +72,8 @@ fun CollectionScreen(
             SelectionTopBar(selection, page.rows)
         } else {
             PlaylyTopBar(
-                title = title,
+                // The big header carries the name; the bar shows it once the header scrolls away.
+                title = if (headerGone) title else "",
                 onBack = onBack,
                 actions = {
                     if (target != null && actions != null) {

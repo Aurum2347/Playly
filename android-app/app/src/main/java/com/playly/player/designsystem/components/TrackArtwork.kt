@@ -2,6 +2,7 @@ package com.playly.player.designsystem.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -20,6 +21,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.playly.player.R
 import com.playly.player.data.artwork.Artwork
+import com.playly.player.data.artwork.TrackCovers
 import com.playly.player.designsystem.PlaylyMotion
 import com.playly.player.designsystem.PlaylyTheme
 
@@ -33,7 +35,7 @@ fun TrackArtwork(
     modifier: Modifier = Modifier,
     size: Dp = PlaylyTheme.spacing.listArt,
     @DrawableRes placeholderIcon: Int = R.drawable.ic_music_note,
-    shape: Shape = PlaylyTheme.shapes.small,
+    shape: Shape = PlaylyTheme.shapes.xs,
     iconSize: Dp = 24.dp,
 ) {
     val context = LocalContext.current
@@ -42,12 +44,15 @@ fun TrackArtwork(
         modifier = modifier
             .size(size)
             .clip(shape)
-            .background(PlaylyTheme.colors.surfaceRaised),
+            .background(PlaylyTheme.colors.surfaceRaised)
+            .border(1.dp, PlaylyTheme.colors.borderSoft, shape),
         contentAlignment = Alignment.Center,
     ) {
         PlaylyIcon(placeholderIcon, contentDescription = null, tint = PlaylyTheme.colors.textFaint, size = iconSize)
         if (artwork != null) {
-            val request = remember(artwork, reduced) {
+            // A cover taken from another track changes the request (and redraws this one).
+            val custom = TrackCovers.pathFor(artwork.uri)
+            val request = remember(artwork, reduced, custom) {
                 ImageRequest.Builder(context)
                     .data(artwork)
                     .crossfade(if (reduced) 0 else PlaylyMotion.DURATION_MEDIUM)

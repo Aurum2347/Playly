@@ -1,5 +1,6 @@
 package com.playly.player.ui.screens.playlists
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,8 +46,13 @@ import com.playly.player.ui.screens.library.trackSubtitle
  * Unavailable files stay in place, dimmed.
  */
 @Composable
-internal fun PlaylistTracks(page: PlaylistPage, nowPlayingId: Long?, viewModel: PlaylistViewModel, onAddTracks: () -> Unit) {
-    val listState = rememberLazyListState()
+internal fun PlaylistTracks(
+    page: PlaylistPage,
+    nowPlayingId: Long?,
+    viewModel: PlaylistViewModel,
+    onAddTracks: () -> Unit,
+    listState: LazyListState = rememberLazyListState(),
+) {
     val origins = rememberListOrigin(listState)
     val launcher = LocalPlayerLauncher.current
     val actions = LocalTrackActions.current

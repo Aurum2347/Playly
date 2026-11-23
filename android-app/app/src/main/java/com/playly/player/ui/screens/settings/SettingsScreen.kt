@@ -1,5 +1,12 @@
 package com.playly.player.ui.screens.settings
 
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
+import androidx.activity.compose.BackHandler
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.text.format.DateUtils
@@ -95,16 +102,37 @@ fun SettingsScreen(
     // Some file managers label .json as text or binary: accept those, the content is checked.
     val openBackup = rememberOpenDocument(BACKUP_OPEN_MIMES) { confirmRestore = it.toString() }
 
+    // A list of sections first; a section opens on its own page (Back returns to the list).
+    var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    BackHandler(enabled = page != null) { page = null }
+    val pageEnter = PlaylyTheme.motion.enter<Float>()
+    val pageSlide = PlaylyTheme.motion.enter<IntOffset>()
+    val pageExit = PlaylyTheme.motion.fade<Float>()
+
     Column(Modifier.fillMaxSize()) {
-        PlaylyTopBar(title = stringResource(R.string.settings_title), onBack = onBack)
+        PlaylyTopBar(
+            title = stringResource(page?.title ?: R.string.settings_title),
+            onBack = { if (page != null) page = null else onBack() },
+        )
         val current = state
         if (current == null) {
             LoadingState(stringResource(R.string.state_loading_settings))
-        } else LazyColumn(
+        } else AnimatedContent(
+            targetState = page,
+            transitionSpec = {
+                val forward = targetState != null
+                (fadeIn(pageEnter) + slideInHorizontally(pageSlide) { w -> if (forward) w / 8 else -w / 8 }) togetherWith fadeOut(pageExit)
+            },
+            label = "settingsPage",
+        ) { shown ->
+        LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = PlaylyTheme.spacing.xl),
         ) {
-            item(key = "library-header") { SectionHeader(stringResource(R.string.settings_section_library)) }
+            if (shown == null) {
+                item(key = "categories") { SettingsCategories(current, errorCount) { page = it } }
+            }
+            if (shown == SettingsPage.Library) {
             item(key = "library") {
                 SettingsGroup {
                     // One music folder, like the desktop app. Tapping a lost one re-picks it.
@@ -202,7 +230,8 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "playback-header") { SectionHeader(stringResource(R.string.settings_section_playback)) }
+            }
+            if (shown == SettingsPage.Playback) {
             item(key = "playback") {
                 val playback = current.playback
                 SettingsGroup {
@@ -230,7 +259,8 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "sound-header") { SectionHeader(stringResource(R.string.settings_section_sound)) }
+            }
+            if (shown == SettingsPage.Sound) {
             item(key = "sound") {
                 val sound = current.sound
                 SettingsGroup {
@@ -268,7 +298,8 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "appearance-header") { SectionHeader(stringResource(R.string.settings_section_appearance)) }
+            }
+            if (shown == SettingsPage.Appearance) {
             item(key = "appearance") {
                 SettingsGroup {
                     SettingsSwitchRow(
@@ -295,10 +326,12 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "background-header") { SectionHeader(stringResource(R.string.settings_section_background)) }
+            }
+            if (shown == SettingsPage.Background) {
             item(key = "background") { BackgroundGroup(current.playback.keepPlayingOnSwipe, background, viewModel) }
 
-            item(key = "data-header") { SectionHeader(stringResource(R.string.settings_section_data)) }
+            }
+            if (shown == SettingsPage.Data) {
             item(key = "data") {
                 SettingsGroup {
                     SettingsRow(
@@ -337,7 +370,8 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "about-header") { SectionHeader(stringResource(R.string.settings_section_about)) }
+            }
+            if (shown == SettingsPage.About) {
             item(key = "about") {
                 SettingsGroup {
                     SettingsRow(
@@ -367,8 +401,10 @@ fun SettingsScreen(
                     AboutRows(errorCount, onOpenErrorLog, onOpenLicenses)
                 }
             }
+            }
             // Respects the inset consumed by the scaffold when the mini-player is under the page.
             item(key = "nav-inset") { Spacer(Modifier.navigationBarsPadding()) }
+        }
         }
 
         if (equalizerOpen && current != null) {

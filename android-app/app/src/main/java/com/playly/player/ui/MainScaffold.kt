@@ -1,13 +1,29 @@
 package com.playly.player.ui
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.border
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import com.playly.player.designsystem.appear
+import androidx.navigation.NavBackStackEntry
+import com.playly.player.designsystem.PlaylyTransitions
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -147,6 +163,7 @@ fun MainScaffold(
 
     val openSettings = dropUnlessResumed { nav.navigate(SettingsRoute) { launchSingleTop = true } }
     val openSearch = dropUnlessResumed { nav.navigateToTopLevel(TopLevelDestination.Search) }
+    val openLibrary = dropUnlessResumed { nav.navigateToTopLevel(TopLevelDestination.Library) }
     val openRecent = dropUnlessResumed { nav.navigate(RecentRoute) { launchSingleTop = true } }
     val openFavorites = dropUnlessResumed { nav.navigate(FavoritesRoute) { launchSingleTop = true } }
     val openDuplicates = dropUnlessResumed { nav.navigate(DuplicatesRoute) { launchSingleTop = true } }
@@ -193,59 +210,41 @@ fun MainScaffold(
                     modifier = Modifier
                         .weight(1f)
                         .then(if (miniVisible) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier),
-                    enterTransition = { fadeIn(motion.enter()) },
-                    exitTransition = { fadeOut(motion.exit()) },
-                    popEnterTransition = { fadeIn(motion.enter()) },
-                    popExitTransition = { fadeOut(motion.exit()) },
+                    // Tab to tab: a cross-fade with a short rise; into a page and back: a slide.
+                    enterTransition = { if (isTabSwitch()) PlaylyTransitions.tabEnter(motion) else PlaylyTransitions.pushEnter(motion) },
+                    exitTransition = { if (isTabSwitch()) PlaylyTransitions.tabExit(motion) else PlaylyTransitions.pushExit(motion) },
+                    popEnterTransition = { if (isTabSwitch()) PlaylyTransitions.tabEnter(motion) else PlaylyTransitions.popEnter(motion) },
+                    popExitTransition = { if (isTabSwitch()) PlaylyTransitions.tabExit(motion) else PlaylyTransitions.popExit(motion) },
                 ) {
                     navigation<HomeGraph>(startDestination = HomeRoute) {
                         composable<HomeRoute> {
-                            HomeScreen(onOpenSearch = openSearch, onOpenSettings = openSettings, onOpenRecent = openRecent)
+                            HomeScreen(
+                                onOpenSearch = openSearch,
+                                onOpenSettings = openSettings,
+                                onOpenRecent = openRecent,
+                                onOpenFavorites = openFavorites,
+                                onOpenPlaylist = openPlaylist,
+                                onOpenCollection = openCollection,
+                                onOpenLibrary = openLibrary,
+                            )
                         }
-                        composable<RecentRoute>(
-                            enterTransition = { slideInHorizontally(motion.enter()) { it / 4 } + fadeIn(motion.enter()) },
-                            popExitTransition = { slideOutHorizontally(motion.exit()) { it / 4 } + fadeOut(motion.exit()) },
-                        ) { RecentScreen(onBack = goBack) }
+                        composable<RecentRoute> { RecentScreen(onBack = goBack) }
                     }
                     composable<LibraryRoute> {
                         LibraryScreen(onOpenSettings = openSettings, onOpenCollection = openCollection, onOpenDuplicates = openDuplicates)
                     }
-                    composable<DuplicatesRoute>(
-                        enterTransition = { slideInHorizontally(motion.enter()) { it / 4 } + fadeIn(motion.enter()) },
-                        popExitTransition = { slideOutHorizontally(motion.exit()) { it / 4 } + fadeOut(motion.exit()) },
-                    ) { DuplicatesScreen(onBack = goBack) }
+                    composable<DuplicatesRoute> { DuplicatesScreen(onBack = goBack) }
                     composable<PlaylistsRoute> { PlaylistsScreen(onOpenPlaylist = openPlaylist, onOpenFavorites = openFavorites) }
-                    composable<FavoritesRoute>(
-                        enterTransition = { slideInHorizontally(motion.enter()) { it / 4 } + fadeIn(motion.enter()) },
-                        popExitTransition = { slideOutHorizontally(motion.exit()) { it / 4 } + fadeOut(motion.exit()) },
-                    ) { FavoritesScreen(onBack = goBack) }
-                    composable<PlaylistRoute>(
-                        enterTransition = { slideInHorizontally(motion.enter()) { it / 4 } + fadeIn(motion.enter()) },
-                        popExitTransition = { slideOutHorizontally(motion.exit()) { it / 4 } + fadeOut(motion.exit()) },
-                    ) { PlaylistScreen(onBack = goBack, onAddTracks = openAddTracks) }
-                    composable<AddTracksRoute>(
-                        enterTransition = { slideInHorizontally(motion.enter()) { it / 4 } + fadeIn(motion.enter()) },
-                        popExitTransition = { slideOutHorizontally(motion.exit()) { it / 4 } + fadeOut(motion.exit()) },
-                    ) { AddTracksScreen(onBack = goBack) }
+                    composable<FavoritesRoute> { FavoritesScreen(onBack = goBack) }
+                    composable<PlaylistRoute> { PlaylistScreen(onBack = goBack, onAddTracks = openAddTracks) }
+                    composable<AddTracksRoute> { AddTracksScreen(onBack = goBack) }
                     composable<SearchRoute> {
                         SearchScreen(onBack = goBack, onOpenPlaylist = openPlaylist, onOpenCollection = openCollection)
                     }
-                    composable<CollectionRoute>(
-                        enterTransition = { slideInHorizontally(motion.enter()) { it / 4 } + fadeIn(motion.enter()) },
-                        popExitTransition = { slideOutHorizontally(motion.exit()) { it / 4 } + fadeOut(motion.exit()) },
-                    ) { CollectionScreen(onBack = goBack, onOpenCollection = openCollection) }
-                    composable<SettingsRoute>(
-                        enterTransition = { slideInHorizontally(motion.enter()) { it / 4 } + fadeIn(motion.enter()) },
-                        popExitTransition = { slideOutHorizontally(motion.exit()) { it / 4 } + fadeOut(motion.exit()) },
-                    ) { SettingsScreen(onBack = goBack, onOpenErrorLog = openErrorLog, onOpenLicenses = openLicenses) }
-                    composable<ErrorLogRoute>(
-                        enterTransition = { slideInHorizontally(motion.enter()) { it / 4 } + fadeIn(motion.enter()) },
-                        popExitTransition = { slideOutHorizontally(motion.exit()) { it / 4 } + fadeOut(motion.exit()) },
-                    ) { ErrorLogScreen(onBack = goBack) }
-                    composable<LicensesRoute>(
-                        enterTransition = { slideInHorizontally(motion.enter()) { it / 4 } + fadeIn(motion.enter()) },
-                        popExitTransition = { slideOutHorizontally(motion.exit()) { it / 4 } + fadeOut(motion.exit()) },
-                    ) { LicensesScreen(onBack = goBack) }
+                    composable<CollectionRoute> { CollectionScreen(onBack = goBack, onOpenCollection = openCollection) }
+                    composable<SettingsRoute> { SettingsScreen(onBack = goBack, onOpenErrorLog = openErrorLog, onOpenLicenses = openLicenses) }
+                    composable<ErrorLogRoute> { ErrorLogScreen(onBack = goBack) }
+                    composable<LicensesRoute> { LicensesScreen(onBack = goBack) }
                 }
                 AnimatedVisibility(
                     visible = miniVisible,
@@ -258,11 +257,9 @@ fun MainScaffold(
                         Modifier.then(if (onTopLevel) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars)),
                     )
                 }
-                AnimatedVisibility(
-                    visible = onTopLevel,
-                    enter = expandVertically(motion.standard()),
-                    exit = shrinkVertically(motion.standard()),
-                ) {
+                // No size animation here: it would re-measure the pages under it on every frame
+                // of a page transition. The bar appears at once and its content fades in.
+                if (onTopLevel) {
                     PlaylyBottomBar(current = destination, onSelect = { nav.navigateToTopLevel(it) })
                 }
             }
@@ -285,12 +282,15 @@ private const val PLAYER_REQUEST_TIMEOUT_MS = 5_000L
 @Composable
 private fun snackbarLift(onTopLevel: Boolean, miniVisible: Boolean) =
     (if (onTopLevel) PlaylyTheme.spacing.bottomBarHeight else 0.dp) +
-        (if (miniVisible) MiniPlayerRules.HEIGHT + MiniPlayerRules.PROGRESS else 0.dp)
+        (if (miniVisible) MiniPlayerRules.TOTAL_HEIGHT else 0.dp)
 
 @Composable
 fun PlaylySnackbar(message: String, actionLabel: String? = null, onAction: () -> Unit = {}) {
     Snackbar(
-        modifier = Modifier.padding(PlaylyTheme.spacing.md),
+        modifier = Modifier
+            .padding(PlaylyTheme.spacing.md)
+            .shadow(12.dp, PlaylyTheme.shapes.medium, ambientColor = PlaylyTheme.colors.shadow, spotColor = PlaylyTheme.colors.shadow)
+            .border(1.dp, PlaylyTheme.colors.border, PlaylyTheme.shapes.medium),
         containerColor = PlaylyTheme.colors.surfaceOverlay,
         contentColor = PlaylyTheme.colors.textPrimary,
         shape = PlaylyTheme.shapes.medium,
@@ -307,8 +307,9 @@ fun PlaylySnackbar(message: String, actionLabel: String? = null, onAction: () ->
 @Composable
 private fun PlaylyBottomBar(current: NavDestination?, onSelect: (TopLevelDestination) -> Unit) {
     val colors = PlaylyTheme.colors
-    Column(Modifier.fillMaxWidth().background(colors.background)) {
-        Spacer(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
+    val motion = PlaylyTheme.motion
+    Column(Modifier.fillMaxWidth().background(colors.elevated).appear(motion)) {
+        Spacer(Modifier.fillMaxWidth().height(1.dp).background(colors.borderFaint))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -319,20 +320,54 @@ private fun PlaylyBottomBar(current: NavDestination?, onSelect: (TopLevelDestina
             TopLevelDestination.entries.forEach { destination ->
                 val selected = current.isIn(destination)
                 val tint by animateColorAsState(
-                    targetValue = if (selected) colors.textPrimary else colors.textMuted,
-                    animationSpec = PlaylyTheme.motion.press(),
+                    targetValue = if (selected) colors.textPrimary else colors.textFaint,
+                    animationSpec = motion.standard(),
                     label = "navTint",
+                )
+                // Desktop active nav item: a soft pill behind the icon that widens in. No
+                // overshoot here: a pill wider than its cell, or one that vanishes in a jump, looks off.
+                val pill by animateFloatAsState(if (selected) 1f else 0f, motion.standard(), label = "navPill")
+                val pillColor = colors.selected
+                // The press is felt on the icon (it dips), not as a ripple over the whole cell.
+                val interaction = remember { MutableInteractionSource() }
+                val pressed by interaction.collectIsPressedAsState()
+                val iconScale by animateFloatAsState(
+                    targetValue = if (pressed) NAV_PRESSED_SCALE else 1f,
+                    animationSpec = if (pressed) motion.press() else motion.pop(),
+                    label = "navIcon",
                 )
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(destination) }),
+                        .selectable(
+                            selected = selected,
+                            interactionSource = interaction,
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = { onSelect(destination) },
+                        ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    PlaylyIcon(destination.icon, contentDescription = null, tint = tint)
-                    Spacer(Modifier.height(PlaylyTheme.spacing.xxs))
+                    Box(
+                        Modifier
+                            .size(width = NAV_PILL_WIDTH, height = NAV_PILL_HEIGHT)
+                            .drawBehind { drawNavPill(pill, pillColor) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PlaylyIcon(
+                            destination.icon,
+                            contentDescription = null,
+                            tint = tint,
+                            size = 22.dp,
+                            modifier = Modifier.graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            },
+                        )
+                    }
+                    Spacer(Modifier.height(2.dp))
                     Text(stringResource(destination.label), style = PlaylyTheme.typography.navLabel, color = tint, maxLines = 1)
                 }
             }
@@ -358,3 +393,28 @@ fun NavController.navigateToTopLevel(destination: TopLevelDestination) {
         restoreState = true
     }
 }
+
+/** Both ends are tab roots (bottom-bar switch or Back to Home), not pushed inside a tab. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean =
+    initialState.destination.isTabRoot() && targetState.destination.isTabRoot()
+
+private fun NavDestination.isTabRoot(): Boolean =
+    TopLevelDestination.entries.any { hasRoute(it.root::class) }
+
+/** The selected tab's pill, drawn only (no layout): fades in while it widens from 60 %. */
+private fun DrawScope.drawNavPill(fraction: Float, color: Color) {
+    val f = fraction.coerceIn(0f, 1f)
+    if (f <= 0f) return
+    val width = size.width * (NAV_PILL_START + (1 - NAV_PILL_START) * f)
+    drawRoundRect(
+        color = color.copy(alpha = color.alpha * f),
+        topLeft = Offset((size.width - width) / 2, 0f),
+        size = Size(width, size.height),
+        cornerRadius = CornerRadius(size.height / 2),
+    )
+}
+
+private val NAV_PILL_WIDTH = 60.dp
+private val NAV_PILL_HEIGHT = 32.dp
+private const val NAV_PILL_START = 0.6f
+private const val NAV_PRESSED_SCALE = 0.86f

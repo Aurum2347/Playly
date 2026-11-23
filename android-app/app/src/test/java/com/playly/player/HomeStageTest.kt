@@ -56,6 +56,18 @@ class HomeStageTest {
         assertEquals(listOf(3L, 4L, 1L, 2L, 5L), tracks.sortedFor(TrackSort.Duration).ids())
     }
 
+    @Test fun sameScanFallsBackToFileTimeAndOldestIsTheReverse() {
+        // 1-3 came with the first scan (added = 10): their own file times decide; 4 was copied in later.
+        val scanned = listOf(
+            track(1, "A", added = 10).copy(dateModified = 300),
+            track(2, "B", added = 10).copy(dateModified = 100),
+            track(3, "C", added = 10).copy(dateModified = 200),
+            track(4, "D", added = 20).copy(dateModified = 50),
+        )
+        assertEquals(listOf(4L, 1L, 3L, 2L), scanned.sortedFor(TrackSort.DateAdded).ids())
+        assertEquals(listOf(2L, 3L, 1L, 4L), scanned.sortedFor(TrackSort.Oldest).ids())
+    }
+
     @Test fun unknownSortNameFallsBackToTitle() {
         assertEquals(TrackSort.Title, TrackSort.fromName("Removed"))
         assertEquals(TrackSort.Title, TrackSort.fromName(null))

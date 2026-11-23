@@ -24,6 +24,8 @@ data class TrackGroup(
 ) {
     val totalDurationMs: Long = tracks.sumOf { it.durationMs }
     val latestAdded: Long = tracks.maxOfOrNull { it.dateAdded } ?: 0
+    /** The group's most recently added file (see [com.playly.player.data.library.byFileAdded]). */
+    internal val newestFile: TrackListItem? = tracks.maxWithOrNull(com.playly.player.data.library.byFileAdded)
     /** Track whose artwork stands for the group. */
     val cover: TrackListItem? = tracks.firstOrNull()
     internal val sortName: String = SearchText.normalize(name.orEmpty())
@@ -83,7 +85,9 @@ fun List<TrackGroup>.sortedFor(sort: AlbumSort): List<TrackGroup> = when (sort) 
     AlbumSort.Title -> sortedWith { a, b -> compareText(a.sortName, b.sortName).takeIf { it != 0 } ?: compareText(a.sortArtist, b.sortArtist) }
     AlbumSort.Artist -> sortedWith { a, b -> compareText(a.sortArtist, b.sortArtist).takeIf { it != 0 } ?: compareText(a.sortName, b.sortName) }
     AlbumSort.Year -> sortedFor(AlbumSort.Title).sortedWith(compareByDescending(nullsFirst()) { it.year })
-    AlbumSort.DateAdded -> sortedFor(AlbumSort.Title).sortedByDescending { it.latestAdded }
+    AlbumSort.DateAdded -> sortedFor(AlbumSort.Title).sortedWith(
+        compareByDescending<TrackGroup, TrackListItem?>(nullsFirst(com.playly.player.data.library.byFileAdded)) { it.newestFile },
+    )
 }
 
 fun List<TrackGroup>.sortedFor(sort: GroupSort): List<TrackGroup> {

@@ -18,8 +18,8 @@ import com.playly.player.designsystem.components.RowDivider
 import com.playly.player.designsystem.components.SettingsGroup
 import com.playly.player.designsystem.components.SettingsRow
 
-/** A library in the APK; all of them are Apache 2.0 (checked against gradle/libs.versions.toml). */
-private data class Library(val name: String, val owner: String, val site: String)
+/** A library or asset in the APK with its license (checked against gradle/libs.versions.toml). */
+private data class Library(val name: String, val owner: String, val site: String, val license: String = "Apache 2.0")
 
 private val LIBRARIES = listOf(
     Library("Jetpack Compose, Material 3", "Google / AOSP", "developer.android.com/jetpack/compose"),
@@ -30,6 +30,7 @@ private val LIBRARIES = listOf(
     Library("Coil", "Coil Contributors", "github.com/coil-kt/coil"),
     Library("Kotlin, kotlinx.coroutines, kotlinx.serialization", "JetBrains", "kotlinlang.org"),
     Library("Guava", "Google", "github.com/google/guava"),
+    Library("Lucide (icons)", "Lucide Contributors", "lucide.dev", license = "ISC"),
 )
 
 /** Stage 9.3: open-source libraries (Settings → About). No network: plain text only. */
@@ -54,7 +55,7 @@ fun LicensesScreen(onBack: () -> Unit) {
                 SettingsGroup {
                     LIBRARIES.forEachIndexed { index, library ->
                         if (index > 0) RowDivider()
-                        SettingsRow(title = library.name, subtitle = library.owner + " · " + library.site + " · Apache 2.0")
+                        SettingsRow(title = library.name, subtitle = library.owner + " · " + library.site + " · " + library.license)
                     }
                 }
             }

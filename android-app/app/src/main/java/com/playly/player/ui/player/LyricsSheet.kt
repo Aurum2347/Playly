@@ -3,6 +3,12 @@ package com.playly.player.ui.player
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
@@ -150,6 +156,7 @@ private fun SyncedLyrics(lines: List<LyricLine>, position: PlaybackPosition, onS
     val reduced = PlaylyTheme.motion.reduced
     val active = rememberActiveLine(lines, position)
     val listState = rememberLazyListState()
+    val scrollSpec = PlaylyTheme.motion.expand<Float>()
     var following by remember { mutableStateOf(true) }
     // A finger on the text means the reader looks around: stop following until asked.
     LaunchedEffect(listState) {
@@ -159,7 +166,13 @@ private fun SyncedLyrics(lines: List<LyricLine>, position: PlaybackPosition, onS
     LaunchedEffect(active, following) {
         if (!following) return@LaunchedEffect
         val index = active.coerceAtLeast(0)
-        if (reduced) listState.scrollToItem(index) else listState.animateScrollToItem(index)
+        // A visible line glides with the theme's curve; a far one jumps (no long fling through the text).
+        val visible = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+        when {
+            reduced -> listState.scrollToItem(index)
+            visible != null -> listState.animateScrollBy(visible.offset.toFloat(), scrollSpec)
+            else -> listState.animateScrollToItem(index)
+        }
     }
     val seekLabel = stringResource(R.string.lyrics_seek_line)
     val nowLabel = stringResource(R.string.lyrics_line_now)
@@ -222,12 +235,24 @@ private fun SyncedLine(text: String, phase: LinePhase, labels: LineLabels, onCli
         animationSpec = PlaylyTheme.motion.standard(),
         label = "lyricLine",
     )
+    // The current line grows a little; scale is drawn, not laid out, so nothing reflows.
+    val scale by animateFloatAsState(
+        targetValue = if (phase == LinePhase.Now) 1f else IDLE_SCALE,
+        animationSpec = PlaylyTheme.motion.standard(),
+        label = "lyricScale",
+    )
+    val originX = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else 0f
     Text(
         text.ifEmpty { GAP_MARK },
         style = SyncedStyle,
         color = color,
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = TransformOrigin(originX, 0.5f)
+            }
             .clip(PlaylyTheme.shapes.medium)
             .clickable(onClickLabel = labels.seek, onClick = onClick)
             .semantics {
@@ -268,5 +293,6 @@ private const val SHEET_HEIGHT = 0.9f
 /** How far down the page the current line sits. */
 private const val FOCUS_FRACTION = 0.3f
 private const val NEXT_ALPHA = 0.75f
+private const val IDLE_SCALE = 0.94f
 private const val MIN_SPEED = 0.1f
 private const val GAP_MARK = "♪"

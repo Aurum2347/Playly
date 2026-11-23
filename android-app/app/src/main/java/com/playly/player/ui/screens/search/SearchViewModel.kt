@@ -1,5 +1,7 @@
 package com.playly.player.ui.screens.search
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import com.playly.player.core.ErrorLog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +73,19 @@ class SearchViewModel(
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), playback.state.value.nowPlaying?.trackId)
 
+    /**
+     * "Browse" tiles before anything is typed: the biggest genres, or the biggest artists when
+     * the files carry no genre tags. Empty while the library has neither.
+     */
+    val browse: StateFlow<List<TrackGroup>> = browser.index
+        .map { index ->
+            val genres = index.genres.filter { !it.name.isNullOrBlank() }
+            val pool = genres.ifEmpty { index.artists.filter { !it.name.isNullOrBlank() } }
+            pool.sortedByDescending { it.tracks.size }.take(BROWSE_LIMIT)
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     /** Plays the found tracks as the queue (spec section 8: the result set is the context). */
     fun play(tracks: List<TrackEntity>, index: Int) =
         playback.playTracks(tracks.map { it.id }, index, source = PlaybackSource(PlaybackSource.Kind.Search, query.trim()))
@@ -121,6 +136,7 @@ class SearchViewModel(
     companion object {
         const val DEBOUNCE_MS = 250L
         private const val GROUP_LIMIT = 20
+        private const val BROWSE_LIMIT = 16
         val Factory = viewModelFactory { initializer { SearchViewModel(container.library, container.playback, container.browser) } }
     }
 }

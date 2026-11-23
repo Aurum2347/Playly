@@ -1,5 +1,17 @@
 package com.playly.player.ui.screens.library
 
+import com.playly.player.designsystem.components.SheetAction
+import com.playly.player.designsystem.components.PlaylySheet
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -62,6 +74,19 @@ fun LibraryScreen(
     CollectMessages(viewModel.messages)
     val tracks = if (current == LibraryTab.Tracks) browse.tracks.collectAsStateWithLifecycle().value else null
 
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    if (menuOpen) {
+        val hasTracks = (state as? LibraryUiState.Ready)?.content is LibraryContent.Tracks
+        PlaylySheet(onDismiss = { menuOpen = false }) { close ->
+            Spacer(Modifier.height(PlaylyTheme.spacing.xs))
+            SheetAction(R.drawable.ic_refresh, stringResource(R.string.action_rescan), onClick = { close(viewModel::rescan) })
+            if (hasTracks) {
+                SheetAction(R.drawable.ic_duplicates, stringResource(R.string.action_find_duplicates), onClick = { close(onOpenDuplicates) })
+            }
+            SheetAction(R.drawable.ic_settings, stringResource(R.string.action_settings), onClick = { close(onOpenSettings) })
+            Spacer(Modifier.navigationBarsPadding().height(PlaylyTheme.spacing.md))
+        }
+    }
     Column(Modifier.fillMaxSize().imePadding()) {
         if (selection.isActive && tracks != null) {
             SelectionTopBar(selection, tracks.items)
@@ -69,11 +94,8 @@ fun LibraryScreen(
             PlaylyTopBar(
                 title = stringResource(R.string.nav_library),
                 actions = {
-                    if ((state as? LibraryUiState.Ready)?.content is LibraryContent.Tracks) {
-                        PlaylyIconButton(R.drawable.ic_duplicates, stringResource(R.string.action_find_duplicates), onOpenDuplicates)
-                    }
-                    PlaylyIconButton(R.drawable.ic_refresh, stringResource(R.string.action_rescan), viewModel::rescan)
-                    PlaylyIconButton(R.drawable.ic_settings, stringResource(R.string.action_settings), onOpenSettings)
+                    // One "⋮" instead of three icons: rarely used tools stay out of the way.
+                    PlaylyIconButton(R.drawable.ic_more_vert, stringResource(R.string.library_menu), { menuOpen = true })
                 },
             )
         }
@@ -120,8 +142,15 @@ private fun LibrarySections(
             onClear = { browse.setQuery(current, "") },
             modifier = Modifier.padding(horizontal = PlaylyTheme.spacing.page, vertical = PlaylyTheme.spacing.xs),
         )
-        Box(Modifier.weight(1f)) {
-            when (current) {
+        // The new section fades in; the old one leaves at once (its data is already released).
+        val sectionFade = PlaylyTheme.motion.fade<Float>()
+        AnimatedContent(
+            targetState = current,
+            transitionSpec = { fadeIn(sectionFade) togetherWith ExitTransition.None },
+            modifier = Modifier.weight(1f),
+            label = "librarySection",
+        ) { section ->
+            when (section) {
                 LibraryTab.Tracks -> if (tracks == null) {
                     LoadingState(stringResource(R.string.state_loading_library))
                 } else if (tracks.items.isEmpty() && tracks.query.isNotEmpty()) {
@@ -133,10 +162,10 @@ private fun LibrarySections(
                     browse.albums.collectAsStateWithLifecycle().value, sorts?.albumSort, albumsState, browse::setAlbumSort, onOpenCollection,
                 )
                 LibraryTab.Artists -> GroupsTab(
-                    current, browse.artists.collectAsStateWithLifecycle().value, sorts?.artistSort, artistsState, browse::setArtistSort, onOpenCollection,
+                    section, browse.artists.collectAsStateWithLifecycle().value, sorts?.artistSort, artistsState, browse::setArtistSort, onOpenCollection,
                 )
                 LibraryTab.Genres -> GroupsTab(
-                    current, browse.genres.collectAsStateWithLifecycle().value, sorts?.genreSort, genresState, browse::setGenreSort, onOpenCollection,
+                    section, browse.genres.collectAsStateWithLifecycle().value, sorts?.genreSort, genresState, browse::setGenreSort, onOpenCollection,
                 )
                 LibraryTab.Folders -> {
                     val origins = rememberListOrigin(foldersState)

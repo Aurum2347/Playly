@@ -36,6 +36,8 @@ class PlaylistMenuActions(
     val onDelete: () -> Unit,
     val onPickCover: (() -> Unit)? = null,
     val onResetCover: (() -> Unit)? = null,
+    /** Pick the cover of one of the library's albums. */
+    val onCoverFromTracks: (() -> Unit)? = null,
     /** Stage 9.2: save the playlist as an M3U8 file. */
     val onExport: (() -> Unit)? = null,
 )
@@ -73,6 +75,9 @@ internal fun PlaylistMenuSheet(card: PlaylistCard, actions: PlaylistMenuActions,
             actions.onPickCover?.let { pick ->
                 SheetAction(R.drawable.ic_image, stringResource(R.string.playlist_menu_cover), onClick = { close(pick) })
             }
+            actions.onCoverFromTracks?.let { pick ->
+                SheetAction(R.drawable.ic_album, stringResource(R.string.cover_from_tracks), onClick = { close(pick) })
+            }
             if (card.coverUri != null) {
                 actions.onResetCover?.let { reset ->
                     SheetAction(R.drawable.ic_refresh, stringResource(R.string.playlist_menu_cover_reset), onClick = { close(reset) })
@@ -83,7 +88,7 @@ internal fun PlaylistMenuSheet(card: PlaylistCard, actions: PlaylistMenuActions,
                     SheetAction(R.drawable.ic_file_upload, stringResource(R.string.playlist_menu_export), onClick = { close(export) })
                 }
             }
-            SheetAction(R.drawable.ic_delete, stringResource(R.string.playlist_menu_delete), onClick = { close(actions.onDelete) })
+            SheetAction(R.drawable.ic_delete, stringResource(R.string.playlist_menu_delete), danger = true, onClick = { close(actions.onDelete) })
             Spacer(Modifier.navigationBarsPadding().height(PlaylyTheme.spacing.md))
         }
     }

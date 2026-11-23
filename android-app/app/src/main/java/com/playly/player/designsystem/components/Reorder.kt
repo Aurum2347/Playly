@@ -1,5 +1,6 @@
 package com.playly.player.designsystem.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListItemInfo
@@ -19,7 +20,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.playly.player.designsystem.PlaylyTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
@@ -148,13 +151,26 @@ fun rememberReorderableListState(
     return state
 }
 
-/** The dragged row floats above its neighbours and follows the finger. */
-fun Modifier.reorderable(state: ReorderableListState, key: Any): Modifier =
-    if (state.draggingKey == key) {
-        zIndex(1f).graphicsLayer { translationY = state.displacement }
-    } else {
-        this
-    }
+/** Put on the row [key]: while it is dragged it follows the finger, lifted above its neighbours. */
+@Composable
+fun Modifier.reorderable(state: ReorderableListState, key: Any): Modifier {
+    if (state.draggingKey != key) return this
+    val shape = PlaylyTheme.shapes.small
+    val raised = PlaylyTheme.colors.surfaceRaised
+    return zIndex(1f)
+        .graphicsLayer {
+            translationY = state.displacement
+            scaleX = LIFT_SCALE
+            scaleY = LIFT_SCALE
+            shadowElevation = LIFT_ELEVATION.toPx()
+            this.shape = shape
+            clip = true
+        }
+        .background(raised)
+}
+
+private const val LIFT_SCALE = 1.02f
+private val LIFT_ELEVATION = 8.dp
 
 /** Put on the drag handle: dragging it moves the row [key]. */
 @Composable

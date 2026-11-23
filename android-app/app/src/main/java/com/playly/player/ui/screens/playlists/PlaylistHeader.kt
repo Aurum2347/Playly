@@ -1,5 +1,7 @@
 package com.playly.player.ui.screens.playlists
 
+import com.playly.player.designsystem.components.HeroHeader
+import com.playly.player.designsystem.components.PlaylyIconButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,7 +28,10 @@ import com.playly.player.designsystem.components.PlaylyButtonStyle
 import com.playly.player.ui.screens.library.SortButton
 import com.playly.player.ui.tracksSummaryLabel
 
-/** Cover, name, description, "N tracks · length · unavailable: K", play / shuffle, add, sort. */
+/**
+ * Big cover on the cover's colour, name, "N tracks · length · unavailable: K", description, then
+ * shuffle / add tracks and a round "Play"; the sort sits on its own line above the tracks.
+ */
 @Composable
 internal fun PlaylistHeader(
     page: PlaylistPage,
@@ -37,54 +42,33 @@ internal fun PlaylistHeader(
 ) {
     val colors = PlaylyTheme.colors
     val summary = page.card.summary
-    Column(modifier.fillMaxWidth().padding(start = PlaylyTheme.spacing.page, end = PlaylyTheme.spacing.xs, bottom = PlaylyTheme.spacing.xs)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.md)) {
-            PlaylistCover(page.card.covers, page.card.coverUri, size = COVER, shape = PlaylyTheme.shapes.medium)
-            Column(Modifier.weight(1f).padding(end = PlaylyTheme.spacing.xs)) {
-                Text(
-                    page.card.name,
-                    style = PlaylyTheme.typography.sectionTitle,
-                    color = colors.textPrimary,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Spacer(Modifier.height(PlaylyTheme.spacing.xxs))
-                val count = tracksSummaryLabel(summary.trackCount, summary.totalDurationMs)
-                Text(
-                    if (page.unavailable > 0) {
-                        stringResource(R.string.summary_separator, count, stringResource(R.string.playlist_unavailable_count, page.unavailable))
-                    } else {
-                        count
-                    },
-                    style = PlaylyTheme.typography.subtitle,
-                    color = colors.textMuted,
-                )
+    val playable = page.rows.size > page.unavailable
+    val count = tracksSummaryLabel(summary.trackCount, summary.totalDurationMs)
+    Column(modifier.fillMaxWidth()) {
+        HeroHeader(
+            title = page.card.name,
+            tintFrom = page.card.covers.firstOrNull(),
+            art = { size -> PlaylistCover(page.card.covers, page.card.coverUri, size = size, shape = PlaylyTheme.shapes.medium) },
+            onPlay = if (playable) ({ onPlay(false) }) else null,
+            playLabel = stringResource(R.string.action_play_all),
+            meta = if (page.unavailable > 0) {
+                stringResource(R.string.summary_separator, count, stringResource(R.string.playlist_unavailable_count, page.unavailable))
+            } else {
+                count
+            },
+            description = summary.playlist.description,
+            actions = {
+                if (playable) {
+                    PlaylyIconButton(R.drawable.ic_shuffle, stringResource(R.string.action_shuffle_all), { onPlay(true) }, tint = colors.textSecondary)
+                }
+                PlaylyIconButton(R.drawable.ic_add, stringResource(R.string.action_add_tracks), onAddTracks, tint = colors.textSecondary)
+            },
+        )
+        if (page.rows.size > 1) {
+            Row(Modifier.fillMaxWidth().padding(end = PlaylyTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.weight(1f))
+                SortButton(PlaylistSort.entries, page.sort, { it.label }, onSort)
             }
-        }
-        summary.playlist.description?.let { description ->
-            Spacer(Modifier.height(PlaylyTheme.spacing.sm))
-            Text(
-                description,
-                style = PlaylyTheme.typography.body,
-                color = colors.textSecondary,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(end = PlaylyTheme.spacing.xs),
-            )
-        }
-        Spacer(Modifier.height(PlaylyTheme.spacing.md))
-        if (page.rows.size > page.unavailable) {
-            Row(horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.sm)) {
-                PlaylyButton(stringResource(R.string.action_play_all), { onPlay(false) }, icon = R.drawable.ic_play)
-                PlaylyButton(stringResource(R.string.action_shuffle_all), { onPlay(true) }, style = PlaylyButtonStyle.Secondary, icon = R.drawable.ic_shuffle)
-            }
-            Spacer(Modifier.height(PlaylyTheme.spacing.xs))
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PlaylyButton(stringResource(R.string.action_add_tracks), onAddTracks, style = PlaylyButtonStyle.Text, icon = R.drawable.ic_add)
-            Spacer(Modifier.weight(1f))
-            if (page.rows.size > 1) SortButton(PlaylistSort.entries, page.sort, { it.label }, onSort)
         }
     }
 }
@@ -122,4 +106,3 @@ val PlaylistSort.label: Int
         PlaylistSort.Duration -> R.string.sort_duration
     }
 
-private val COVER = 112.dp

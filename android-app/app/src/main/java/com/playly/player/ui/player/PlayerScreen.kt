@@ -1,5 +1,7 @@
 package com.playly.player.ui.player
 
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -58,6 +60,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -113,7 +117,6 @@ fun PlayerOverlay(launcher: PlayerLauncher, viewModel: PlayerViewModel, modifier
     val state by viewModel.state.collectAsStateWithLifecycle()
     val hasTrack = state.nowPlaying != null
     val motion = PlaylyTheme.motion
-    var size by remember { mutableStateOf(IntSize.Zero) }
 
     // The queue ran empty while the player was open: close rather than show an empty player.
     var hadTrack by remember { mutableStateOf(hasTrack) }
@@ -125,17 +128,13 @@ fun PlayerOverlay(launcher: PlayerLauncher, viewModel: PlayerViewModel, modifier
     val visible = launcher.isOpen && hasTrack
     BackHandler(enabled = visible) { launcher.close() }
 
-    val origin = launcher.origin
-    val transformOrigin = if (origin != null && size.width > 0 && size.height > 0) {
-        TransformOrigin((origin.x / size.width).coerceIn(0f, 1f), (origin.y / size.height).coerceIn(0f, 1f))
-    } else {
-        TransformOrigin(0.5f, 1f)
-    }
-    Box(modifier.fillMaxSize().onSizeChanged { size = it }) {
+    Box(modifier.fillMaxSize()) {
         AnimatedVisibility(
             visible = visible,
-            enter = scaleIn(motion.expand(), initialScale = 0.15f, transformOrigin = transformOrigin) + fadeIn(motion.enter()),
-            exit = scaleOut(motion.exit(), targetScale = 0.15f, transformOrigin = transformOrigin) + fadeOut(motion.exit()),
+            // Rises from the mini-player at the bottom and sinks back into it; translation and
+            // alpha only, so the large layer is never re-rasterised. Reduced motion: a fade.
+            enter = if (motion.reduced) fadeIn(motion.fade()) else slideInVertically(motion.expand()) { it } + fadeIn(motion.fade(PlaylyMotion.DURATION_MEDIUM)),
+            exit = if (motion.reduced) fadeOut(motion.fade()) else slideOutVertically(motion.exit()) { it } + fadeOut(motion.fade(PlaylyMotion.DURATION_EXIT)),
         ) {
             PlayerSheet(state, viewModel, onCollapse = launcher::close)
         }
@@ -197,6 +196,7 @@ private fun PlayerSheet(state: PlaybackState, viewModel: PlayerViewModel, onColl
                 },
             ),
     ) {
+        if (tintEnabled) PlayerBackdrop(track)
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
@@ -219,7 +219,7 @@ private fun PlayerSheet(state: PlaybackState, viewModel: PlayerViewModel, onColl
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xxl),
                     ) {
-                        PlayerArtwork(track, art, onTint)
+                        PlayerArtwork(track, art, onTint, playing = !state.showPlayButton)
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                             PlayerDetails(track, state, viewModel, openMenu, onSheet = { openSheet = it })
                         }
@@ -236,7 +236,7 @@ private fun PlayerSheet(state: PlaybackState, viewModel: PlayerViewModel, onColl
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Spacer(Modifier.weight(1f))
-                        PlayerArtwork(track, art, onTint)
+                        PlayerArtwork(track, art, onTint, playing = !state.showPlayButton)
                         Spacer(Modifier.height(PlaylyTheme.spacing.xxl))
                         PlayerDetails(track, state, viewModel, openMenu, onSheet = { openSheet = it })
                         Spacer(Modifier.weight(1.2f))
@@ -347,14 +347,22 @@ private fun PlayerDetails(
         AnimatedContent(
             targetState = track,
             contentKey = { it.trackId },
-            transitionSpec = { fadeIn(motion.standard()) togetherWith fadeOut(motion.exit()) },
+            transitionSpec = {
+                // Desktop: the old title leaves upwards, the new one rises from below.
+                if (motion.reduced) {
+                    fadeIn(motion.fade()) togetherWith fadeOut(motion.fade())
+                } else {
+                    (fadeIn(motion.fade(PlaylyMotion.DURATION_MEDIUM)) + slideInVertically(motion.enter()) { it / 3 }) togetherWith
+                        (fadeOut(motion.fade()) + slideOutVertically(motion.exit()) { -it / 4 })
+                }
+            },
             label = "playerTitle",
             modifier = Modifier.weight(1f),
         ) { shown ->
             Column(Modifier.fillMaxWidth()) {
                 Text(
                     shown.title,
-                    style = PlaylyTheme.typography.pageTitle.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
+                    style = PlaylyTheme.typography.display,
                     color = PlaylyTheme.colors.textPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -370,12 +378,7 @@ private fun PlayerDetails(
                 )
             }
         }
-        PlaylyIconButton(
-            if (favorite) R.drawable.ic_favorite else R.drawable.ic_favorite_border,
-            stringResource(if (favorite) R.string.favorite_remove else R.string.favorite_add),
-            { viewModel.setFavorite(track.trackId, !favorite) },
-            tint = if (favorite) PlaylyTheme.colors.textPrimary else PlaylyTheme.colors.textSecondary,
-        )
+        LikeButton(favorite) { viewModel.setFavorite(track.trackId, !favorite) }
         PlaylyIconButton(R.drawable.ic_more_vert, stringResource(R.string.player_track_menu), onMenu)
     }
     PlayerIssue(state.issue, track.title, onRetry = viewModel::retry)
@@ -438,23 +441,30 @@ private fun PlayerIssue(issue: PlaybackErrorKind?, title: String, onRetry: () ->
     }
 }
 
-/** Reads the clock only here, so the ticking position recomposes nothing but the progress bar. */
+/**
+ * Reads the clock only here: the bar picks up each tick in its draw phase, and the time text
+ * recomposes once a second, so the ticking position recomposes nothing else.
+ */
 @Composable
 private fun PlayerProgress(position: PlaybackPosition, onSeek: (Long) -> Unit) {
-    val live = rememberLivePosition(position)
+    val live = rememberLiveClock(position)
     val duration = position.durationMs
     var scrub by remember { mutableStateOf<Float?>(null) }
     // After a seek, hold the target until the player reports its new position (no jump back).
     var pendingSeek by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(position) { pendingSeek = null }
 
-    val shownMs = (scrub?.let { (it * duration).toLong() } ?: pendingSeek ?: live).coerceIn(0, duration.coerceAtLeast(0))
-    val fraction = if (duration > 0) shownMs.toFloat() / duration else 0f
-    val shownText = formatClock(shownMs)
+    val shown = remember(live, duration) {
+        derivedStateOf {
+            (scrub?.let { (it * duration).toLong() } ?: pendingSeek ?: live.value).coerceIn(0, duration.coerceAtLeast(0))
+        }
+    }
+    val shownSeconds by remember(shown) { derivedStateOf { shown.value / 1000 } }
+    val shownText = formatClock(shownSeconds * 1000)
     val durationText = if (duration > 0) formatClock(duration) else "--:--"
     Column(Modifier.fillMaxWidth()) {
         PlaylySeekBar(
-            fraction = fraction,
+            fraction = { if (duration > 0) shown.value.toFloat() / duration else 0f },
             onScrub = { scrub = it },
             onSeek = { f ->
                 scrub = null
@@ -479,20 +489,27 @@ private fun PlayerProgress(position: PlaybackPosition, onSeek: (Long) -> Unit) {
  * and the app is visible: a stopped screen or a paused track runs no timer.
  */
 @Composable
-internal fun rememberLivePosition(position: PlaybackPosition): Long {
-    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+internal fun rememberLivePosition(position: PlaybackPosition): Long = rememberLiveClock(position).value
+
+/**
+ * Same as [rememberLivePosition], but as a [State]: read it in a draw or layout lambda and the
+ * ticks skip composition entirely.
+ */
+@Composable
+internal fun rememberLiveClock(position: PlaybackPosition): State<Long> {
+    val now = remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(position, lifecycle) {
-        now = SystemClock.elapsedRealtime()
+        now.longValue = SystemClock.elapsedRealtime()
         if (!position.advancing) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                now = SystemClock.elapsedRealtime()
+                now.longValue = SystemClock.elapsedRealtime()
                 delay(TICK_MS)
             }
         }
     }
-    return position.at(now)
+    return remember(position) { derivedStateOf { position.at(now.longValue) } }
 }
 
 @Composable
@@ -571,6 +588,7 @@ private fun ModeButton(icon: Int, active: Boolean, description: String, onClick:
 @Composable
 private fun PlayPauseButton(showPlay: Boolean, buffering: Boolean, onClick: () -> Unit) {
     val colors = PlaylyTheme.colors
+    val playMotion = PlaylyTheme.motion
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -613,7 +631,14 @@ private fun PlayPauseButton(showPlay: Boolean, buffering: Boolean, onClick: () -
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Crossfade(targetState = showPlay, animationSpec = PlaylyTheme.motion.press(), label = "playIcon") { play ->
+            AnimatedContent(
+                targetState = showPlay,
+                transitionSpec = {
+                    (fadeIn(playMotion.fade()) + scaleIn(playMotion.pop(), initialScale = 0.6f)) togetherWith
+                        (fadeOut(playMotion.fade()) + scaleOut(playMotion.exit(), targetScale = 0.6f))
+                },
+                label = "playIcon",
+            ) { play ->
                 PlaylyIcon(
                     if (play) R.drawable.ic_play else R.drawable.ic_pause,
                     contentDescription = null,

@@ -72,7 +72,7 @@ fun PlaylySheet(
         containerColor = colors.surfaceOverlay,
         contentColor = colors.textPrimary,
         tonalElevation = 0.dp,
-        scrimColor = Color.Black.copy(alpha = 0.55f),
+        scrimColor = colors.scrim,
         dragHandle = { SheetHandle() },
     ) {
         content(close)
@@ -101,7 +101,7 @@ fun SheetTrackHeader(title: String, subtitle: String?, artwork: Artwork?, modifi
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.sm),
     ) {
-        TrackArtwork(artwork, size = 56.dp)
+        TrackArtwork(artwork, size = 56.dp, shape = PlaylyTheme.shapes.small)
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
             Text(title, style = PlaylyTheme.typography.title, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) {
@@ -111,21 +111,30 @@ fun SheetTrackHeader(title: String, subtitle: String?, artwork: Artwork?, modifi
     }
 }
 
-/** One action row of a sheet: icon and label, a full-width 56dp touch target. */
+/** One action row of a sheet (desktop menu item): icon and label, a full-width 52dp target. */
 @Composable
-fun SheetAction(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SheetAction(
+    @DrawableRes icon: Int,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    danger: Boolean = false,
+) {
+    val colors = PlaylyTheme.colors
     Row(
         modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 56.dp)
+            .padding(horizontal = PlaylyTheme.spacing.xs)
+            .defaultMinSize(minHeight = 52.dp)
+            .clip(PlaylyTheme.shapes.small)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = PlaylyTheme.spacing.page),
+            .padding(horizontal = PlaylyTheme.spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.md),
     ) {
-        PlaylyIcon(icon, contentDescription = null, tint = PlaylyTheme.colors.textSecondary)
-        Text(label, style = PlaylyTheme.typography.body, color = PlaylyTheme.colors.textPrimary)
+        PlaylyIcon(icon, contentDescription = null, tint = if (danger) colors.danger else colors.textMuted, size = 22.dp)
+        Text(label, style = PlaylyTheme.typography.body, color = if (danger) colors.danger else colors.textPrimary)
     }
 }
 
-private val SheetShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+private val SheetShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)

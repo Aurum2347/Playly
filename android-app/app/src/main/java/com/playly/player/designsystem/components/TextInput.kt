@@ -1,5 +1,13 @@
 package com.playly.player.designsystem.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.border
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -21,7 +29,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.dp
 import com.playly.player.R
 import com.playly.player.designsystem.PlaylyTheme
 
@@ -44,12 +51,15 @@ fun PlaylyTextField(
     onClear: (() -> Unit)? = null,
 ) {
     val colors = PlaylyTheme.colors
+    var focused by remember { mutableStateOf(false) }
+    val border by animateColorAsState(if (focused) colors.textFaint else colors.borderSoft, PlaylyTheme.motion.press(), label = "fieldBorder")
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = PlaylyTheme.spacing.minTouch)
-            .clip(PlaylyTheme.shapes.small)
-            .background(colors.surfaceRaised)
+            .clip(PlaylyTheme.shapes.medium)
+            .background(colors.surface)
+            .border(1.dp, border, PlaylyTheme.shapes.medium)
             .padding(horizontal = PlaylyTheme.spacing.sm, vertical = PlaylyTheme.spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -71,6 +81,7 @@ fun PlaylyTextField(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                    .onFocusChanged { focused = it.isFocused }
                     .semantics { contentDescription = label },
             )
         }

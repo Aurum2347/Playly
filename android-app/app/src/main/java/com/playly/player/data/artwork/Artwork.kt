@@ -49,7 +49,8 @@ fun TrackListItem.artwork() = Artwork(uri, mediaStoreId, albumId, dateModified, 
 class NoArtworkException : IOException("No artwork")
 
 private class ArtworkKeyer : Keyer<Artwork> {
-    override fun key(data: Artwork, options: Options): String = "${data.uri}#${data.version}#${data.sizeBytes}"
+    override fun key(data: Artwork, options: Options): String =
+        "${data.uri}#${data.version}#${data.sizeBytes}" + TrackCovers.pathFor(data.uri).let { if (it == null) "" else "#$it" }
 }
 
 /**
@@ -71,7 +72,8 @@ private class ArtworkFetcher(
             requested <= MEDIUM -> MEDIUM
             else -> LARGE
         }
-        val key = "artwork/v1/$edge/${data.uri}#${data.version}#${data.sizeBytes}"
+        val custom = TrackCovers.pathFor(data.uri)
+        val key = "artwork/v1/$edge/${data.uri}#${data.version}#${data.sizeBytes}" + (custom?.let { "#$it" } ?: "")
         val cache = diskCache
 
         cache?.openSnapshot(key)?.let { snapshot ->
@@ -87,7 +89,7 @@ private class ArtworkFetcher(
         }
 
         // Access errors propagate (and are not cached): a regranted folder shows its covers again.
-        val bitmap = extract(edge)
+        val bitmap = custom?.let { readCustom(it, edge) } ?: extract(edge)
         cache?.openEditor(key)?.let { editor ->
             try {
                 cache.fileSystem.sink(editor.data).buffer().use { sink ->
@@ -132,6 +134,10 @@ private class ArtworkFetcher(
             runCatching { retriever.release() }
         }
     }
+
+    /** A cover the user took from another track (see [CoverStore]); null when the copy is gone. */
+    private fun readCustom(path: String, edge: Int): Bitmap? =
+        runCatching { File(path).readBytes() }.getOrNull()?.let { decodeSampled(it, edge) }
 
     private fun decodeSampled(bytes: ByteArray, edge: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

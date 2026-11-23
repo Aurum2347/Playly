@@ -11,8 +11,10 @@ enum class TrackSort {
     Artist,
     /** By album, disc and track number. Tracks without an album go last. */
     Album,
-    /** Newest files first. */
+    /** Newest files first: see [byFileAdded]. */
     DateAdded,
+    /** Oldest files first. */
+    Oldest,
     /** Longest first. */
     Duration;
 
@@ -28,7 +30,8 @@ enum class TrackSort {
  */
 fun List<TrackListItem>.sortedFor(sort: TrackSort): List<TrackListItem> = when (sort) {
     TrackSort.Title -> this
-    TrackSort.DateAdded -> sortedByDescending { it.dateAdded }
+    TrackSort.DateAdded -> sortedWith(byFileAdded.reversed())
+    TrackSort.Oldest -> sortedWith(byFileAdded)
     TrackSort.Duration -> sortedByDescending { it.durationMs }
     TrackSort.Artist -> map { SortKey(it, SearchText.normalize(it.artist.orEmpty()), SearchText.normalize(it.album.orEmpty())) }
         .sortedWith(byText(SortKey::primary).then(byText(SortKey::secondary)).then(inAlbumOrder))
@@ -37,6 +40,13 @@ fun List<TrackListItem>.sortedFor(sort: TrackSort): List<TrackListItem> = when (
         .sortedWith(byText(SortKey::primary).then(inAlbumOrder))
         .map { it.track }
 }
+
+/**
+ * When the file came to the library, not tag dates: first by when a scan first saw it (a file
+ * copied in today goes to the top even if its own date is old), then, for files found in the
+ * same scan (the whole library on the first run), by the file's own modification time.
+ */
+val byFileAdded: Comparator<TrackListItem> = compareBy<TrackListItem> { it.dateAdded }.thenBy { it.dateModified }
 
 private class SortKey(val track: TrackListItem, val primary: String, val secondary: String)
 

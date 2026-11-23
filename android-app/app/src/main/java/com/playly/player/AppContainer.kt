@@ -2,6 +2,7 @@ package com.playly.player
 
 import android.content.Context
 import com.playly.player.data.artwork.CoverCache
+import com.playly.player.data.artwork.CoverStore
 import com.playly.player.data.backup.BackupRepository
 import com.playly.player.data.db.PlaylyDatabase
 import com.playly.player.data.favorites.FavoritesRepository
@@ -49,6 +50,9 @@ class AppContainer(context: Context) {
 
     /** Size and clearing of the cover cache (stage 9.2). */
     val coverCache: CoverCache by lazy { CoverCache(appContext) }
+
+    /** Covers taken from other tracks, for tracks and playlists. */
+    val covers: CoverStore by lazy { CoverStore(appContext) }
 
     /** Backups and M3U playlist files (stage 9.2). */
     val backup: BackupRepository by lazy {

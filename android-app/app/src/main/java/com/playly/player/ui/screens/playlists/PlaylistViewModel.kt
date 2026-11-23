@@ -1,5 +1,6 @@
 package com.playly.player.ui.screens.playlists
 
+import com.playly.player.data.artwork.CoverStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -50,6 +51,7 @@ class PlaylistViewModel(
     private val playback: PlaybackController,
     private val bus: UiMessageBus,
     backup: BackupRepository,
+    covers: CoverStore,
 ) : ViewModel() {
     val state: StateFlow<PlaylistPageState> = combine(playlists.playlist(playlistId), playlists.tracks(playlistId)) { playlist, rows ->
         if (playlist == null) return@combine PlaylistPageState.Missing
@@ -62,7 +64,7 @@ class PlaylistViewModel(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaylistPageState.Loading)
 
-    val commands = PlaylistCommands(playlists, playback, backup, viewModelScope, bus::send)
+    val commands = PlaylistCommands(playlists, playback, backup, viewModelScope, bus::send, covers)
 
     val nowPlayingId: StateFlow<Long?> = playback.state
         .map { it.nowPlaying?.trackId }
@@ -106,7 +108,7 @@ class PlaylistViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val route = createSavedStateHandle().toRoute<PlaylistRoute>()
-                PlaylistViewModel(route.id, container.playlists, container.playback, container.messages, container.backup)
+                PlaylistViewModel(route.id, container.playlists, container.playback, container.messages, container.backup, container.covers)
             }
         }
     }

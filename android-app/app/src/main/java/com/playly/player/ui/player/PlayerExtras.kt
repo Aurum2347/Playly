@@ -1,16 +1,20 @@
 package com.playly.player.ui.player
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
 import android.os.SystemClock
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -20,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,7 +86,7 @@ internal fun PlayerExtrasRow(
     }
     Row(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.sm, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ExtraPill(
@@ -110,24 +113,28 @@ internal fun PlayerExtrasRow(
     }
 }
 
-/** Quiet when at its default, bright with a raised background when set. */
+/** One tile of the panel: icon over a short label; bright on a soft fill when set. */
 @Composable
-private fun ExtraPill(@DrawableRes icon: Int, label: String, active: Boolean, description: String, onClick: () -> Unit) {
+private fun RowScope.ExtraPill(@DrawableRes icon: Int, label: String, active: Boolean, description: String, onClick: () -> Unit) {
     val colors = PlaylyTheme.colors
-    val tint = if (active) colors.textPrimary else colors.textMuted
-    Row(
+    val motion = PlaylyTheme.motion
+    val tint by animateColorAsState(if (active) colors.textPrimary else colors.textMuted, motion.press(), label = "extraTint")
+    val fill by animateColorAsState(if (active) colors.selected else Color.Transparent, motion.press(), label = "extraFill")
+    Column(
         Modifier
-            .heightIn(min = PlaylyTheme.spacing.minTouch)
-            .clip(PlaylyTheme.shapes.pill)
-            .background(if (active) colors.surfaceRaised else androidx.compose.ui.graphics.Color.Transparent)
+            .weight(1f)
+            .heightIn(min = 56.dp)
+            .clip(PlaylyTheme.shapes.medium)
+            .background(fill)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = description }
-            .padding(horizontal = PlaylyTheme.spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(vertical = PlaylyTheme.spacing.xs, horizontal = PlaylyTheme.spacing.xxs),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        PlaylyIcon(icon, contentDescription = null, tint = tint, size = 20.dp)
-        Spacer(Modifier.width(PlaylyTheme.spacing.xs))
-        Text(label, style = PlaylyTheme.typography.label, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        PlaylyIcon(icon, contentDescription = null, tint = tint, size = 22.dp)
+        Spacer(Modifier.height(PlaylyTheme.spacing.xxs))
+        Text(label, style = PlaylyTheme.typography.caption, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

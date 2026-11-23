@@ -1,5 +1,6 @@
 package com.playly.player.ui.actions
 
+import com.playly.player.data.artwork.TrackCovers
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -53,6 +54,10 @@ fun TrackActionsHost(viewModel: TrackActionsViewModel, onOpenCollection: (Collec
         is TrackSheet.AddToPlaylist -> AddToPlaylistSheet(current, viewModel)
         is TrackSheet.Collection -> CollectionMenu(current.target, viewModel)
         is TrackSheet.EditTags -> EditTagsSheet(current, viewModel)
+        is TrackSheet.PickCover -> CoverPickerSheet(
+            onPick = { art -> viewModel.setCover(current.trackUri, art) },
+            onDismiss = viewModel::dismiss,
+        )
         is TrackSheet.ConfirmDelete -> ConfirmDialog(
             title = stringResource(R.string.delete_confirm_title),
             message = stringResource(R.string.delete_confirm_message, current.title),
@@ -141,15 +146,25 @@ private fun TrackMenu(
                     }
                 }
             })
-            // File actions (stage 8.4), once the row is read: only for files of the music folder.
             val file = track
+            if (file != null) {
+                SheetAction(R.drawable.ic_image, stringResource(R.string.cover_from_track), onClick = {
+                    close { viewModel.openPickCover(file.uri) }
+                })
+                if (TrackCovers.pathFor(file.uri) != null) {
+                    SheetAction(R.drawable.ic_refresh, stringResource(R.string.cover_reset_track), onClick = {
+                        close { viewModel.resetCover(file.uri) }
+                    })
+                }
+            }
+            // File actions (stage 8.4), once the row is read: only for files of the music folder.
             if (file != null && viewModel.canEditTags(file)) {
                 SheetAction(R.drawable.ic_edit, stringResource(R.string.track_menu_edit_tags), onClick = {
                     close { viewModel.openEditTags(target.trackId) }
                 })
             }
             if (file != null && viewModel.canDelete(file)) {
-                SheetAction(R.drawable.ic_delete, stringResource(R.string.track_menu_delete_file), onClick = {
+                SheetAction(R.drawable.ic_delete, stringResource(R.string.track_menu_delete_file), danger = true, onClick = {
                     close { viewModel.openDelete(target.trackId, file.title) }
                 })
             }

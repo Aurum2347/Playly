@@ -1,5 +1,23 @@
 package com.playly.player.ui.player
 
+import android.os.Build
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Brush
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
+import com.playly.player.designsystem.PlaylyMotion
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.animation.Crossfade
@@ -10,7 +28,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -30,10 +47,10 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.compose.asPainter
 import coil3.memory.MemoryCache
-import coil3.request.ImageRequest
 import com.playly.player.R
 import com.playly.player.core.ArtworkTint
 import com.playly.player.data.artwork.Artwork
+import com.playly.player.data.artwork.TrackCovers
 import com.playly.player.designsystem.PlaylyTheme
 import com.playly.player.designsystem.components.PlaylyIcon
 import com.playly.player.playback.NowPlaying
@@ -58,7 +75,7 @@ private data class ShownArt(val trackId: Long, val artwork: Artwork?, val image:
  * the extra work while the setting is off.
  */
 @Composable
-internal fun PlayerArtwork(track: NowPlaying, size: Dp, onTint: ((Color?) -> Unit)?) {
+internal fun PlayerArtwork(track: NowPlaying, size: Dp, onTint: ((Color?) -> Unit)?, playing: Boolean = true) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(1)
     val loader = SingletonImageLoader.get(context)
@@ -67,7 +84,8 @@ internal fun PlayerArtwork(track: NowPlaying, size: Dp, onTint: ((Color?) -> Uni
 
     // Opening the player (or rotating) with a cover that is already decoded shows it at once.
     var shown by remember { mutableStateOf(cached(loader, track, px)) }
-    LaunchedEffect(track.trackId, track.artwork, px) {
+    val custom = track.artwork?.let { TrackCovers.pathFor(it.uri) }
+    LaunchedEffect(track.trackId, track.artwork, px, custom) {
         val art = track.artwork
         if (art == null) {
             shown = ShownArt(track.trackId, null, null)
@@ -94,11 +112,26 @@ internal fun PlayerArtwork(track: NowPlaying, size: Dp, onTint: ((Color?) -> Uni
         latestOnTint?.invoke(tint)
     }
 
-    Crossfade(targetState = shown, animationSpec = motion.standard(), label = "playerArtwork") { art ->
+    // Desktop now-playing: the cover rests a little smaller while paused.
+    val restScale by animateFloatAsState(if (playing) 1f else PAUSED_SCALE, motion.expand(), label = "artRest")
+    AnimatedContent(
+        targetState = shown,
+        contentKey = { it?.trackId to (it?.image != null) },
+        transitionSpec = {
+            if (motion.reduced) {
+                fadeIn(motion.fade()) togetherWith fadeOut(motion.fade())
+            } else {
+                (fadeIn(motion.fade(PlaylyMotion.DURATION_LONG)) + scaleIn(motion.expand(), initialScale = 1.06f)) togetherWith
+                    (fadeOut(motion.fade(PlaylyMotion.DURATION_MEDIUM)) + scaleOut(motion.exit(), targetScale = 0.94f))
+            }
+        },
+        label = "playerArtwork",
+        modifier = Modifier.graphicsLayer { scaleX = restScale; scaleY = restScale },
+    ) { art ->
         Box(
             Modifier
                 .size(size)
-                .clip(PlaylyTheme.shapes.large)
+                .shadow(ART_ELEVATION, PlaylyTheme.shapes.large, clip = true, ambientColor = colors.shadow, spotColor = colors.shadow)
                 .background(colors.surfaceRaised),
             contentAlignment = Alignment.Center,
         ) {
@@ -117,7 +150,7 @@ internal fun PlayerArtwork(track: NowPlaying, size: Dp, onTint: ((Color?) -> Uni
     }
 }
 
-private fun cacheKey(art: Artwork, px: Int) = "player#${art.uri}#${art.version}#${art.sizeBytes}#$px"
+private fun cacheKey(art: Artwork, px: Int) = "player#${art.uri}#${art.version}#${art.sizeBytes}#$px#${TrackCovers.pathFor(art.uri).orEmpty()}"
 
 private fun request(context: Context, art: Artwork, px: Int) = ImageRequest.Builder(context)
     .data(art)
@@ -148,3 +181,56 @@ private fun tintOf(image: Image): Color? {
 private const val SWAP_WAIT_MS = 250L
 private const val TINT_SAMPLE = 16
 private val PLACEHOLDER_ICON_MAX = androidx.compose.ui.unit.Dp(96f)
+private const val PAUSED_SCALE = 0.96f
+private val ART_ELEVATION = 24.dp
+
+/**
+ * Desktop now-playing backdrop: the cover, tiny and heavily blurred, glowing behind the player
+ * and fading into the background towards the controls. Android 12+ only (RenderEffect blur);
+ * older versions keep the plain tint gradient. A small decode (96px) keeps it cheap.
+ */
+@Composable
+internal fun PlayerBackdrop(track: NowPlaying, modifier: Modifier = Modifier) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    val context = LocalContext.current
+    val colors = PlaylyTheme.colors
+    val motion = PlaylyTheme.motion
+    Box(modifier.fillMaxSize()) {
+        Crossfade(
+            targetState = track.artwork,
+            animationSpec = motion.fade(BACKDROP_FADE_MS),
+            label = "playerBackdrop",
+        ) { artwork ->
+            if (artwork != null) {
+                val custom = TrackCovers.pathFor(artwork.uri)
+                val request = remember(artwork, custom) {
+                    ImageRequest.Builder(context).data(artwork).size(BACKDROP_PX).build()
+                }
+                AsyncImage(
+                    model = request,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = BACKDROP_ALPHA
+                            scaleX = BACKDROP_ZOOM
+                            scaleY = BACKDROP_ZOOM
+                        }
+                        .blur(BACKDROP_BLUR, BlurredEdgeTreatment.Unbounded),
+                )
+            }
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(0f to Color.Transparent, 0.5f to colors.background.copy(alpha = 0.55f), 1f to colors.background)),
+        )
+    }
+}
+
+private const val BACKDROP_PX = 96
+private const val BACKDROP_ALPHA = 0.38f
+private const val BACKDROP_ZOOM = 1.25f
+private const val BACKDROP_FADE_MS = 600
+private val BACKDROP_BLUR = 64.dp

@@ -1,5 +1,7 @@
 package com.playly.player.ui.screens.library
 
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -58,14 +60,16 @@ fun LibraryTabRow(tabs: List<LibraryTab>, current: LibraryTab, onSelect: (Librar
     ) {
         tabs.forEach { tab ->
             val selected = tab == current
+            val fill by animateColorAsState(if (selected) colors.accent else colors.surfaceRaised, PlaylyTheme.motion.standard(), label = "tabFill")
+            val ink by animateColorAsState(if (selected) colors.onAccent else colors.textSecondary, PlaylyTheme.motion.standard(), label = "tabInk")
             Text(
                 stringResource(tab.label),
                 style = PlaylyTheme.typography.label,
-                color = if (selected) colors.onAccent else colors.textSecondary,
+                color = ink,
                 modifier = Modifier
                     .heightIn(min = 36.dp)
                     .clip(PlaylyTheme.shapes.pill)
-                    .background(if (selected) colors.accent else colors.surfaceRaised)
+                    .background(fill)
                     .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(tab) })
                     .padding(horizontal = PlaylyTheme.spacing.md, vertical = PlaylyTheme.spacing.xs),
             )

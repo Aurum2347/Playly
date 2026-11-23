@@ -132,17 +132,18 @@ private fun QueueList(queue: QueueSnapshot, shuffle: Boolean, edits: QueueEdits)
     val rest = order.size - boundaryAt - 1
     LazyColumn(Modifier.fillMaxWidth(), state = listState) {
         queue.current?.let { current ->
-            item(key = "now-header") { QueueHeader(stringResource(R.string.playback_now_playing), null) }
+            item(key = "now-header") { QueueHeader(stringResource(R.string.playback_now_playing), null, Modifier.animateItem()) }
             item(key = "now") {
                 MediaRow(
                     title = current.title,
                     subtitle = current.artist ?: stringResource(R.string.unknown_artist),
                     artwork = current.artwork,
                     isActive = true,
+                    modifier = Modifier.animateItem(),
                 )
             }
         }
-        if (boundaryAt > 0) item(key = "queued-header") { QueueHeader(stringResource(R.string.queue_section_queued), countLabel(boundaryAt)) }
+        if (boundaryAt > 0) item(key = "queued-header") { QueueHeader(stringResource(R.string.queue_section_queued), countLabel(boundaryAt), Modifier.animateItem()) }
         itemsIndexed(order, key = { _, item -> keyOf(item) }, contentType = { _, item -> if (item is QueueEntry) "row" else "header" }) { index, item ->
             if (item is QueueEntry) {
                 val key = keyOf(item)
