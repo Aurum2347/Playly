@@ -1,5 +1,6 @@
 package com.playly.player.ui.player
 
+import com.playly.player.designsystem.components.riseCount
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -9,6 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import com.playly.player.R
 import com.playly.player.designsystem.PlaylyMotion
@@ -32,13 +35,18 @@ fun LikeButton(liked: Boolean, modifier: Modifier = Modifier, onToggle: () -> Un
         }
         seen.value = liked
     }
-    val tint by animateColorAsState(if (liked) colors.like else colors.textSecondary, motion.press(), label = "likeTint")
+    val haptics = LocalHapticFeedback.current
+    val tint by animateColorAsState(if (liked) colors.like else colors.textSecondary, motion.tint(), label = "likeTint")
     PlaylyIconButton(
         if (liked) R.drawable.ic_favorite else R.drawable.ic_favorite_border,
         stringResource(if (liked) R.string.favorite_remove else R.string.favorite_add),
-        onToggle,
+        {
+            haptics.performHapticFeedback(if (liked) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+            onToggle()
+        },
         modifier = modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value },
         tint = tint,
+        playOn = riseCount(liked),
     )
 }
 

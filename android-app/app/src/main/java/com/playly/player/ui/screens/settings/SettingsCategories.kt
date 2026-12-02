@@ -55,7 +55,11 @@ internal fun SettingsCategories(state: SettingsUiState, errorCount: Int, onOpen:
                 group.forEachIndexed { i, page ->
                     if (i > 0) RowDivider()
                     val summary = when (page) {
-                        SettingsPage.Library -> stringResource(R.string.settings_summary_library_count, state.sources.size)
+                        SettingsPage.Library -> when (state.sources.size) {
+                            0 -> stringResource(R.string.settings_summary_library)
+                            1 -> stringResource(R.string.settings_summary_library_folder, state.sources.first().source.displayName)
+                            else -> stringResource(R.string.settings_summary_library_folders, state.sources.size)
+                        }
                         SettingsPage.About -> if (errorCount > 0) {
                             stringResource(R.string.settings_summary_about_errors, BuildConfig.VERSION_NAME, errorCount)
                         } else {

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_exteraplay_background" />
+    <foreground android:drawable="@drawable/ic_launcher_exteraplay_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_exteraplay_monochrome" />
+</adaptive-icon>

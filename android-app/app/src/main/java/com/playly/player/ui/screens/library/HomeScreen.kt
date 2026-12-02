@@ -1,5 +1,7 @@
 package com.playly.player.ui.screens.library
 
+import com.playly.player.designsystem.entrance
+import com.playly.player.designsystem.components.LikedCover
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -13,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,12 +23,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,17 +53,17 @@ import com.playly.player.R
 import com.playly.player.data.artwork.Artwork
 import com.playly.player.data.artwork.artwork
 import com.playly.player.data.db.TrackListItem
+import com.playly.player.data.playlists.PlaylistCard
+import com.playly.player.designsystem.components.PlaylistCover
 import com.playly.player.designsystem.PlaylyTheme
 import com.playly.player.designsystem.components.LoadingState
 import com.playly.player.designsystem.components.MediaCard
-import com.playly.player.designsystem.components.PlaylistCover
 import com.playly.player.designsystem.components.PlaylyIcon
 import com.playly.player.designsystem.components.PlaylyIconButton
 import com.playly.player.designsystem.components.PlaylyLogo
 import com.playly.player.designsystem.components.PlaylyTopBar
 import com.playly.player.designsystem.components.TrackArtwork
 import com.playly.player.ui.CollectMessages
-import com.playly.player.data.library.browse.CollectionKind
 import com.playly.player.ui.actions.LocalTrackActions
 import com.playly.player.ui.actions.TrackTarget
 import com.playly.player.ui.player.LocalPlayerLauncher
@@ -68,36 +71,39 @@ import com.playly.player.ui.player.rememberListOrigin
 import java.util.Calendar
 
 /**
- * Home (spec §5): a greeting, quick tiles (favourites, shuffle, recent playlists), then shelves
- * - recently played, new in the library (by when the files came), new albums - and a link to
- * every track. Local data only: no recommendations, no network.
+ * Home (spec §5): a greeting, two quick tiles (favourites and the queue), the "Recently played"
+ * shelf (a hint until something was played), the user's playlists and a link to every track.
+ * Search is its own tab, so the top bar only has Settings. Local data only: no
+ * recommendations, no network.
  */
 @Composable
 fun HomeScreen(
-    onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenPlaylist: (Long) -> Unit,
+    onOpenPlaylists: () -> Unit,
     onOpenRecent: () -> Unit,
     onOpenFavorites: () -> Unit,
-    onOpenPlaylist: (Long) -> Unit,
-    onOpenCollection: (CollectionKind, String) -> Unit,
     onOpenLibrary: () -> Unit,
     viewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory),
     home: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val tracks by viewModel.tracks.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
     val shelves by home.shelves.collectAsStateWithLifecycle()
     val nowPlayingId by viewModel.nowPlayingId.collectAsStateWithLifecycle()
     CollectMessages(viewModel.messages)
+    val listState = rememberLazyListState()
+    val scrolled by remember { derivedStateOf { listState.canScrollBackward } }
     Column(Modifier.fillMaxSize()) {
         PlaylyTopBar(
             title = stringResource(greeting()),
             leading = { PlaylyLogo(contentDescription = stringResource(R.string.app_name)) },
             actions = {
-                PlaylyIconButton(R.drawable.ic_search, stringResource(R.string.action_search), onOpenSearch)
+                // 2.3 S3: the dice, a random track ("Feeling lucky!"); a paused player stays paused.
+                DiceButton(hasTracks = (shelves?.trackCount ?: 0) > 0, onRoll = viewModel::feelingLucky)
                 PlaylyIconButton(R.drawable.ic_settings, stringResource(R.string.action_settings), onOpenSettings)
             },
+            scrolled = scrolled,
         )
         LibraryStateContent(
             state = state,
@@ -113,6 +119,7 @@ fun HomeScreen(
             } else {
                 val launcher = LocalPlayerLauncher.current
                 HomeContent(
+                    listState = listState,
                     recent = shelf,
                     shelves = home,
                     nowPlayingId = nowPlayingId,
@@ -121,15 +128,12 @@ fun HomeScreen(
                             viewModel.play(list, index)
                             launcher.trackStarted(origin)
                         },
-                        onShuffleAll = {
-                            tracks?.let { viewModel.playAll(it, shuffle = true) }
-                            launcher.trackStarted(null)
-                        },
+                        onOpenQueue = { launcher.openQueue() },
                         onOpenRecent = onOpenRecent,
                         onOpenFavorites = onOpenFavorites,
-                        onOpenPlaylist = onOpenPlaylist,
-                        onOpenAlbum = { key -> onOpenCollection(CollectionKind.Album, key) },
                         onOpenLibrary = onOpenLibrary,
+                        onOpenPlaylist = onOpenPlaylist,
+                        onOpenPlaylists = onOpenPlaylists,
                     ),
                 )
             }
@@ -137,108 +141,94 @@ fun HomeScreen(
     }
 }
 
+/** The title over Home: a greeting for the time of day. */
+private fun greeting(): Int = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
+    in 5..11 -> R.string.home_greeting_morning
+    in 12..17 -> R.string.home_greeting_day
+    in 18..22 -> R.string.home_greeting_evening
+    else -> R.string.home_greeting_night
+}
+
 private class HomeActions(
     val onPlay: (List<TrackListItem>, Int, Offset?) -> Unit,
-    val onShuffleAll: () -> Unit,
+    val onOpenQueue: () -> Unit,
     val onOpenRecent: () -> Unit,
     val onOpenFavorites: () -> Unit,
-    val onOpenPlaylist: (Long) -> Unit,
-    val onOpenAlbum: (String) -> Unit,
     val onOpenLibrary: () -> Unit,
+    val onOpenPlaylist: (Long) -> Unit,
+    val onOpenPlaylists: () -> Unit,
 )
 
 @Composable
-private fun HomeContent(recent: List<TrackListItem>, shelves: HomeShelves, nowPlayingId: Long?, actions: HomeActions) {
-    val listState = rememberLazyListState()
+private fun HomeContent(
+    listState: LazyListState,
+    recent: List<TrackListItem>,
+    shelves: HomeShelves,
+    nowPlayingId: Long?,
+    actions: HomeActions,
+) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = PlaylyTheme.spacing.xxs, bottom = PlaylyTheme.spacing.xl),
     ) {
-        item(key = "quick", contentType = "quick") { QuickTiles(shelves, actions) }
+        item(key = "quick", contentType = "quick") { QuickTiles(hasQueue = nowPlayingId != null, actions) }
+        item(key = "recent-header", contentType = "shelfHeader") {
+            ShelfHeader(stringResource(R.string.home_recent), onSeeAll = actions.onOpenRecent.takeIf { recent.isNotEmpty() })
+        }
         if (recent.isNotEmpty()) {
-            item(key = "recent-header", contentType = "shelfHeader") {
-                ShelfHeader(stringResource(R.string.home_recent), onSeeAll = actions.onOpenRecent)
-            }
             item(key = "recent-shelf", contentType = "shelf") { TrackShelf(recent, nowPlayingId, actions.onPlay) }
+        } else {
+            // First launch: say what will appear here instead of leaving a gap.
+            item(key = "recent-hint", contentType = "hint") { ShelfHint(stringResource(R.string.home_recent_empty)) }
         }
-        if (shelves.newTracks.isNotEmpty()) {
-            item(key = "new-header", contentType = "shelfHeader") {
-                ShelfHeader(stringResource(R.string.home_new_tracks), onSeeAll = actions.onOpenLibrary)
+        if (shelves.playlists.isNotEmpty()) {
+            item(key = "playlists-header", contentType = "shelfHeader") {
+                ShelfHeader(stringResource(R.string.nav_playlists), onSeeAll = actions.onOpenPlaylists)
             }
-            item(key = "new-shelf", contentType = "shelf") { TrackShelf(shelves.newTracks, nowPlayingId, actions.onPlay) }
-        }
-        if (shelves.newAlbums.isNotEmpty()) {
-            item(key = "albums-header", contentType = "shelfHeader") { ShelfHeader(stringResource(R.string.home_new_albums), onSeeAll = null) }
-            item(key = "albums-shelf", contentType = "shelf") {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = PlaylyTheme.spacing.md - 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xxs),
-                ) {
-                    items(shelves.newAlbums, key = { it.key }, contentType = { "album" }) { album ->
-                        MediaCard(
-                            title = album.name.orEmpty(),
-                            subtitle = album.artist,
-                            artwork = album.cover?.artwork(),
-                            placeholderIcon = R.drawable.ic_album,
-                            onClick = { actions.onOpenAlbum(album.key) },
-                        )
-                    }
-                }
-            }
+            item(key = "playlists-shelf", contentType = "shelf") { PlaylistShelf(shelves.playlists, actions.onOpenPlaylist) }
         }
         item(key = "all", contentType = "all") { AllTracksLink(shelves.trackCount, actions.onOpenLibrary) }
     }
 }
 
-/** Spotify-style 2-column tiles: the places a listener goes most, one tap away. */
+/** Two tiles side by side: favourites, and the queue (opens the player on its queue sheet). */
 @Composable
-private fun QuickTiles(shelves: HomeShelves, actions: HomeActions) {
-    val tiles = buildList<@Composable (Modifier) -> Unit> {
-        add { m -> QuickTile(stringResource(R.string.home_shuffle_all), actions.onShuffleAll, m) { IconArt(R.drawable.ic_shuffle) } }
-        if (shelves.favorites.count > 0) {
-            add { m ->
-                QuickTile(stringResource(R.string.favorites_title), actions.onOpenFavorites, m) { IconArt(R.drawable.ic_favorite, liked = true) }
-            }
-        }
-        shelves.playlists.forEach { card ->
-            add { m ->
-                QuickTile(card.name, { actions.onOpenPlaylist(card.id) }, m) {
-                    PlaylistCover(card.covers, card.coverUri, size = TILE_HEIGHT, shape = RectangleShape)
-                }
-            }
-        }
-    }
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = PlaylyTheme.spacing.md, vertical = PlaylyTheme.spacing.xs),
-        verticalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xs),
+private fun QuickTiles(hasQueue: Boolean, actions: HomeActions) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = PlaylyTheme.spacing.page, vertical = PlaylyTheme.spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xs),
     ) {
-        tiles.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xs)) {
-                pair.forEach { tile -> tile(Modifier.weight(1f)) }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
-            }
+        QuickTile(stringResource(R.string.favorites_title), actions.onOpenFavorites, Modifier.weight(1f)) {
+            LikedCover(Modifier.fillMaxSize(), shape = RectangleShape)
+        }
+        QuickTile(stringResource(R.string.queue_title), actions.onOpenQueue, Modifier.weight(1f), enabled = hasQueue) {
+            IconArt(R.drawable.ic_queue_music)
         }
     }
 }
 
 @Composable
-private fun QuickTile(title: String, onClick: () -> Unit, modifier: Modifier, art: @Composable () -> Unit) {
+private fun QuickTile(title: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean = true, art: @Composable () -> Unit) {
     val colors = PlaylyTheme.colors
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) PRESSED_SCALE else 1f, PlaylyTheme.motion.press(), label = "tileScale")
+    // Nothing playing: the queue tile stays in place (the row keeps its shape) but dims.
+    val dim by animateFloatAsState(if (enabled) 1f else DISABLED_ALPHA, PlaylyTheme.motion.fade(), label = "tileDim")
     Row(
         modifier
+            .entrance()
             .height(TILE_HEIGHT)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+                alpha = dim
             }
             .clip(PlaylyTheme.shapes.small)
             .background(colors.surfaceRaised)
-            .border(1.dp, colors.borderFaint, PlaylyTheme.shapes.small)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
+            .border(PlaylyTheme.spacing.hairline, colors.borderFaint, PlaylyTheme.shapes.small)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(TILE_HEIGHT), contentAlignment = Alignment.Center) { art() }
@@ -255,15 +245,14 @@ private fun QuickTile(title: String, onClick: () -> Unit, modifier: Modifier, ar
 
 /** A tile picture drawn from an icon on a soft gradient (no cover to show). */
 @Composable
-private fun IconArt(@DrawableRes icon: Int, liked: Boolean = false) {
+private fun IconArt(@DrawableRes icon: Int) {
     val colors = PlaylyTheme.colors
-    val tint = if (liked) colors.like else colors.accent
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.32f), colors.element))),
+            .background(Brush.linearGradient(listOf(colors.accent.copy(alpha = 0.32f), colors.element))),
         contentAlignment = Alignment.Center,
-    ) { PlaylyIcon(icon, contentDescription = null, tint = if (liked) colors.like else colors.textPrimary, size = 24.dp) }
+    ) { PlaylyIcon(icon, contentDescription = null, tint = colors.textPrimary, size = 24.dp) }
 }
 
 /** Section title with an optional "See all" link. */
@@ -310,7 +299,7 @@ private fun TrackShelf(tracks: List<TrackListItem>, nowPlayingId: Long?, onPlay:
     LazyRow(
         state = rowState,
         modifier = Modifier.fillMaxWidth().then(origins.modifier),
-        contentPadding = PaddingValues(horizontal = PlaylyTheme.spacing.md - 4.dp),
+        contentPadding = shelfPadding(),
         horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xxs),
     ) {
         itemsIndexed(tracks, key = { _, track -> track.id }, contentType = { _, _ -> "card" }) { index, track ->
@@ -328,13 +317,47 @@ private fun TrackShelf(tracks: List<TrackListItem>, nowPlayingId: Long?, onPlay:
     }
 }
 
+/** The user's playlists as cards; a tap opens the playlist. */
+@Composable
+private fun PlaylistShelf(playlists: List<PlaylistCard>, onOpen: (Long) -> Unit) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = shelfPadding(),
+        horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xxs),
+    ) {
+        items(playlists, key = { it.id }, contentType = { "playlist" }) { card ->
+            MediaCard(
+                title = card.name,
+                subtitle = pluralStringResource(R.plurals.tracks_count, card.summary.trackCount, card.summary.trackCount),
+                onClick = { onOpen(card.id) },
+                cover = { size -> PlaylistCover(card.covers, card.coverUri, size = size) },
+            )
+        }
+    }
+}
+
+/** A short note where a shelf will be once there is something to show. */
+@Composable
+private fun ShelfHint(text: String) {
+    Text(
+        text,
+        style = PlaylyTheme.typography.subtitle,
+        color = PlaylyTheme.colors.textMuted,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PlaylyTheme.spacing.page, vertical = PlaylyTheme.spacing.xxs),
+    )
+}
+
+/** Cards carry a small inner padding, so the shelf starts that much earlier to line up with the page. */
+@Composable
+private fun shelfPadding() = PaddingValues(horizontal = PlaylyTheme.spacing.page - PlaylyTheme.spacing.xxs)
+
 @Composable
 private fun AllTracksLink(count: Int, onClick: () -> Unit) {
     val colors = PlaylyTheme.colors
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = PlaylyTheme.spacing.md, vertical = PlaylyTheme.spacing.lg)
+            .padding(horizontal = PlaylyTheme.spacing.page, vertical = PlaylyTheme.spacing.lg)
             .clip(PlaylyTheme.shapes.card)
             .background(colors.surface)
             .clickable(role = Role.Button, onClick = onClick)
@@ -350,12 +373,6 @@ private fun AllTracksLink(count: Int, onClick: () -> Unit) {
     }
 }
 
-private fun greeting(): Int = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-    in 5..11 -> R.string.home_greeting_morning
-    in 12..17 -> R.string.home_greeting_day
-    in 18..22 -> R.string.home_greeting_evening
-    else -> R.string.home_greeting_night
-}
-
 private val TILE_HEIGHT = 56.dp
 private const val PRESSED_SCALE = 0.97f
+private const val DISABLED_ALPHA = 0.45f

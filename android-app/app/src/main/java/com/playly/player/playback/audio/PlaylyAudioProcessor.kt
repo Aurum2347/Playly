@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
  * bytes are copied untouched. [params] may be set from any thread.
  */
 @OptIn(UnstableApi::class)
-class PlaylyAudioProcessor : BaseAudioProcessor() {
+class PlaylyAudioProcessor(private val feedsSpectrum: Boolean = true) : BaseAudioProcessor() {
     @Volatile
     var params: SoundParams = SoundParams.OFF
 
@@ -50,7 +50,9 @@ class PlaylyAudioProcessor : BaseAudioProcessor() {
         if (size == 0) return
         val format = inputAudioFormat
         val out = replaceOutputBuffer(size)
+        val tap = feedsSpectrum && SpectrumTap.active
         if (chain.prepare(params)) {
+            if (tap) tapUntouched(inputBuffer, format)
             out.put(inputBuffer)
             out.flip()
             return
@@ -63,6 +65,7 @@ class PlaylyAudioProcessor : BaseAudioProcessor() {
             buf[i] = if (pcm16) inputBuffer.getShort() / 32768f else inputBuffer.getFloat()
         }
         chain.process(buf, samples / format.channelCount)
+        if (tap) SpectrumTap.push(buf, samples / format.channelCount, format.channelCount, format.sampleRate)
         for (i in 0 until samples) {
             if (pcm16) {
                 out.putShort((buf[i] * 32768f).roundToInt().coerceIn(-32768, 32767).toShort())
@@ -73,5 +76,19 @@ class PlaylyAudioProcessor : BaseAudioProcessor() {
         // A partial frame (never sent by Media3) is dropped rather than left to stall the input.
         inputBuffer.position(inputBuffer.limit())
         out.flip()
+    }
+
+    /** Feeds the spectrum from bytes that pass through unchanged, without moving [input]. */
+    private fun tapUntouched(input: ByteBuffer, format: AudioProcessor.AudioFormat) {
+        val frames = input.remaining() / format.bytesPerFrame
+        val samples = frames * format.channelCount
+        if (work.size < samples) work = FloatArray(samples)
+        val start = input.position()
+        if (format.encoding == C.ENCODING_PCM_16BIT) {
+            for (i in 0 until samples) work[i] = input.getShort(start + i * 2) / 32768f
+        } else {
+            for (i in 0 until samples) work[i] = input.getFloat(start + i * 4)
+        }
+        SpectrumTap.push(work, frames, format.channelCount, format.sampleRate)
     }
 }

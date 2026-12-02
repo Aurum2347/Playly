@@ -1,5 +1,9 @@
 package com.playly.player.designsystem.components
 
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
+import com.playly.player.designsystem.popIn
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -13,6 +17,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,8 +49,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.playly.player.designsystem.PlaylyMotion
 import com.playly.player.R
 import com.playly.player.designsystem.PlaylyTheme
+import com.playly.player.designsystem.accentIsGradient
+import com.playly.player.designsystem.accentPaint
 
 /**
  * Desktop switch (42×24 track, 18 knob): accent track when on, the knob slides with a small
@@ -55,14 +64,23 @@ fun PlaylySwitch(checked: Boolean, modifier: Modifier = Modifier, enabled: Boole
     val colors = PlaylyTheme.colors
     val motion = PlaylyTheme.motion
     val position by animateFloatAsState(if (checked) 1f else 0f, motion.pop(), label = "switchKnob")
-    val trackColor by animateColorAsState(if (checked) colors.accent else colors.track, motion.press(), label = "switchTrack")
-    val knobColor by animateColorAsState(if (checked) colors.onAccent else colors.textMuted, motion.press(), label = "switchKnobColor")
+    val trackColor by animateColorAsState(if (checked) colors.accent else colors.track, motion.tint(), label = "switchTrack")
+    val knobColor by animateColorAsState(if (checked) colors.onAccent else colors.textMuted, motion.tint(), label = "switchKnobColor")
+    // 2.1: with a gradient accent the "on" track fades in as the gradient over the plain track.
+    val gradient = colors.accentIsGradient
+    val onAmount by animateFloatAsState(if (checked && gradient) 1f else 0f, motion.tint(), label = "switchGradient")
+    val paint = colors.accentPaint
     Box(
         modifier
             .size(width = SWITCH_WIDTH, height = SWITCH_HEIGHT)
             .drawBehind {
                 val alpha = if (enabled) 1f else 0.4f
-                drawRoundRect(trackColor.copy(alpha = trackColor.alpha * alpha), cornerRadius = CornerRadius(size.height / 2))
+                if (gradient) {
+                    drawRoundRect(colors.track.copy(alpha = colors.track.alpha * alpha), cornerRadius = CornerRadius(size.height / 2))
+                    if (onAmount > 0f) drawRoundRect(paint, alpha = onAmount * alpha, cornerRadius = CornerRadius(size.height / 2))
+                } else {
+                    drawRoundRect(trackColor.copy(alpha = trackColor.alpha * alpha), cornerRadius = CornerRadius(size.height / 2))
+                }
                 val inset = 3.dp.toPx()
                 val radius = size.height / 2 - inset
                 val start = inset + radius
@@ -83,8 +101,8 @@ fun PlaylyChip(
 ) {
     val colors = PlaylyTheme.colors
     val motion = PlaylyTheme.motion
-    val container by animateColorAsState(if (selected) colors.accent else colors.elementStrong, motion.press(), label = "chipFill")
-    val content by animateColorAsState(if (selected) colors.onAccent else colors.textSecondary, motion.press(), label = "chipText")
+    val container by animateColorAsState(if (selected) colors.accent else colors.elementStrong, motion.tint(), label = "chipFill")
+    val content by animateColorAsState(if (selected) colors.onAccent else colors.textSecondary, motion.tint(), label = "chipText")
     Box(
         modifier
             .heightIn(min = PlaylyTheme.spacing.minTouch)
@@ -121,7 +139,7 @@ fun SkeletonBlock(modifier: Modifier = Modifier, width: Dp? = null, height: Dp =
         rememberInfiniteTransition(label = "skeleton").animateFloat(
             initialValue = 0f,
             targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(SHIMMER_MS), RepeatMode.Restart),
+            animationSpec = infiniteRepeatable(tween(SHIMMER_MS, easing = PlaylyMotion.SineInOut), RepeatMode.Restart),
             label = "skeletonShift",
         )
     }
@@ -176,16 +194,7 @@ fun PlaylyDialog(
     content: @Composable () -> Unit,
 ) {
     val colors = PlaylyTheme.colors
-    BasicAlertDialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier
-                .widthIn(max = DIALOG_MAX_WIDTH)
-                .fillMaxWidth()
-                .clip(PlaylyTheme.shapes.large)
-                .background(Brush.linearGradient(listOf(colors.surfaceRaised, colors.surface)))
-                .border(1.dp, colors.border, PlaylyTheme.shapes.large)
-                .padding(PlaylyTheme.spacing.xl),
-        ) {
+    PlaylyDialogFrame(onDismissRequest = onDismiss) {
             Text(title, style = PlaylyTheme.typography.sectionTitle, color = colors.textPrimary, modifier = Modifier.semantics { heading() })
             Spacer(Modifier.height(PlaylyTheme.spacing.sm))
             content()
@@ -199,7 +208,34 @@ fun PlaylyDialog(
                     enabled = confirmEnabled,
                 )
             }
-        }
+    }
+}
+
+/**
+ * The Playly dialog panel without fixed content (2.1 fix stage 2): for dialogs whose buttons or
+ * body change while they are open (a running move). [properties] can keep it open on Back.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PlaylyDialogFrame(
+    onDismissRequest: () -> Unit,
+    properties: DialogProperties = DialogProperties(),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = PlaylyTheme.colors
+    BasicAlertDialog(onDismissRequest = onDismissRequest, properties = properties) {
+        Column(
+            Modifier
+                // Grows in from a little smaller as it fades in (the window itself only fades).
+                .popIn(PlaylyTheme.motion, from = DIALOG_FROM_SCALE)
+                .widthIn(max = DIALOG_MAX_WIDTH)
+                .fillMaxWidth()
+                .clip(PlaylyTheme.shapes.large)
+                .background(Brush.linearGradient(listOf(colors.surfaceRaised, colors.surface)))
+                .border(1.dp, colors.border, PlaylyTheme.shapes.large)
+                .padding(PlaylyTheme.spacing.xl),
+            content = content,
+        )
     }
 }
 
@@ -212,13 +248,14 @@ fun DialogText(text: String) {
 /** A full-width quiet row button used in lists of choices (e.g. "Create playlist"). */
 @Composable
 fun PlaylyListAction(icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
             .heightIn(min = 56.dp)
             .clip(PlaylyTheme.shapes.small)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = onClick)
             .padding(horizontal = PlaylyTheme.spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.sm),
@@ -226,7 +263,7 @@ fun PlaylyListAction(icon: Int, label: String, onClick: () -> Unit, modifier: Mo
         Box(
             Modifier.size(PlaylyTheme.listStyle.artSize).clip(PlaylyTheme.shapes.xs).background(PlaylyTheme.colors.elementStrong),
             contentAlignment = Alignment.Center,
-        ) { PlaylyIcon(icon, contentDescription = null, tint = PlaylyTheme.colors.textPrimary, size = 22.dp) }
+        ) { PlaylyIcon(icon, contentDescription = null, tint = PlaylyTheme.colors.textPrimary, size = 22.dp, interaction = interaction) }
         Text(label, style = PlaylyTheme.typography.title, color = PlaylyTheme.colors.textPrimary)
     }
 }
@@ -236,3 +273,5 @@ private val SWITCH_HEIGHT = 26.dp
 private val CHIP_HEIGHT = 34.dp
 private val DIALOG_MAX_WIDTH = 420.dp
 private const val SHIMMER_MS = 1400
+
+private const val DIALOG_FROM_SCALE = 0.92f

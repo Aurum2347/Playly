@@ -2,9 +2,6 @@ package com.playly.player.ui.actions
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,6 +15,7 @@ import androidx.compose.ui.text.input.ImeAction
 import com.playly.player.R
 import com.playly.player.data.playlists.PlaylistRules
 import com.playly.player.designsystem.PlaylyTheme
+import com.playly.player.designsystem.components.PlaylyDialog
 import com.playly.player.designsystem.components.PlaylyTextField
 
 /**
@@ -34,54 +32,38 @@ fun PlaylistDialog(
     initialDescription: String? = null,
     withDescription: Boolean = false,
 ) {
-    val colors = PlaylyTheme.colors
     var name by rememberSaveable { mutableStateOf(initialName) }
     var description by rememberSaveable { mutableStateOf(initialDescription.orEmpty()) }
     val valid = PlaylistRules.cleanName(name) != null
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val confirm = { if (valid) onConfirm(name, description.takeIf { withDescription }) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surfaceOverlay,
-        titleContentColor = colors.textPrimary,
-        shape = PlaylyTheme.shapes.large,
-        title = { Text(title, style = PlaylyTheme.typography.sectionTitle) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.sm)) {
+    PlaylyDialog(
+        title = title,
+        confirmLabel = confirmLabel,
+        onConfirm = confirm,
+        onDismiss = onDismiss,
+        confirmEnabled = valid,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.sm)) {
+            PlaylyTextField(
+                value = name,
+                onValueChange = { name = it.take(PlaylistRules.MAX_NAME_LENGTH) },
+                label = stringResource(R.string.playlist_field_name),
+                focusRequester = focus,
+                imeAction = if (withDescription) ImeAction.Next else ImeAction.Done,
+                onImeAction = { if (!withDescription) confirm() },
+            )
+            if (withDescription) {
                 PlaylyTextField(
-                    value = name,
-                    onValueChange = { name = it.take(PlaylistRules.MAX_NAME_LENGTH) },
-                    label = stringResource(R.string.playlist_field_name),
-                    focusRequester = focus,
-                    imeAction = if (withDescription) ImeAction.Next else ImeAction.Done,
-                    onImeAction = { if (!withDescription) confirm() },
-                )
-                if (withDescription) {
-                    PlaylyTextField(
-                        value = description,
-                        onValueChange = { description = it.take(PlaylistRules.MAX_DESCRIPTION_LENGTH) },
-                        label = stringResource(R.string.playlist_field_description),
-                        singleLine = false,
-                        imeAction = ImeAction.Default,
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = confirm, enabled = valid) {
-                Text(
-                    confirmLabel,
-                    style = PlaylyTheme.typography.button,
-                    color = if (valid) colors.textPrimary else colors.textFaint,
+                    value = description,
+                    onValueChange = { description = it.take(PlaylistRules.MAX_DESCRIPTION_LENGTH) },
+                    label = stringResource(R.string.playlist_field_description),
+                    singleLine = false,
+                    imeAction = ImeAction.Default,
                 )
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel), style = PlaylyTheme.typography.button, color = colors.textSecondary)
-            }
-        },
-    )
+        }
+    }
 }
 

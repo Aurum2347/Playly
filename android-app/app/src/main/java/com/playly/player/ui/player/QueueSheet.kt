@@ -1,5 +1,6 @@
 package com.playly.player.ui.player
 
+import com.playly.player.designsystem.listItemMotion
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -132,22 +133,22 @@ private fun QueueList(queue: QueueSnapshot, shuffle: Boolean, edits: QueueEdits)
     val rest = order.size - boundaryAt - 1
     LazyColumn(Modifier.fillMaxWidth(), state = listState) {
         queue.current?.let { current ->
-            item(key = "now-header") { QueueHeader(stringResource(R.string.playback_now_playing), null, Modifier.animateItem()) }
+            item(key = "now-header") { QueueHeader(stringResource(R.string.playback_now_playing), null, listItemMotion()) }
             item(key = "now") {
                 MediaRow(
                     title = current.title,
                     subtitle = current.artist ?: stringResource(R.string.unknown_artist),
                     artwork = current.artwork,
                     isActive = true,
-                    modifier = Modifier.animateItem(),
+                    modifier = listItemMotion(),
                 )
             }
         }
-        if (boundaryAt > 0) item(key = "queued-header") { QueueHeader(stringResource(R.string.queue_section_queued), countLabel(boundaryAt), Modifier.animateItem()) }
+        if (boundaryAt > 0) item(key = "queued-header") { QueueHeader(stringResource(R.string.queue_section_queued), countLabel(boundaryAt), listItemMotion()) }
         itemsIndexed(order, key = { _, item -> keyOf(item) }, contentType = { _, item -> if (item is QueueEntry) "row" else "header" }) { index, item ->
             if (item is QueueEntry) {
                 val key = keyOf(item)
-                QueueRow(item, index, order, reorder, edits, modifier = if (reorder.draggingKey == key) Modifier.reorderable(reorder, key) else Modifier.animateItem())
+                QueueRow(item, index, order, reorder, edits, modifier = if (reorder.draggingKey == key) Modifier.reorderable(reorder, key) else listItemMotion())
             } else {
                 val detail = countLabel(rest)
                 QueueHeader(
@@ -157,7 +158,7 @@ private fun QueueList(queue: QueueSnapshot, shuffle: Boolean, edits: QueueEdits)
                         shuffle && rest > 1 -> stringResource(R.string.summary_separator, detail, stringResource(R.string.queue_shuffled))
                         else -> detail
                     },
-                    modifier = Modifier.animateItem(),
+                    modifier = listItemMotion(),
                 )
             }
         }

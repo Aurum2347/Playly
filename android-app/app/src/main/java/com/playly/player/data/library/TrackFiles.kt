@@ -49,8 +49,11 @@ class TrackFiles(
                 continue
             }
             val sourceId = track.sourceId
-            val canWrite = sourceId != null && writable.getOrPut(sourceId) {
-                library.source(sourceId)?.let(library::canWrite) == true
+            // Folders share one grant; separately added files (2.1 fix stage 2) have their own.
+            val canWrite = sourceId != null && if (track.uri.contains("/tree/")) {
+                writable.getOrPut(sourceId) { library.canWrite(track) }
+            } else {
+                library.canWrite(track)
             }
             if (!canWrite) {
                 noAccess++

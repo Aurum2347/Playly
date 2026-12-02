@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 5x2 large player (fix round 6.3, 2.2); min width still fits 4-column grids. The service pushes updates, so no update period. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_description_large"
+    android:initialLayout="@layout/widget_large"
+    android:maxResizeHeight="260dp"
+    android:maxResizeWidth="520dp"
+    android:minHeight="110dp"
+    android:minResizeHeight="110dp"
+    android:minResizeWidth="250dp"
+    android:minWidth="250dp"
+    android:previewImage="@drawable/widget_preview_large"
+    android:previewLayout="@layout/widget_large"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellHeight="2"
+    android:targetCellWidth="5"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

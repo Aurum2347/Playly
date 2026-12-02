@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,7 +25,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,9 +47,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The top of an album, artist, folder or playlist page, in the spirit of big streaming apps:
- * a large centred cover with a soft shadow on a wash of the cover's colour, the name, a meta
- * line, and an action row ending in a big round "Play". [art] draws the cover at the size given.
+ * The top of a playlist-like page, in the spirit of big streaming apps: a large cover with a soft
+ * shadow on a wash of the cover's colour, the name, a meta line, and an action row ending in a big
+ * round "Play". [art] draws the cover at the size given.
+ *
+ * Adaptive: the cover is sized by both the width and the visible height, so a short (landscape)
+ * window never fills up with it; where the window is wider than tall, cover and text sit side by side.
  */
 @Composable
 fun HeroHeader(
@@ -61,10 +68,14 @@ fun HeroHeader(
     actions: @Composable RowScope.() -> Unit = {},
     /** The wash colour when there is no cover to take it from. */
     fallbackTint: Color? = null,
+    /** The list this header is the first item of; its scroll lifts, shrinks and fades the cover. */
+    listState: LazyListState? = null,
 ) {
     val colors = PlaylyTheme.colors
+    val spacing = PlaylyTheme.spacing
     val tint = rememberArtworkTint(tintFrom)
-    val wash by animateColorAsState(tint ?: fallbackTint ?: colors.element, PlaylyTheme.motion.fade(), label = "heroWash")
+    val wash by animateColorAsState(tint ?: fallbackTint ?: colors.element, PlaylyTheme.motion.tint(), label = "heroWash")
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -72,47 +83,100 @@ fun HeroHeader(
                 drawRect(Brush.verticalGradient(0f to wash.copy(alpha = WASH_ALPHA), 1f to Color.Transparent))
             },
     ) {
-        val cover = (maxWidth * COVER_FRACTION).coerceIn(MIN_COVER, MAX_COVER)
-        Column(Modifier.fillMaxWidth().padding(horizontal = PlaylyTheme.spacing.page)) {
-            Spacer(Modifier.height(PlaylyTheme.spacing.xs))
-            Box(
-                Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .size(cover)
-                    .shadow(COVER_ELEVATION, PlaylyTheme.shapes.medium, ambientColor = colors.shadow, spotColor = colors.shadow),
-            ) { art(cover) }
-            Spacer(Modifier.height(PlaylyTheme.spacing.lg))
-            Text(
-                title,
-                style = PlaylyTheme.typography.pageTitle,
-                color = colors.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() },
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Spacer(Modifier.height(PlaylyTheme.spacing.xxs))
-                Text(subtitle, style = PlaylyTheme.typography.title, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // As a list item the height is unbounded: fall back to the window's.
+        val height = if (constraints.hasBoundedHeight) maxHeight else windowHeight
+        val sideBySide = maxWidth > height && maxWidth >= SIDE_BY_SIDE_MIN_WIDTH
+        val texts: @Composable () -> Unit = {
+            HeroTexts(title, subtitle, meta, description)
+            Spacer(Modifier.height(spacing.sm))
+            HeroActions(actions, onPlay, playLabel)
+        }
+        if (sideBySide) {
+            val cover = minOf(height * SIDE_COVER_HEIGHT, maxWidth * SIDE_COVER_WIDTH).coerceIn(MIN_SIDE_COVER, MAX_COVER)
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = spacing.page, vertical = spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.xl),
+            ) {
+                HeroCover(cover, listState, art)
+                Column(Modifier.weight(1f)) { texts() }
             }
-            if (!meta.isNullOrBlank()) {
-                Spacer(Modifier.height(PlaylyTheme.spacing.xxs))
-                Text(meta, style = PlaylyTheme.typography.subtitle, color = colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else {
+            val cover = minOf(maxWidth * COVER_FRACTION, height * COVER_HEIGHT_FRACTION).coerceIn(MIN_COVER, MAX_COVER)
+            Column(Modifier.fillMaxWidth().padding(horizontal = spacing.page)) {
+                Spacer(Modifier.height(spacing.xs))
+                HeroCover(cover, listState, art, Modifier.align(Alignment.CenterHorizontally))
+                Spacer(Modifier.height(spacing.lg))
+                texts()
+                Spacer(Modifier.height(spacing.xs))
             }
-            if (!description.isNullOrBlank()) {
-                Spacer(Modifier.height(PlaylyTheme.spacing.sm))
-                Text(description, style = PlaylyTheme.typography.body, color = colors.textSecondary, maxLines = 4, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun HeroCover(cover: Dp, listState: LazyListState?, art: @Composable (Dp) -> Unit, modifier: Modifier = Modifier) {
+    val colors = PlaylyTheme.colors
+    Box(
+        modifier
+            .size(cover)
+            .graphicsLayer {
+                if (listState == null) return@graphicsLayer
+                // Read here, in the draw phase: scrolling only redraws the layer.
+                val offset = if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else size.height
+                val progress = (offset / size.height).coerceIn(0f, 1f)
+                translationY = offset * PARALLAX
+                val s = 1f - progress * SHRINK
+                scaleX = s
+                scaleY = s
+                alpha = 1f - progress * 0.9f
             }
-            Spacer(Modifier.height(PlaylyTheme.spacing.sm))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xxs)) {
-                actions()
-                Spacer(Modifier.weight(1f))
-                if (onPlay != null) {
-                    PlaylyPlayButton(showPlay = true, onClick = onPlay, size = PLAY_SIZE, contentDescription = playLabel)
-                } else {
-                    Spacer(Modifier.width(PLAY_SIZE).height(PLAY_SIZE))
-                }
-            }
-            Spacer(Modifier.height(PlaylyTheme.spacing.xs))
+            .shadow(COVER_ELEVATION, PlaylyTheme.shapes.medium, ambientColor = colors.shadow, spotColor = colors.shadow),
+    ) { art(cover) }
+}
+
+@Composable
+private fun HeroTexts(title: String, subtitle: String?, meta: String?, description: String?) {
+    val colors = PlaylyTheme.colors
+    val spacing = PlaylyTheme.spacing
+    Text(
+        title,
+        style = PlaylyTheme.typography.pageTitle,
+        color = colors.textPrimary,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.semantics { heading() },
+    )
+    if (!subtitle.isNullOrBlank()) {
+        Spacer(Modifier.height(spacing.xxs))
+        Text(subtitle, style = PlaylyTheme.typography.title, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+    if (!meta.isNullOrBlank()) {
+        Spacer(Modifier.height(spacing.xxs))
+        Text(meta, style = PlaylyTheme.typography.subtitle, color = colors.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+    if (!description.isNullOrBlank()) {
+        Spacer(Modifier.height(spacing.sm))
+        Text(description, style = PlaylyTheme.typography.body, color = colors.textSecondary, maxLines = 4, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun HeroActions(actions: @Composable RowScope.() -> Unit, onPlay: (() -> Unit)?, playLabel: String) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xxs),
+    ) {
+        // The actions get all the room left of Play; each takes its own width (see HeaderActions).
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xxs)) {
+            actions()
+        }
+        Spacer(Modifier.width(PlaylyTheme.spacing.xs))
+        if (onPlay != null) {
+            PlaylyPlayButton(showPlay = true, onClick = onPlay, size = PLAY_SIZE, contentDescription = playLabel)
+        } else {
+            Spacer(Modifier.width(PLAY_SIZE).height(PLAY_SIZE))
         }
     }
 }
@@ -140,9 +204,17 @@ fun rememberArtworkTint(artwork: Artwork?): Color? {
     return tint
 }
 
+private const val PARALLAX = 0.4f
+private const val SHRINK = 0.2f
 private const val WASH_ALPHA = 0.55f
 private const val COVER_FRACTION = 0.58f
-private val MIN_COVER = 160.dp
+/** Share of the visible height the cover may take, so short windows keep room for the list. */
+private const val COVER_HEIGHT_FRACTION = 0.4f
+private const val SIDE_COVER_HEIGHT = 0.45f
+private const val SIDE_COVER_WIDTH = 0.32f
+private val MIN_COVER = 120.dp
+private val MIN_SIDE_COVER = 96.dp
+private val SIDE_BY_SIDE_MIN_WIDTH = 480.dp
 private val MAX_COVER = 260.dp
 private val COVER_ELEVATION = 18.dp
 private val PLAY_SIZE = 56.dp

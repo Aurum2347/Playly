@@ -40,6 +40,10 @@ class PlaylistMenuActions(
     val onCoverFromTracks: (() -> Unit)? = null,
     /** Stage 9.2: save the playlist as an M3U8 file. */
     val onExport: (() -> Unit)? = null,
+    /** 2.1 stage 8: the picture across the top of the page. */
+    val onBanner: (() -> Unit)? = null,
+    /** 2.2: the playlist's tracks into a ".playly" pack. */
+    val onTransfer: (() -> Unit)? = null,
 )
 
 /** "⋮" of a playlist (spec §12): the same actions on the Playlists tab and on its page. */
@@ -78,12 +82,18 @@ internal fun PlaylistMenuSheet(card: PlaylistCard, actions: PlaylistMenuActions,
             actions.onCoverFromTracks?.let { pick ->
                 SheetAction(R.drawable.ic_album, stringResource(R.string.cover_from_tracks), onClick = { close(pick) })
             }
+            actions.onBanner?.let { open ->
+                SheetAction(R.drawable.ic_image, stringResource(R.string.playlist_menu_banner), onClick = { close(open) })
+            }
             if (card.coverUri != null) {
                 actions.onResetCover?.let { reset ->
                     SheetAction(R.drawable.ic_refresh, stringResource(R.string.playlist_menu_cover_reset), onClick = { close(reset) })
                 }
             }
             if (card.summary.trackCount > 0) {
+                actions.onTransfer?.let { transfer ->
+                    SheetAction(R.drawable.ic_share, stringResource(R.string.transfer_playlist), onClick = { close(transfer) })
+                }
                 actions.onExport?.let { export ->
                     SheetAction(R.drawable.ic_file_upload, stringResource(R.string.playlist_menu_export), onClick = { close(export) })
                 }

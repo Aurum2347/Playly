@@ -1,5 +1,10 @@
 package com.playly.player.designsystem.components
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
+import com.playly.player.designsystem.entrance
+import com.playly.player.designsystem.pressScale
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -17,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,22 +46,36 @@ fun PlaylistRow(
     onMore: (() -> Unit)? = null,
     moreDescription: String? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    /** Hold and move drags the row; hold and let go opens [onMore] as before. */
+    reorder: RowReorder? = null,
+    accessibilityActions: List<CustomAccessibilityAction> = emptyList(),
 ) {
     val colors = PlaylyTheme.colors
-    val clicks = if (onMore != null) {
-        Modifier.combinedClickable(role = Role.Button, onLongClick = onMore, onLongClickLabel = moreDescription, onClick = onClick)
+    val interaction = remember { MutableInteractionSource() }
+    val clicks = if (reorder != null) {
+        Modifier
+            .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = onClick)
+            .semantics { if (onMore != null) onLongClick(moreDescription) { onMore(); true } }
+            .holdToReorder(reorder, onMore)
+    } else if (onMore != null) {
+        Modifier.combinedClickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onLongClick = onMore, onLongClickLabel = moreDescription, onClick = onClick)
     } else {
-        Modifier.clickable(role = Role.Button, onClick = onClick)
+        Modifier.clickable(interaction, LocalIndication.current, role = Role.Button, onClick = onClick)
     }
     Row(
         modifier
+            .entrance()
+            .pressScale(interaction)
             .fillMaxWidth()
             .defaultMinSize(minHeight = 64.dp)
             .then(clicks)
             .semantics(mergeDescendants = true) {
-                if (onMore != null && moreDescription != null) {
-                    customActions = listOf(CustomAccessibilityAction(moreDescription) { onMore(); true })
+                val more = if (onMore != null && moreDescription != null) {
+                    listOf(CustomAccessibilityAction(moreDescription) { onMore(); true })
+                } else {
+                    emptyList()
                 }
+                if (more.isNotEmpty() || accessibilityActions.isNotEmpty()) customActions = more + accessibilityActions
             }
             .padding(
                 start = PlaylyTheme.spacing.md,

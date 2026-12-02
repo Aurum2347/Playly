@@ -31,6 +31,7 @@ private val LIBRARIES = listOf(
     Library("Kotlin, kotlinx.coroutines, kotlinx.serialization", "JetBrains", "kotlinlang.org"),
     Library("Guava", "Google", "github.com/google/guava"),
     Library("Lucide (icons)", "Lucide Contributors", "lucide.dev", license = "ISC"),
+    Library("PulsoIcon (animated icons)", "CityPulso", "pulsoicon.com", license = "ISC"),
 )
 
 /** Stage 9.3: open-source libraries (Settings → About). No network: plain text only. */

@@ -1,5 +1,6 @@
 package com.playly.player.data.backup
 
+import com.playly.player.data.library.isLoose
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -10,6 +11,9 @@ import com.playly.player.data.db.PlaylyDatabase
 import com.playly.player.data.db.SQLITE_MAX_ARGS
 import com.playly.player.data.db.TrackEntity
 import com.playly.player.data.favorites.FavoritesRepository
+import androidx.room.withTransaction
+import com.playly.player.data.library.TagOverrides
+import com.playly.player.data.db.TrackOverrideEntity
 import com.playly.player.data.playlists.PlaylistRepository
 import com.playly.player.data.playlists.PlaylistSort
 import com.playly.player.data.settings.SettingsRepository
@@ -46,7 +50,8 @@ class BackupRepository(
             val roots = roots()
             val lists = playlists.allWithTracks()
             val favs = database.favoriteDao().all()
-            val byId = rows(lists.flatMap { it.second } + favs.map { it.trackId })
+            val edited = database.trackOverrideDao().all()
+            val byId = rows(lists.flatMap { it.second } + favs.map { it.trackId } + edited.map { it.trackId })
             fun ref(id: Long) = byId[id]?.let { BackupTrack.of(it, roots[it.sourceId]) }
             val file = BackupFile(
                 format = BackupFile.FORMAT,
@@ -54,9 +59,15 @@ class BackupRepository(
                 appVersion = appVersion,
                 settings = settings.exportBackup(),
                 playlists = lists.map { (playlist, ids) ->
-                    BackupPlaylist(playlist.name, playlist.description, playlist.sortOrder, playlist.createdAt, ids.mapNotNull(::ref))
+                    BackupPlaylist(playlist.name, playlist.description, playlist.sortOrder, playlist.createdAt, ids.mapNotNull(::ref), playlist.position)
                 },
                 favorites = favs.mapNotNull { fav -> ref(fav.trackId)?.let { BackupFavorite(it, fav.addedAt) } },
+                tagOverrides = edited.mapNotNull { o ->
+                    byId[o.trackId]?.let { row ->
+                        val ref = BackupTrack.of(TagOverrides.reset(row, o), roots[row.sourceId])
+                        BackupTagOverride(ref, o.title, o.artist, o.album, o.genre, o.year, o.trackNumber)
+                    }
+                },
             )
             write(uri, BackupFile.json.encodeToString(BackupFile.serializer(), file))
             file.playlists.size
@@ -87,12 +98,15 @@ class BackupRepository(
         }
         var created = 0
         var merged = 0
+        val order = ArrayList<Pair<Long, Int>>()
         for (playlist in file.playlists) {
             val ids = resolve(playlist.tracks)
             val result = playlists.restore(playlist.name, playlist.description, PlaylistSort.fromCode(playlist.sort), ids, merge = true)
                 ?: continue
             if (result.created) created++ else if (result.added > 0) merged++
+            playlist.position?.let { order += result.id to it }
         }
+        playlists.restoreOrder(order)
         val favs = file.favorites.mapNotNull { fav ->
             val id = matcher.match(fav.track.toRef())?.id
             if (id == null) missing++ else found++
@@ -100,7 +114,30 @@ class BackupRepository(
         }
         val favoritesAdded = favorites.restore(favs)
         val settingsRestored = settings.importBackup(file.settings)
-        return RestoreReport(created, merged, found, missing, favoritesAdded, settingsRestored)
+        val tagsRestored = restoreOverrides(file.tagOverrides, matcher)
+        return RestoreReport(created, merged, found, missing, favoritesAdded, settingsRestored, tagsRestored)
+    }
+
+    /** Stage 8 batch C: the in-app tags of tracks this library has; the rest are skipped. */
+    private suspend fun restoreOverrides(list: List<BackupTagOverride>, matcher: TrackMatcher): Int {
+        if (list.isEmpty()) return 0
+        val dao = database.trackOverrideDao()
+        var restored = 0
+        database.withTransaction {
+            for (item in list) {
+                val id = matcher.match(item.track.toRef())?.id ?: continue
+                val row = tracks.byIds(listOf(id)).firstOrNull() ?: continue
+                val incoming = TrackOverrideEntity(
+                    trackId = id, title = item.title, artist = item.artist, album = item.album, genre = item.genre,
+                    year = item.year, trackNumber = item.trackNumber, fileTitle = row.title, updatedAt = clock(),
+                )
+                val (shown, next) = TagOverrides.restored(row, dao.get(id), incoming, clock())
+                if (next == null) dao.delete(id) else dao.upsert(next)
+                tracks.updateAll(listOf(shown))
+                restored++
+            }
+        }
+        return restored
     }
 
     /** Writes the playlist as M3U8; the number of tracks written, or null on failure. */
@@ -132,7 +169,10 @@ class BackupRepository(
 
     private suspend fun library(): List<TrackEntity> = tracks.availableTracks()
 
-    private suspend fun roots(): Map<Long, String> = database.librarySourceDao().all().associate { it.id to LibraryPaths.rootOf(it) }
+    // Separately added files have no folder root: their full path is stored.
+    private suspend fun roots(): Map<Long, String> = database.librarySourceDao().all()
+        .filterNot { it.isLoose }
+        .associate { it.id to LibraryPaths.rootOf(it) }
 
     private suspend fun rows(ids: Collection<Long>): Map<Long, TrackEntity> =
         ids.distinct().chunked(SQLITE_MAX_ARGS).flatMap { tracks.byIds(it) }.associateBy { it.id }

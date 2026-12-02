@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Picker preview of the 2x2 widget (Android 11 and older). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <path
+        android:fillColor="#F2141417"
+        android:pathData="M 20,0 h 80 a 20,20 0 0 1 20,20 v 80 a 20,20 0 0 1 -20,20 h -80 a 20,20 0 0 1 -20,-20 v -80 a 20,20 0 0 1 20,-20 Z" />
+    <path
+        android:fillColor="#FF2A2A30"
+        android:pathData="M 12,96 h 50 a 4,4 0 0 1 0,8 h -50 a 4,4 0 0 1 0,-8 Z" />
+    <path
+        android:fillColor="#FFF0F0F0"
+        android:pathData="M 78,98 a 18,18 0 1 0 36,0 a 18,18 0 1 0 -36,0 Z" />
+    <path
+        android:fillColor="#FF141417"
+        android:pathData="M 91,90.5 L 104.5,98 L 91,105.5 Z" />
+</vector>

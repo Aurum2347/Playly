@@ -26,12 +26,15 @@ fun LibraryStateContent(
     onRescan: () -> Unit,
     onFolderPicked: (Uri) -> Unit,
     modifier: Modifier = Modifier,
+    /** 2.2 S2c: opens the folder / files / pack chooser; empty states then offer it first. */
+    onAddTracks: (() -> Unit)? = null,
     tracks: @Composable (LibraryContent.Tracks) -> Unit,
 ) {
     val pickFolder = rememberFolderPicker(onFolderPicked)
     val folderAction = StateAction(stringResource(R.string.action_pick_folder), pickFolder, R.drawable.ic_folder)
-    val changeFolderAction = StateAction(stringResource(R.string.action_change_folder), pickFolder, R.drawable.ic_folder)
+    val changeFolderAction = StateAction(stringResource(R.string.action_add_folder), pickFolder, R.drawable.ic_folder)
     val rescanAction = StateAction(stringResource(R.string.action_rescan), onRescan, R.drawable.ic_refresh)
+    val addAction = onAddTracks?.let { StateAction(stringResource(R.string.action_add_tracks), it, R.drawable.ic_add) }
     val motion = PlaylyTheme.motion
     AnimatedContent(
         targetState = state,
@@ -53,6 +56,7 @@ fun LibraryStateContent(
                     title = stringResource(R.string.state_no_folder_title),
                     message = stringResource(R.string.state_no_folder_message),
                     primaryAction = folderAction,
+                    secondaryAction = addAction,
                 )
                 LibraryContent.NotScanned -> EmptyState(
                     icon = R.drawable.ic_music_note,
@@ -66,7 +70,7 @@ fun LibraryStateContent(
                     icon = R.drawable.ic_music_note,
                     title = stringResource(R.string.state_empty_title),
                     message = stringResource(R.string.state_empty_message),
-                    primaryAction = changeFolderAction,
+                    primaryAction = addAction ?: changeFolderAction,
                     secondaryAction = rescanAction,
                 )
                 LibraryContent.ScanFailed -> ErrorState(

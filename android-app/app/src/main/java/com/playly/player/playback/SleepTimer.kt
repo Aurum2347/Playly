@@ -47,7 +47,13 @@ sealed interface SleepTimer {
 /** Pure sleep-timer rules, unit-tested without a device. */
 object SleepTimerRules {
     /** Choices in the sheet, in minutes. */
-    val PRESET_MINUTES = listOf(10, 15, 30, 45, 60, 90)
+    val PRESET_MINUTES = listOf(15, 30, 45, 60)
+
+    /** "Custom" length picker: starts at [CUSTOM_DEFAULT], steps by [CUSTOM_STEP], 1 min..12 h. */
+    const val CUSTOM_DEFAULT = 20
+    const val CUSTOM_STEP = 5
+    const val CUSTOM_MIN = 1
+    const val CUSTOM_MAX = 12 * 60
 
     /** "+10 min" while a timer runs. */
     const val EXTEND_MINUTES = 10
@@ -56,7 +62,36 @@ object SleepTimerRules {
     const val MAX_MS = 12 * 60 * 60_000L
 
     /** The audio fades out over the last seconds instead of stopping mid-phrase. */
-    const val FADE_MS = 10_000L
+    const val FADE_MS = 30_000L
+
+    /**
+     * One step of the custom picker: snaps to the [CUSTOM_STEP] grid in the direction of [delta]
+     * (7 + 5 = 10, 7 - 5 = 5), never below [CUSTOM_MIN] or above [CUSTOM_MAX].
+     */
+    fun stepCustom(minutes: Int, delta: Int): Int {
+        if (delta == 0) return minutes.coerceIn(CUSTOM_MIN, CUSTOM_MAX)
+        val next = if (delta > 0) {
+            (minutes / CUSTOM_STEP + 1) * CUSTOM_STEP
+        } else {
+            val down = ((minutes - 1) / CUSTOM_STEP) * CUSTOM_STEP
+            if (minutes <= CUSTOM_STEP) CUSTOM_MIN else down
+        }
+        return next.coerceIn(CUSTOM_MIN, CUSTOM_MAX)
+    }
+
+    /**
+     * "End of track": what is left of the playing item in real time, or null when unknown.
+     * [speed] stretches it (at 2x a minute of audio lasts 30 s).
+     */
+    fun trackRemainingMs(positionMs: Long, durationMs: Long, speed: Float): Long? {
+        if (durationMs <= 0 || positionMs < 0) return null
+        val left = (durationMs - positionMs).coerceAtLeast(0)
+        val s = if (speed.isNaN() || speed <= 0f) 1f else speed
+        return (left / s).toLong()
+    }
+
+    /** Fade for "end of track": the usual fade, but never over more than half of the track. */
+    fun trackFadeMs(durationMs: Long): Long = if (durationMs <= 0) 0 else minOf(FADE_MS, durationMs / 2)
 
     fun start(nowElapsedMs: Long, minutes: Int): SleepTimer.At {
         val total = (minutes.coerceAtLeast(1) * 60_000L).coerceAtMost(MAX_MS)

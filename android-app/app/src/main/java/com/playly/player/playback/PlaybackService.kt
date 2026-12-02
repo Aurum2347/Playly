@@ -1,6 +1,19 @@
 package com.playly.player.playback
 
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import com.playly.player.data.favorites.FavoritesRepository
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import com.playly.player.widget.WidgetCommand
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -28,6 +41,7 @@ import com.playly.player.MainActivity
 import com.playly.player.PlaylyApplication
 import com.playly.player.R
 import com.playly.player.core.ErrorLog
+import com.playly.player.data.db.ListeningDay
 import com.playly.player.data.db.PlayHistoryDao
 import com.playly.player.data.library.scan.ScanPlan
 import com.playly.player.data.settings.AppSettings
@@ -45,7 +59,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 
 /**
  * The single audio engine. Owns the ExoPlayer and the media session; the app UI, the system
@@ -67,6 +84,29 @@ class PlaybackService : MediaSessionService() {
     private lateinit var queue: QueueEditor
 
     private var saveJob: Job? = null
+    /** Listening statistics: what was heard, booked per day (stats screen). */
+    private val listening = ListeningTracker(SystemClock::elapsedRealtime)
+
+    private fun book(chunk: ListeningTracker.Chunk?) {
+        chunk ?: return
+        val day = LocalDate.now().toEpochDay()
+        (application as PlaylyApplication).container.appScope.launch {
+            // A failed write (full disk) must never take playback and its notification down.
+            try {
+                history.addListening(ListeningDay(day, chunk.trackId, chunk.millis, if (chunk.play) 1 else 0))
+            } catch (e: Exception) {
+                ErrorLog.record(TAG, "Listening statistics not saved", e)
+            }
+        }
+    }
+
+    /**
+     * A saved queue handed to Media3 through playback resumption (headset button, resume card
+     * after a reboot). Its user queue and shuffle order are put back once Media3 has set the
+     * items; [resumptionInFlight] keeps the startup restore from loading the queue a second time.
+     */
+    private var pendingResume: Pair<SavedPlayback, List<Long>>? = null
+    private var resumptionInFlight = false
     private var periodicSaveJob: Job? = null
     /** False until the saved queue was offered to the player, so an empty start never overwrites it. */
     private var restoreSettled = false
@@ -82,6 +122,28 @@ class PlaybackService : MediaSessionService() {
     private val soundProcessor = PlaylyAudioProcessor()
     /** Stage 9.1: read on the main thread (the scope is Main), so a plain field is enough. */
     private var playbackPrefs = PlaybackPrefs()
+    /** Stage 10: crossfade between tracks; volume = sleep-timer share x crossfade share. */
+    private lateinit var crossfader: Crossfader
+    /** 2.1 stage 8: volume levelling between tracks; its share multiplies the player volume. */
+    private lateinit var leveller: VolumeLeveller
+    private var sleepVolume = 1f
+    /** Stage 10.6: the heart in the notification follows the current track's favourite state. */
+    private lateinit var favorites: FavoritesRepository
+    private val currentTrackId = MutableStateFlow<Long?>(null)
+    private var currentFavorite = false
+    private var fadeVolume = 1f
+    private val favoriteLock = Mutex()
+    /** One in-place retry after an audio output failure (Bluetooth, device switch) per track. */
+    private var outputRetried = false
+
+    /** 2.1 stage 8: the home-screen widget follows the player. */
+    private var widget: com.playly.player.widget.WidgetUpdater? = null
+    /** A widget skip that arrived before the saved queue was back (fix round stage 6.4). */
+    private var pendingWidgetSkip: WidgetCommand? = null
+    /** Key of the mode buttons last sent to the session (see publishModeButtons). */
+    private var lastModeButtons: String? = null
+    /** HyperOS / MIUI shade: no custom buttons, or it loses the seek bar (see [ShadeQuirks]). */
+    private val noCustomButtons: Boolean by lazy { ShadeQuirks.noCustomButtons() }
 
     override fun onCreate() {
         super.onCreate()
@@ -89,8 +151,10 @@ class PlaybackService : MediaSessionService() {
         store = container.playbackStore
         items = TrackMediaItems(container.database.trackDao())
         history = container.database.playHistoryDao()
+        favorites = container.favorites
 
         player = ExoPlayer.Builder(this, renderersFactory())
+            .setMediaSourceFactory(LocalMediaSources.factory(this))
             // Audio focus: pause for calls and other players, duck for navigation prompts.
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
@@ -103,10 +167,23 @@ class PlaybackService : MediaSessionService() {
             .build()
         player.addListener(PlayerEvents())
         queue = QueueEditor(player)
+        leveller = VolumeLeveller(this, player, scope, LoudnessCache(java.io.File(filesDir, "loudness.tsv"))) { applyVolume() }
+        crossfader = Crossfader(
+            context = this,
+            player = player,
+            scope = scope,
+            allowed = { sleepTimer != SleepTimer.EndOfTrack },
+            setIncomingVolume = { fadeVolume = it; applyVolume() },
+            masterVolume = { sleepVolume * leveller.outgoing },
+        )
         observeSound(container.settings)
+        observeAppIcon(container.settings)
+        widget = com.playly.player.widget.WidgetUpdater(this, scope, container.settings).also { it.update(player, settled = false) }
 
-        session = MediaSession.Builder(this, player)
-            .setCallback(PlaybackSessionCallback(this, scope, store) { restoreSettled = true })
+        // The session sees the player through SessionPlayer: a library length and seek stand in
+        // while the player does not know them yet, so system controls keep the seek bar.
+        session = MediaSession.Builder(this, SessionPlayer(player))
+            .setCallback(PlaybackSessionCallback(this, scope, store))
             .setSessionActivity(openPlayerIntent())
             .setBitmapLoader(CacheBitmapLoader(ArtworkBitmapLoader(this, scope)))
             .setMediaButtonPreferences(modeButtons())
@@ -119,6 +196,14 @@ class PlaybackService : MediaSessionService() {
                 .apply { setSmallIcon(R.drawable.ic_notification) },
         )
         setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_NEVER)
+        setListener(object : Listener {
+            override fun onForegroundServiceStartNotAllowedException() {
+                // Android refused to bring the service to the foreground from the background
+                // (long pause, battery saver): no notification. Leave a trace in the error log.
+                ErrorLog.record(TAG, "Foreground start not allowed: the notification could not be shown")
+            }
+        })
+        observeFavorite()
         restoreSavedQueue()
     }
 
@@ -140,6 +225,7 @@ class PlaybackService : MediaSessionService() {
                 .distinctUntilChanged()
                 .collect { (params, skipSilence) ->
                     soundProcessor.params = params
+                    crossfader.soundParams = params
                     player.skipSilenceEnabled = skipSilence
                 }
         }
@@ -153,9 +239,133 @@ class PlaybackService : MediaSessionService() {
                     player.setHandleAudioBecomingNoisy(prefs.pauseOnNoisy)
                 }
         }
+        scope.launch {
+            settings.settings
+                .map { it.crossfadeSeconds }
+                .distinctUntilChanged()
+                .collect { seconds -> crossfader.fadeMs = seconds * 1000L }
+        }
+        scope.launch {
+            settings.settings
+                .map { it.levelVolume }
+                .distinctUntilChanged()
+                .collect { enabled -> leveller.enabled = enabled }
+        }
+    }
+
+    /**
+     * 2.3 S7: cover-less tracks show the chosen app icon in the system media controls. On a new
+     * icon the current item gets an artwork URI with the new id, so Media3 loads the art again
+     * (same file URI: ExoPlayer swaps the item without touching playback). Other rows pick the
+     * icon up when they play: the loader always draws the current one.
+     */
+    private fun observeAppIcon(settings: SettingsRepository) {
+        scope.launch {
+            settings.settings
+                .map { it.appIcon }
+                .distinctUntilChanged()
+                .collect { stored -> if (IconArtwork.select(stored)) refreshCurrentArtwork() }
+        }
+    }
+
+    private fun refreshCurrentArtwork() {
+        val index = player.currentMediaItemIndex
+        if (index < 0 || index >= player.mediaItemCount) return
+        val item = player.getMediaItemAt(index)
+        val uri = item.mediaMetadata.artworkUri
+        if (!IconArtwork.isStale(ArtworkUri.iconKey(uri))) return
+        val artwork = ArtworkUri.parse(uri) ?: return
+        val metadata = item.mediaMetadata.buildUpon().setArtworkUri(ArtworkUri.from(artwork)).build()
+        player.replaceMediaItem(index, item.buildUpon().setMediaMetadata(metadata).build())
+    }
+
+    @kotlin.OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeFavorite() {
+        scope.launch {
+            currentTrackId
+                // The pair, not the bare flag: a first non-favourite track after an empty start
+                // (false -> false) must still build the heart, and a new track refreshes it.
+                .flatMapLatest { id -> (if (id == null) flowOf(false) else favorites.isFavorite(id)).map { id to it } }
+                .distinctUntilChanged()
+                .collect { (_, favorite) ->
+                    currentFavorite = favorite
+                    publishModeButtons()
+                }
+        }
+    }
+
+    internal fun toggleFavorite() {
+        val id = currentTrackId.value ?: return
+        // Two quick taps: the second waits for the first, so both count.
+        scope.launch { favoriteLock.withLock { favorites.set(id, !favorites.isFavorite(id).first()) } }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    /**
+     * Fix round stage 6.4: widget buttons start this service directly (a foreground start, so
+     * they work with the process gone). The command goes to the session as the media key a
+     * headset would send: "play" on an empty player resumes the saved queue through Media3's
+     * playback resumption. A command that does not start playback must still satisfy the
+     * foreground start, so it posts and drops a silent notification at once.
+     */
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val command = WidgetCommand.fromAction(intent?.action) ?: return super.onStartCommand(intent, flags, startId)
+        val wasForeground = isPlaybackOngoing()
+        val result = if (command.isSkip && player.mediaItemCount == 0) {
+            // The saved queue is still being read: skip once it is there.
+            if (!restoreSettled) pendingWidgetSkip = command
+            super.onStartCommand(null, flags, startId)
+        } else {
+            super.onStartCommand(WidgetCommand.mediaButtonIntent(this, command), flags, startId)
+        }
+        if (!wasForeground) {
+            if (command.startsPlayback) {
+                // Playback brings the service to the foreground itself; if nothing could be resumed, do it here.
+                scope.launch {
+                    delay(WIDGET_FOREGROUND_GRACE_MS)
+                    if (!isPlaybackOngoing()) satisfyForegroundStart()
+                }
+            } else {
+                satisfyForegroundStart()
+            }
+        }
+        return result
+    }
+
+    /** Answers a foreground start without playback: a silent notification, removed straight away. */
+    private fun satisfyForegroundStart() {
+        try {
+            val manager = getSystemService(NotificationManager::class.java)
+            val channel = DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID
+            if (manager != null && manager.getNotificationChannel(channel) == null) {
+                manager.createNotificationChannel(
+                    NotificationChannel(channel, getString(R.string.playback_channel_name), NotificationManager.IMPORTANCE_LOW),
+                )
+            }
+            val notification = NotificationCompat.Builder(this, channel)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(getString(R.string.app_name))
+                .setSilent(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .build()
+            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
+            ServiceCompat.startForeground(this, WIDGET_NOTIFICATION_ID, notification, type)
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        } catch (e: Exception) {
+            ErrorLog.record(TAG, "Widget command: foreground start could not be answered", e)
+        }
+    }
+
+    /** True once an empty player really means "nothing to play" (no restore or resumption pending). */
+    private fun widgetSettled(): Boolean = restoreSettled && !resumptionInFlight && pendingResume == null
+
+    private fun applyPendingWidgetSkip() {
+        val command = pendingWidgetSkip ?: return
+        pendingWidgetSkip = null
+        if (player.mediaItemCount == 0) return
+        if (command == WidgetCommand.NEXT) player.seekToNext() else player.seekToPrevious()
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         saveNow()
@@ -170,6 +380,10 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         saveNow()
+        book(listening.newTrack(null, isPlaying = false, duration = 0))
+        crossfader.release()
+        leveller.release()
+        widget?.stopped()
         session?.run {
             player.release()
             release()
@@ -183,15 +397,16 @@ class PlaybackService : MediaSessionService() {
      * A fresh queue from the app: starts at the beginning of [index] and keeps repeat. [shuffle]
      * null keeps the shuffle mode; true / false set it ("Shuffle" / "Play" buttons).
      */
-    internal fun playQueue(queue: List<MediaItem>, index: Int, shuffle: Boolean? = null, source: PlaybackSource? = null) {
+    internal fun playQueue(queue: List<MediaItem>, index: Int, shuffle: Boolean? = null, source: PlaybackSource? = null, play: Boolean = true) {
         consecutiveErrors = 0
+        pendingResume = null
         this.queue.reset()
         setSource(source)
         if (shuffle != null) player.shuffleModeEnabled = shuffle
         player.setMediaItems(queue, index, 0)
         shuffleFromCurrent()
         player.prepare()
-        player.play()
+        if (play) player.play() else player.pause()
     }
 
     /**
@@ -277,9 +492,11 @@ class PlaybackService : MediaSessionService() {
         sleepJob = null
         sleepTimer = timer
         // A cancelled or changed timer never leaves the audio faded.
-        player.volume = 1f
+        sleepVolume = 1f
+        applyVolume()
         player.pauseAtEndOfMediaItems = timer == SleepTimer.EndOfTrack
         if (timer is SleepTimer.At) sleepJob = scope.launch { runSleepTimer(timer) }
+        if (timer == SleepTimer.EndOfTrack) sleepJob = scope.launch { runEndOfTrackFade() }
         publishExtras()
     }
 
@@ -287,13 +504,38 @@ class PlaybackService : MediaSessionService() {
      * Waits for the deadline on the elapsed-time clock, fades the volume out over the last
      * seconds, then pauses. While audio plays the player's wake lock keeps this on time.
      */
+    private fun applyVolume() {
+        player.volume = sleepVolume * fadeVolume * leveller.current
+    }
+
+    /**
+     * "End of track": fades the last seconds of whichever item is playing; the player itself
+     * pauses at the item's end (pauseAtEndOfMediaItems), which clears the timer and the fade.
+     * A skip or seek back simply lifts the volume again on the next check.
+     */
+    private suspend fun runEndOfTrackFade() {
+        while (true) {
+            val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: -1L
+            val remaining = SleepTimerRules.trackRemainingMs(player.currentPosition, duration, player.playbackParameters.speed)
+            val fade = SleepTimerRules.trackFadeMs(duration)
+            val volume = if (remaining == null) 1f else SleepTimerRules.volumeAt(remaining, fade)
+            if (volume != sleepVolume) {
+                sleepVolume = volume
+                applyVolume()
+            }
+            val near = remaining != null && remaining <= fade + END_FADE_POLL_MS
+            delay(if (near) FADE_STEP_MS else END_FADE_POLL_MS)
+        }
+    }
+
     private suspend fun runSleepTimer(timer: SleepTimer.At) {
         val fade = SleepTimerRules.fadeMs(timer.totalMs)
         delay((timer.remainingMs(SystemClock.elapsedRealtime()) - fade).coerceAtLeast(0))
         while (true) {
             val remaining = timer.remainingMs(SystemClock.elapsedRealtime())
             if (remaining <= 0) break
-            player.volume = SleepTimerRules.volumeAt(remaining, fade)
+            sleepVolume = SleepTimerRules.volumeAt(remaining, fade)
+            applyVolume()
             delay(minOf(FADE_STEP_MS, remaining))
         }
         sleepJob = null
@@ -373,8 +615,25 @@ class PlaybackService : MediaSessionService() {
         publishExtras()
     }
 
-    /** Shuffle and repeat in the notification / system media controls, showing their state. */
+    /**
+     * Sends the mode buttons only when they changed: an identical re-send still makes the system
+     * rebuild the notification, which some shades (HyperOS) handle badly mid-seek.
+     */
+    private fun publishModeButtons() {
+        val buttons = modeButtons()
+        val key = buttons.joinToString("|") { "${it.icon}/${it.sessionCommand?.customAction}/${it.displayName}" }
+        if (key == lastModeButtons) return
+        lastModeButtons = key
+        session?.setMediaButtonPreferences(buttons)
+    }
+
+    /**
+     * Shuffle and repeat in the notification / system media controls, showing their state.
+     * None on HyperOS / MIUI: any custom button there makes the shade drop its seek bar
+     * (see [ShadeQuirks]); the shade keeps the standard previous / play / next.
+     */
     private fun modeButtons(): List<CommandButton> {
+        if (noCustomButtons) return emptyList()
         val shuffleOn = player.shuffleModeEnabled
         val shuffle = CommandButton.Builder(if (shuffleOn) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
             .setDisplayName(getString(if (shuffleOn) R.string.playback_shuffle_on else R.string.playback_shuffle_off))
@@ -391,7 +650,16 @@ class PlaybackService : MediaSessionService() {
             .setSessionCommand(PlaybackCommands.CYCLE_REPEAT)
             .setSlots(CommandButton.SLOT_OVERFLOW)
             .build()
-        return listOf(shuffle, repeat)
+        // Order of the extra buttons: the heart first (shown next to play on Android 13+), then
+        // shuffle; repeat follows where the system has room.
+        val like = currentTrackId.value?.let {
+            CommandButton.Builder(if (currentFavorite) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
+                .setDisplayName(getString(if (currentFavorite) R.string.favorite_remove else R.string.favorite_add))
+                .setSessionCommand(PlaybackCommands.TOGGLE_FAVORITE)
+                .setSlots(CommandButton.SLOT_OVERFLOW)
+                .build()
+        }
+        return listOfNotNull(like, shuffle, repeat)
     }
 
     private fun openPlayerIntent(): PendingIntent = PendingIntent.getActivity(
@@ -413,16 +681,45 @@ class PlaybackService : MediaSessionService() {
             try {
                 val saved = withContext(Dispatchers.IO) { store.read() } ?: return@launch
                 val restored = PlaybackSessionCallback.resolveSaved(items, saved) ?: return@launch
-                if (player.mediaItemCount > 0) return@launch
+                if (player.mediaItemCount > 0 || resumptionInFlight || pendingResume != null) return@launch
                 player.setMediaItems(restored.mediaItems, restored.startIndex, restored.startPositionMs)
                 val restoredIds = restored.mediaItems.map { TrackMediaItems.trackId(it) ?: -1L }
                 queue.restore(PlaybackPolicy.survivingIndices(saved.trackIds, restoredIds, saved.queuedIndices))
                 applyModes(saved.shuffle, saved.repeatMode, saved.speed)
                 setSource(saved.source)
+                applyPendingWidgetSkip()
             } finally {
                 restoreSettled = true
+                pendingWidgetSkip = null
+                widget?.update(player, widgetSettled())
             }
         }
+    }
+
+    /** Called by the session callback as a resumption request arrives (main thread). */
+    internal fun resumptionStarted() {
+        resumptionInFlight = true
+    }
+
+    /** The resumption resolved [saved] into [ids]; null if it failed. */
+    internal fun resumptionResolved(saved: SavedPlayback?, ids: List<Long>?) {
+        resumptionInFlight = false
+        pendingResume = if (saved != null && ids != null) saved to ids else null
+        if (saved != null) setSource(saved.source)
+        if (pendingResume == null) widget?.update(player, widgetSettled())
+    }
+
+    /** Media3 set the resumed items: put back the user's queue, shuffle order, repeat and speed. */
+    private fun finishResumption() {
+        val (saved, ids) = pendingResume ?: return
+        if (player.mediaItemCount == 0) return
+        pendingResume = null
+        val current = (0 until player.mediaItemCount).map { TrackMediaItems.trackId(player.getMediaItemAt(it)) ?: -1L }
+        // Something else replaced the queue meanwhile: leave it alone.
+        if (current != ids) return
+        queue.restore(PlaybackPolicy.survivingIndices(saved.trackIds, ids, saved.queuedIndices))
+        applyModes(saved.shuffle, saved.repeatMode, saved.speed)
+        publishExtras()
     }
 
     private fun snapshot(): SavedPlayback? {
@@ -477,6 +774,14 @@ class PlaybackService : MediaSessionService() {
 
     private fun onPlaybackError(error: PlaybackException) {
         val item = player.currentMediaItem
+        if (PlaybackPolicy.isOutputError(error.errorCode) && !outputRetried) {
+            // The audio output failed (Bluetooth connect, device switch), not the file: try the
+            // same track again at the same position once instead of skipping or stopping.
+            outputRetried = true
+            ErrorLog.record(TAG, "Audio output failed (${error.errorCodeName}), retrying", error)
+            player.prepare()
+            return
+        }
         val kind = PlaybackPolicy.errorKind(error.errorCode)
         consecutiveErrors++
         val skip = PlaybackPolicy.shouldSkipAfterError(consecutiveErrors, player.mediaItemCount, player.hasNextMediaItem())
@@ -527,23 +832,66 @@ class PlaybackService : MediaSessionService() {
             if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED)) {
                 recordHistoryIfStarted()
             }
+            if (events.contains(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) {
+                book(listening.setSpeed(player.playbackParameters.speed))
+            }
+            if (events.contains(Player.EVENT_TIMELINE_CHANGED)) finishResumption()
+            if (events.containsAny(
+                    Player.EVENT_MEDIA_ITEM_TRANSITION,
+                    Player.EVENT_MEDIA_METADATA_CHANGED,
+                    Player.EVENT_IS_PLAYING_CHANGED,
+                    Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                    Player.EVENT_PLAYBACK_STATE_CHANGED,
+                    Player.EVENT_TIMELINE_CHANGED,
+                    Player.EVENT_POSITION_DISCONTINUITY,
+                )
+            ) {
+                widget?.update(player, widgetSettled())
+            }
             if (events.containsAny(Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED)) {
-                session?.setMediaButtonPreferences(modeButtons())
+                publishModeButtons()
+            }
+            if (events.containsAny(
+                    Player.EVENT_IS_PLAYING_CHANGED,
+                    Player.EVENT_POSITION_DISCONTINUITY,
+                    Player.EVENT_TIMELINE_CHANGED,
+                    Player.EVENT_REPEAT_MODE_CHANGED,
+                    Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,
+                )
+            ) {
+                crossfader.reschedule()
             }
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            unrecordedTrackId = mediaItem?.let(TrackMediaItems::trackId)
+            val id = mediaItem?.let(TrackMediaItems::trackId)
+            // A tag or cover edit replaces the current item in place: same track, nothing restarts.
+            val sameTrackEdited = reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && id != null && id == currentTrackId.value
+            if (!sameTrackEdited) {
+                book(listening.newTrack(id, player.isPlaying, player.duration.coerceAtLeast(0)))
+                unrecordedTrackId = id
+                currentTrackId.value = id
+            }
+            crossfader.onItemTransition()
+            leveller.onItemTransition()
+        }
+
+        override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+            leveller.onTracksChanged()
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
-            if (playbackState == Player.STATE_READY) consecutiveErrors = 0
+            if (playbackState == Player.STATE_READY) {
+                consecutiveErrors = 0
+                outputRetried = false
+            }
             // The queue ran out before the track-end timer fired: nothing left to wait for.
             if (playbackState == Player.STATE_ENDED && sleepTimer == SleepTimer.EndOfTrack) applySleepTimer(null)
             if (playbackState == Player.STATE_ENDED && playbackPrefs.queueEnd == QueueEndAction.Rewind) rewindFinishedQueue()
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!playWhenReady) crossfader.onPaused()
             // "End of track" did its job: the player paused itself at the end of the item.
             if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && sleepTimer == SleepTimer.EndOfTrack) {
                 applySleepTimer(null)
@@ -557,6 +905,8 @@ class PlaybackService : MediaSessionService() {
             if (isPlaying && timer is SleepTimer.At && sleepJob != null) {
                 applySleepTimer(timer.takeIf { it.remainingMs(SystemClock.elapsedRealtime()) > 0 })
             }
+            listening.setDuration(player.duration)
+            book(listening.setPlaying(isPlaying))
             periodicSaveJob?.cancel()
             // While audio plays, refresh the saved position now and then, so even a process the
             // system kills resumes close to where it was. Stops the moment playback stops.
@@ -564,6 +914,8 @@ class PlaybackService : MediaSessionService() {
                 periodicSaveJob = scope.launch {
                     while (isActive) {
                         delay(PERIODIC_SAVE_MS)
+                        listening.setDuration(player.duration)
+                        book(listening.flush())
                         scheduleSave()
                     }
                 }
@@ -576,9 +928,15 @@ class PlaybackService : MediaSessionService() {
     private companion object {
         const val TAG = "PlaylyPlayback"
         const val SAVE_DEBOUNCE_MS = 400L
+        /** A widget "play" that resumed nothing: answer the foreground start well inside the system's 10 s. */
+        const val WIDGET_FOREGROUND_GRACE_MS = 3_000L
+        /** Own id for that momentary notification; Media3's player notification keeps its own. */
+        const val WIDGET_NOTIFICATION_ID = 0x504C59
         const val PERIODIC_SAVE_MS = 20_000L
-        /** Volume steps of the sleep-timer fade: smooth to the ear, ~100 updates over 10 s. */
-        const val FADE_STEP_MS = 100L
+        /** Volume steps of the sleep-timer fade: smooth to the ear, ~50 updates over 10 s. */
+        const val FADE_STEP_MS = 200L
+        /** How often "end of track" checks the position while the fade is still far off. */
+        const val END_FADE_POLL_MS = 1_000L
     }
 }
 

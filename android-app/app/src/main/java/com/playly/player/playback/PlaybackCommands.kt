@@ -8,6 +8,9 @@ object PlaybackCommands {
     /** Controller → session: toggle shuffle (the notification button, too). */
     val TOGGLE_SHUFFLE = SessionCommand("com.playly.player.TOGGLE_SHUFFLE", Bundle.EMPTY)
 
+    /** Notification / lock screen → session: like or unlike the current track. */
+    val TOGGLE_FAVORITE = SessionCommand("com.playly.player.TOGGLE_FAVORITE", Bundle.EMPTY)
+
     /** Controller → session: off → all → one. */
     val CYCLE_REPEAT = SessionCommand("com.playly.player.CYCLE_REPEAT", Bundle.EMPTY)
 
@@ -21,6 +24,8 @@ object PlaybackCommands {
     const val ARG_START_INDEX = "start_index"
     /** Optional Boolean: turn shuffle on for this queue ("Play" / "Shuffle" buttons). */
     const val ARG_SHUFFLE = "shuffle"
+    /** PLAY_TRACKS: false = prepare the new queue but stay paused (the dice on a paused player). */
+    const val ARG_PLAY = "play"
     /** Optional: [PlaybackSource] of the new queue, as [PlaybackSource.toBundle]. */
     const val ARG_SOURCE = "source"
 

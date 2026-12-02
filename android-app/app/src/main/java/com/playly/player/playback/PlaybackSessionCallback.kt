@@ -29,7 +29,6 @@ internal class PlaybackSessionCallback(
     private val service: PlaybackService,
     private val scope: CoroutineScope,
     private val store: PlaybackStateStore,
-    private val onResumptionUsed: () -> Unit,
 ) : MediaSession.Callback {
 
     /**
@@ -44,6 +43,7 @@ internal class PlaybackSessionCallback(
         val commands = defaults.availableSessionCommands.buildUpon()
             .add(PlaybackCommands.TOGGLE_SHUFFLE)
             .add(PlaybackCommands.CYCLE_REPEAT)
+            .add(PlaybackCommands.TOGGLE_FAVORITE)
             .add(PlaybackCommands.PLAY_TRACKS)
             .add(PlaybackCommands.QUEUE_ADD)
             .add(PlaybackCommands.QUEUE_MOVE)
@@ -70,6 +70,7 @@ internal class PlaybackSessionCallback(
             PlaybackCommands.PLAY_TRACKS.customAction -> return playTracks(session, args)
             PlaybackCommands.TOGGLE_SHUFFLE.customAction -> service.toggleShuffle()
             PlaybackCommands.CYCLE_REPEAT.customAction -> service.cycleRepeat()
+            PlaybackCommands.TOGGLE_FAVORITE.customAction -> service.toggleFavorite()
             PlaybackCommands.QUEUE_ADD.customAction -> return addToQueue(args)
             PlaybackCommands.QUEUE_MOVE.customAction -> service.moveInQueue(
                 uid = args.getLong(PlaybackCommands.ARG_UID),
@@ -104,7 +105,7 @@ internal class PlaybackSessionCallback(
         }
         val resolvedIds = resolved.map { TrackMediaItems.trackId(it) ?: INVALID_ID }
         val index = PlaybackPolicy.startIndexAfterResolve(requested, startIndex, resolvedIds) ?: 0
-        service.playQueue(resolved, index, shuffle, source)
+        service.playQueue(resolved, index, shuffle, source, play = args.getBoolean(PlaybackCommands.ARG_PLAY, true))
         SessionResult(SessionResult.RESULT_SUCCESS)
     }
 
@@ -164,14 +165,28 @@ internal class PlaybackSessionCallback(
         mediaSession: MediaSession,
         controller: MediaSession.ControllerInfo,
         isForPlayback: Boolean,
-    ): ListenableFuture<MediaItemsWithStartPosition> = scope.future {
-        onResumptionUsed()
-        val saved = withContext(Dispatchers.IO) { store.read() } ?: throw IOException("Nothing to resume")
-        val restored = resolveSaved(service.items, saved) ?: throw IOException("Saved tracks are gone")
+    ): ListenableFuture<MediaItemsWithStartPosition> {
+        // Synchronously, before the startup restore gets its turn: only one of them loads the queue.
+        if (isForPlayback) service.resumptionStarted()
+        return scope.future { resume(isForPlayback) }
+    }
+
+    private suspend fun resume(isForPlayback: Boolean): MediaItemsWithStartPosition {
+        val saved = try {
+            withContext(Dispatchers.IO) { store.read() }
+        } catch (e: Exception) {
+            if (isForPlayback) service.resumptionResolved(null, null)
+            throw e
+        }
+        val restored = saved?.let { resolveSaved(service.items, it) }
+        if (saved == null || restored == null) {
+            if (isForPlayback) service.resumptionResolved(null, null)
+            throw IOException(if (saved == null) "Nothing to resume" else "Saved tracks are gone")
+        }
         if (isForPlayback) {
-            service.applyModes(saved.shuffle, saved.repeatMode, saved.speed)
-            service.setSource(saved.source)
-            return@future restored
+            // Queue, shuffle order and modes go back once Media3 has set these items.
+            service.resumptionResolved(saved, restored.mediaItems.map { TrackMediaItems.trackId(it) ?: INVALID_ID })
+            return restored
         }
         val item = restored.mediaItems[restored.startIndex]
         val artwork = ArtworkUri.parse(item.mediaMetadata.artworkUri)
@@ -180,7 +195,7 @@ internal class PlaybackSessionCallback(
             .setArtworkUri(null)
             .setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
             .build()
-        MediaItemsWithStartPosition(listOf(item.buildUpon().setMediaMetadata(metadata).build()), 0, restored.startPositionMs)
+        return MediaItemsWithStartPosition(listOf(item.buildUpon().setMediaMetadata(metadata).build()), 0, restored.startPositionMs)
     }
 
     companion object {

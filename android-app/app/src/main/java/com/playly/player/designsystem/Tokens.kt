@@ -3,7 +3,6 @@ package com.playly.player.designsystem
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -11,12 +10,26 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+/**
+ * Text and icon colour on a filled [background] (an accent the user or a cover picked): the
+ * near-black background or white, whichever has the higher WCAG contrast.
+ */
+fun contentOn(background: Color): Color {
+    val dark = Color(0xFF0A0A0C)
+    val l = background.luminance()
+    val onDark = (l + 0.05f) / (dark.luminance() + 0.05f)
+    val onWhite = 1.05f / (l + 0.05f)
+    return if (onDark >= onWhite) dark else Color.White
+}
 
 /**
  * Dark palette of the desktop app (src/index.css `:root`): near-black background, a few
@@ -53,6 +66,10 @@ data class PlaylyColors(
     /** The single configurable accent; neutral by default, like the desktop. */
     val accent: Color = Color(0xFFF0F0F0),
     val onAccent: Color = Color(0xFF0A0A0C),
+    /** 2.1: the accent gradient (2–3 colours, [accent] is the first); empty = one colour. See accentPaint. */
+    val accentStops: List<Color> = emptyList(),
+    /** Its angle in degrees, 0 = left to right, clockwise positive. */
+    val accentAngle: Float = 0f,
     val danger: Color = Color(0xFFFF6B6B),
     /** --danger-strong: the filled "liked" heart. */
     val like: Color = Color(0xFFFF4757),
@@ -85,7 +102,26 @@ data class PlaylyTypography(
     /** Small capitals above groups (desktop 11/700 uppercase, wide tracking). */
     val overline: TextStyle = TextStyle(fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp),
     val navLabel: TextStyle = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold),
-)
+) {
+    /** Every style in [family] (the user's font); null keeps the system font. */
+    fun withFontFamily(family: FontFamily?): PlaylyTypography = if (family == null) {
+        this
+    } else {
+        PlaylyTypography(
+            display = display.copy(fontFamily = family),
+            pageTitle = pageTitle.copy(fontFamily = family),
+            sectionTitle = sectionTitle.copy(fontFamily = family),
+            title = title.copy(fontFamily = family),
+            body = body.copy(fontFamily = family),
+            subtitle = subtitle.copy(fontFamily = family),
+            label = label.copy(fontFamily = family),
+            button = button.copy(fontFamily = family),
+            caption = caption.copy(fontFamily = family),
+            overline = overline.copy(fontFamily = family),
+            navLabel = navLabel.copy(fontFamily = family),
+        )
+    }
+}
 
 /** 8dp grid with 4dp half-steps. */
 @Immutable
@@ -103,6 +139,12 @@ data class PlaylySpacing(
     val minTouch: Dp = 48.dp,
     val listArt: Dp = 48.dp,
     val bottomBarHeight: Dp = 64.dp,
+    /** Height of a page's top bar (below the status bar). */
+    val topBarHeight: Dp = 64.dp,
+    /** Minimum height of a settings row (title plus a subtitle line). */
+    val settingsRow: Dp = 56.dp,
+    /** Hairlines: row dividers, card and field borders. */
+    val hairline: Dp = 1.dp,
 )
 
 /** Desktop radii: 8 small covers, 10 buttons and rows, 12 menus, 14 cards, 16 dialogs, 22 player card. */
@@ -122,45 +164,84 @@ data class PlaylyShapes(
  * and colour, medium 250 ms for content changes, long 350 ms for pages and the player.
  *
  * When [reduced] is true (app setting or system animations off) movement collapses: [press],
- * [standard], [enter], [exit], [expand], [pop] and [gesture] become instant, while [fade] stays
- * a short cross-fade so changes are still readable. Screens never need their own branches.
+ * [standard], [enter], [exit], [expand], [pop], [gesture] and [softSpring] become instant, while
+ * [fade], [tint] and [tone] stay short cross-fades so changes are still readable. Screens never
+ * need their own branches.
+ *
+ * 2.1 stage 4.5: every curve lands softly (ease-out / ease-in-out cubic or sine, soft springs);
+ * linear easing is left only to endless rotations.
  */
 @Immutable
 data class PlaylyMotion(val reduced: Boolean = false) {
     fun <T> press(): FiniteAnimationSpec<T> = spec(DURATION_SHORT, Standard)
     fun <T> standard(): FiniteAnimationSpec<T> = spec(DURATION_MEDIUM, Standard)
-    fun <T> enter(): FiniteAnimationSpec<T> = spec(DURATION_MEDIUM, Smooth)
-    fun <T> exit(): FiniteAnimationSpec<T> = spec(DURATION_EXIT, Accelerate)
+    fun <T> enter(delayMs: Int = 0): FiniteAnimationSpec<T> = spec(DURATION_MEDIUM, Smooth, delayMs)
+
+    /** Leaving: an ease-in-out sine, so it neither lingers nor stops dead at the end. */
+    fun <T> exit(): FiniteAnimationSpec<T> = spec(DURATION_EXIT, Leave)
     fun <T> expand(): FiniteAnimationSpec<T> = spec(DURATION_LONG, Smooth)
 
     /** Small overshoot for play buttons, the like heart, switch knobs. */
     fun <T> pop(): FiniteAnimationSpec<T> = spec(DURATION_MEDIUM, Overshoot)
 
     /** Alpha only: stays a short fade even with reduced motion. */
-    fun <T> fade(durationMs: Int = DURATION_SHORT): FiniteAnimationSpec<T> =
-        tween(durationMillis = if (reduced) DURATION_SHORT else durationMs, easing = if (reduced) LinearEasing else Standard)
+    fun <T> fade(durationMs: Int = DURATION_SHORT, delayMs: Int = 0): FiniteAnimationSpec<T> =
+        tween(durationMillis = if (reduced) DURATION_SHORT else durationMs, delayMillis = if (reduced) 0 else delayMs, easing = SineInOut)
+
+    /**
+     * A colour that follows a state (a switch track, a selected chip, an active icon): a little
+     * longer than a press and eased at both ends, so it blends instead of blinking. Reduced
+     * motion: a short fade, like [fade].
+     */
+    fun <T> tint(): FiniteAnimationSpec<T> =
+        tween(durationMillis = if (reduced) DURATION_SHORT else DURATION_MEDIUM, easing = SineInOut)
+
+    /**
+     * Colour that the whole palette follows (the accent, its toning, a cover colour): a slow,
+     * soft ease-in-out so the change is felt, not seen as a flash. Reduced motion: a short fade.
+     */
+    fun <T> tone(): FiniteAnimationSpec<T> =
+        if (reduced) tween(DURATION_SHORT, easing = SineInOut) else tween(DURATION_TONE, easing = CubicInOut)
 
     /** Settling after a drag (sheets, the player, swipes): follows the finger's speed. */
     fun <T> gesture(): FiniteAnimationSpec<T> =
         if (reduced) snap() else spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)
 
-    private fun <T> spec(durationMs: Int, easing: Easing): FiniteAnimationSpec<T> =
-        if (reduced) snap() else tween(durationMillis = durationMs, easing = easing)
+    /** A soft spring with barely any bounce, for something lifted or turned by the finger (a dragged row, a dial). */
+    fun <T> softSpring(): FiniteAnimationSpec<T> =
+        if (reduced) snap() else spring(dampingRatio = SOFT_DAMPING, stiffness = Spring.StiffnessMediumLow)
+
+    private fun <T> spec(durationMs: Int, easing: Easing, delayMs: Int = 0): FiniteAnimationSpec<T> =
+        if (reduced) snap() else tween(durationMillis = durationMs, delayMillis = delayMs, easing = easing)
 
     companion object {
         const val DURATION_SHORT = 150
         const val DURATION_EXIT = 200
         const val DURATION_MEDIUM = 250
         const val DURATION_LONG = 350
+        const val DURATION_TONE = 450
 
-        /** Desktop "UI standard" (.2,.8,.2,1). */
-        val Standard: Easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
+        /** Ease-in-out cubic: starts and lands softly, no jump at either end (presses, colour, content). */
+        val CubicInOut: Easing = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
 
-        /** Desktop "smooth decelerate" (.16,1,.3,1): pages, the player, hero blocks. */
-        val Smooth: Easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+        /** Ease-out cubic: arrives fast, settles gently (pages, the player, hero blocks). */
+        val CubicOut: Easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
-        /** Leaving the screen: picks up speed, no overshoot. */
-        val Accelerate: Easing = CubicBezierEasing(0.4f, 0f, 1f, 1f)
+        /** Ease-in cubic: leaving the screen picks up speed. */
+        val CubicIn: Easing = CubicBezierEasing(0.32f, 0f, 0.67f, 0f)
+
+        /** Ease-in-out sine: the gentlest curve, for loops that go back and forth (bars, shimmer). */
+        val SineInOut: Easing = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)
+
+        val Standard: Easing = CubicInOut
+        val Smooth: Easing = CubicOut
+        val Accelerate: Easing = CubicIn
+
+        /** Exits: ease-in-out sine (an ease-in alone ends at full speed and reads as a cut). */
+        val Leave: Easing = SineInOut
+
+        /** Damping of [softSpring]: settles with almost no overshoot. */
+        const val SOFT_DAMPING = 0.82f
 
         /** Desktop spring-like overshoot (.34,1.4,.64,1). */
         val Overshoot: Easing = CubicBezierEasing(0.34f, 1.4f, 0.64f, 1f)

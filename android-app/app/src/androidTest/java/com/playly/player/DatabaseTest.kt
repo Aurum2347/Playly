@@ -65,6 +65,54 @@ class DatabaseTest {
         }
     }
 
+    /** v7: playlists get positions in the order the tab showed them (last changed first). */
+    @Test fun migration6To7KeepsTheTabOrder() {
+        helper.createDatabase(MIGRATION_DB_7, 6).apply {
+            execSQL("INSERT INTO playlists (id, name, created_at, updated_at) VALUES (1, 'Old', 0, 10)")
+            execSQL("INSERT INTO playlists (id, name, created_at, updated_at) VALUES (2, 'New', 0, 30)")
+            execSQL("INSERT INTO playlists (id, name, created_at, updated_at) VALUES (3, 'Mid', 0, 20)")
+            close()
+        }
+        val migrated = helper.runMigrationsAndValidate(MIGRATION_DB_7, 7, true, PlaylyDatabase.MIGRATION_6_7)
+        try {
+            migrated.query("SELECT id FROM playlists ORDER BY position").use {
+                val ids = buildList { while (it.moveToNext()) add(it.getLong(0)) }
+                assertEquals(listOf(2L, 3L, 1L), ids)
+            }
+        } finally {
+            migrated.close()
+        }
+    }
+
+    /** v8: an empty track_overrides table; tracks stay, and an override row goes with its track. */
+    @Test fun migration7To8AddsTagOverrides() {
+        helper.createDatabase(MIGRATION_DB_8, 7).apply {
+            execSQL(
+                "INSERT INTO tracks (id, uri, title, duration_ms, size_bytes, file_name, " +
+                    "date_added, date_modified, search_key, is_available) " +
+                    "VALUES (1, 'content://doc/1', 'Song', 1000, 10, 'song.mp3', 0, 0, 'song', 1)",
+            )
+            close()
+        }
+        val migrated = helper.runMigrationsAndValidate(MIGRATION_DB_8, 8, true, PlaylyDatabase.MIGRATION_7_8)
+        try {
+            migrated.execSQL("PRAGMA foreign_keys = ON")
+            migrated.execSQL("INSERT INTO track_overrides (track_id, title, file_title, updated_at) VALUES (1, 'Mine', 'Song', 5)")
+            migrated.query("SELECT title, file_title FROM track_overrides").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("Mine", it.getString(0))
+                assertEquals("Song", it.getString(1))
+            }
+            migrated.execSQL("DELETE FROM tracks WHERE id = 1")
+            migrated.query("SELECT COUNT(*) FROM track_overrides").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(0, it.getInt(0))
+            }
+        } finally {
+            migrated.close()
+        }
+    }
+
     @Test fun unicodeSearchAndPlaylistSummary() = runTest {
         val db = memoryDb()
         try {
@@ -173,5 +221,7 @@ class DatabaseTest {
 
     private companion object {
         const val MIGRATION_DB = "migration-test"
+        const val MIGRATION_DB_7 = "migration-test-7"
+        const val MIGRATION_DB_8 = "migration-test-8"
     }
 }

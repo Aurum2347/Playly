@@ -1,5 +1,8 @@
 package com.playly.player.ui.player
 
+import com.playly.player.designsystem.pressScale
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -33,8 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -46,11 +48,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.playly.player.R
 import com.playly.player.designsystem.PlaylyTheme
-import com.playly.player.designsystem.components.PlaylyIconButton
+import com.playly.player.designsystem.accentPaint
+import androidx.compose.ui.graphics.drawscope.clipRect
 import com.playly.player.designsystem.components.TrackArtwork
 import com.playly.player.playback.PlaybackErrorKind
 import com.playly.player.playback.PlaybackPosition
@@ -61,6 +65,9 @@ import kotlin.math.abs
 object MiniPlayerRules {
     /** Card height without the progress line (spec §9: about 64dp with the margins). */
     val HEIGHT = 60.dp
+
+    /** Title (20sp line) plus artist (18sp line) still fit the card up to this font scale. */
+    const val MAX_FONT_SCALE = 1.4f
 
     /** The progress line on the bottom edge of the card. */
     val PROGRESS = 2.dp
@@ -130,7 +137,14 @@ fun MiniPlayer(viewModel: PlayerViewModel, launcher: PlayerLauncher, modifier: M
     val skipPx = with(density) { MiniPlayerRules.SKIP_DISTANCE.toPx() }
     val skipVelocityPx = with(density) { MiniPlayerRules.SKIP_VELOCITY_DP.dp.toPx() }
     val drag = remember { DragTotal() }
-    val dragState = rememberDraggableState { drag.value += it }
+    // The card rises a little with the finger on a swipe up (and resists), then settles back.
+    var lift by remember { mutableFloatStateOf(0f) }
+    val liftMax = with(density) { LIFT_MAX.toPx() }
+    val dragState = rememberDraggableState {
+        drag.value += it
+        if (!motion.reduced) lift = (drag.value * LIFT_FOLLOW).coerceIn(-liftMax, liftMax * 0.25f)
+    }
+    val interaction = remember { MutableInteractionSource() }
     var swipe by remember { mutableFloatStateOf(0f) }
     // Tracks slide in from the side the user swiped to (or from the end by default).
     var direction by remember { mutableFloatStateOf(1f) }
@@ -145,6 +159,11 @@ fun MiniPlayer(viewModel: PlayerViewModel, launcher: PlayerLauncher, modifier: M
     } else {
         stringResource(R.string.now_playing_open, track.title, track.artist)
     }
+    // The card keeps its height at any font size: text grows only as far as two lines still fit.
+    val clamped = remember(density) {
+        Density(density.density, density.fontScale.coerceAtMost(MiniPlayerRules.MAX_FONT_SCALE))
+    }
+    CompositionLocalProvider(LocalDensity provides clamped) {
     Box(
         modifier
             .fillMaxWidth()
@@ -154,6 +173,8 @@ fun MiniPlayer(viewModel: PlayerViewModel, launcher: PlayerLauncher, modifier: M
         Column(
             Modifier
                 .fillMaxWidth()
+                .pressScale(interaction)
+                .graphicsLayer { translationY = lift }
                 .shadow(CARD_ELEVATION, shapes.card, clip = true, ambientColor = colors.shadow, spotColor = colors.shadow)
                 .background(colors.surfaceOverlay)
                 .border(1.dp, colors.border, shapes.card),
@@ -161,6 +182,8 @@ fun MiniPlayer(viewModel: PlayerViewModel, launcher: PlayerLauncher, modifier: M
             Row(
                 Modifier
                     .fillMaxWidth()
+                    // A fixed height: the column above measures this bar before the pages, so an
+                    // unbounded height here (fillMaxHeight below) would take the whole screen.
                     .height(MiniPlayerRules.HEIGHT)
                     .draggable(
                         state = dragState,
@@ -169,6 +192,7 @@ fun MiniPlayer(viewModel: PlayerViewModel, launcher: PlayerLauncher, modifier: M
                         onDragStopped = { velocity ->
                             if (MiniPlayerRules.opensOnRelease(drag.value, velocity, distancePx, velocityPx)) launcher.open()
                             drag.value = 0f
+                            scope.launch { animate(lift, 0f, animationSpec = motion.gesture()) { value, _ -> lift = value } }
                         },
                     )
                     .draggable(
@@ -184,7 +208,7 @@ fun MiniPlayer(viewModel: PlayerViewModel, launcher: PlayerLauncher, modifier: M
                             }
                         },
                     )
-                    .clickable(role = Role.Button, onClick = { launcher.open() })
+                    .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = { launcher.open() })
                     .semantics {
                         contentDescription = description
                         // The visible error line is cleared below; TalkBack hears it here.
@@ -209,6 +233,8 @@ fun MiniPlayer(viewModel: PlayerViewModel, launcher: PlayerLauncher, modifier: M
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
+                        // A soft bump when the track changes, however it changed.
+                        .popOnChange(track.trackId, from = TRACK_POP_FROM)
                         .graphicsLayer {
                             translationX = swipe
                             alpha = 1f - (abs(swipe) / size.width.coerceAtLeast(1f)).coerceIn(0f, 0.6f)
@@ -216,7 +242,10 @@ fun MiniPlayer(viewModel: PlayerViewModel, launcher: PlayerLauncher, modifier: M
                         .clearAndSetSemantics { },
                 ) { shown ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TrackArtwork(artwork = shown.artwork, size = ART, shape = shapes.small, iconSize = 22.dp)
+                        TrackArtwork(
+                            artwork = shown.artwork, size = ART, shape = shapes.small, iconSize = 22.dp,
+                            modifier = Modifier.miniFlightSource(launcher.flight),
+                        )
                         Spacer(Modifier.width(PlaylyTheme.spacing.sm))
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -239,19 +268,21 @@ fun MiniPlayer(viewModel: PlayerViewModel, launcher: PlayerLauncher, modifier: M
                         }
                     }
                 }
-                PlaylyIconButton(
+                NudgeIconButton(
                     R.drawable.ic_skip_previous,
                     stringResource(R.string.player_previous),
                     { direction = -1f; viewModel.previous() },
+                    direction = -1f,
                     enabled = state.hasPrevious,
                     iconSize = 20.dp,
                     tint = colors.textSecondary,
                 )
                 MiniPlayPause(showPlay = state.showPlayButton, onClick = viewModel::togglePlayPause)
-                PlaylyIconButton(
+                NudgeIconButton(
                     R.drawable.ic_skip_next,
                     stringResource(R.string.player_next),
                     { direction = 1f; viewModel.next() },
+                    direction = 1f,
                     enabled = state.hasNext,
                     iconSize = 20.dp,
                     tint = colors.textSecondary,
@@ -259,6 +290,7 @@ fun MiniPlayer(viewModel: PlayerViewModel, launcher: PlayerLauncher, modifier: M
             }
             MiniProgress(state.position)
         }
+    }
     }
 }
 
@@ -276,6 +308,8 @@ private fun MiniPlayPause(showPlay: Boolean, onClick: () -> Unit) {
 private fun MiniProgress(position: PlaybackPosition) {
     val live = rememberLiveClock(position)
     val colors = PlaylyTheme.colors
+    // 2.1: the accent gradient (like the seek bar) spans the whole line; the played part reveals it.
+    val paint = colors.accentPaint
     Box(
         Modifier
             .fillMaxWidth()
@@ -283,13 +317,16 @@ private fun MiniProgress(position: PlaybackPosition) {
             .drawBehind {
                 val fraction = MiniPlayerRules.progress(live.value, position.durationMs)
                 drawRect(colors.borderSoft)
-                drawRect(colors.accent, topLeft = Offset.Zero, size = Size(size.width * fraction, size.height))
+                clipRect(right = size.width * fraction) { drawRect(paint) }
             },
     )
 }
 
 private val ART = 44.dp
 private val CARD_ELEVATION = 12.dp
+private val LIFT_MAX = 14.dp
+private const val LIFT_FOLLOW = 0.35f
+private const val TRACK_POP_FROM = 0.96f
 
 private class ShownTrack {
     var value: com.playly.player.playback.NowPlaying? = null

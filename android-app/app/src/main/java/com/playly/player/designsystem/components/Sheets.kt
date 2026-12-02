@@ -1,5 +1,7 @@
 package com.playly.player.designsystem.components
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -111,7 +113,10 @@ fun SheetTrackHeader(title: String, subtitle: String?, artwork: Artwork?, modifi
     }
 }
 
-/** One action row of a sheet (desktop menu item): icon and label, a full-width 52dp target. */
+/**
+ * One action row of a sheet (desktop menu item): icon and label, a full-width 52dp target, with
+ * an optional short [description] under the label (read by TalkBack together with it).
+ */
 @Composable
 fun SheetAction(
     @DrawableRes icon: Int,
@@ -119,21 +124,30 @@ fun SheetAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     danger: Boolean = false,
+    description: String? = null,
 ) {
     val colors = PlaylyTheme.colors
+    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier
             .fillMaxWidth()
             .padding(horizontal = PlaylyTheme.spacing.xs)
             .defaultMinSize(minHeight = 52.dp)
             .clip(PlaylyTheme.shapes.small)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = onClick)
             .padding(horizontal = PlaylyTheme.spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.md),
     ) {
-        PlaylyIcon(icon, contentDescription = null, tint = if (danger) colors.danger else colors.textMuted, size = 22.dp)
-        Text(label, style = PlaylyTheme.typography.body, color = if (danger) colors.danger else colors.textPrimary)
+        PlaylyIcon(icon, contentDescription = null, tint = if (danger) colors.danger else colors.textMuted, size = 22.dp, interaction = interaction)
+        if (description == null) {
+            Text(label, style = PlaylyTheme.typography.body, color = if (danger) colors.danger else colors.textPrimary)
+        } else {
+            Column(Modifier.weight(1f).padding(vertical = PlaylyTheme.spacing.sm)) {
+                Text(label, style = PlaylyTheme.typography.body, color = if (danger) colors.danger else colors.textPrimary)
+                Text(description, style = PlaylyTheme.typography.subtitle, color = colors.textMuted)
+            }
+        }
     }
 }
 

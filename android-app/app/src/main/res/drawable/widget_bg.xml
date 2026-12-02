@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widgets' surface, Playly's raised dark panel; tinted with a touch of the accent at run time. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FF141417" />
+    <corners android:radius="@dimen/widget_radius" />
+</shape>

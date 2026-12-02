@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Lucide icon "ListMusic" (ISC license, lucide.dev), converted for Playly. -->
+<!-- Lucide icon "ListMusic" (ISC license, lucide.dev), converted for Playly; one path, so translucent tints never double at the joins. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -11,33 +11,5 @@
         android:strokeWidth="2"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M 16 5 H 3" />
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M 11 12 H 3" />
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M 11 19 H 3" />
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M 21 16 V 5" />
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M 15 16 A 3 3 0 1 0 21 16 A 3 3 0 1 0 15 16 Z" />
+        android:pathData="M 16 5 H 3 M 11 12 H 3 M 11 19 H 3 M 21 16 V 5 M 15 16 A 3 3 0 1 0 21 16 A 3 3 0 1 0 15 16 Z" />
 </vector>

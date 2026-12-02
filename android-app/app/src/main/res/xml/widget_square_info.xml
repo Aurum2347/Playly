@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2x2 square player (2.2): cover, title, play. The service pushes updates, so no update period. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_description_square"
+    android:initialLayout="@layout/widget_square"
+    android:maxResizeHeight="250dp"
+    android:maxResizeWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeHeight="100dp"
+    android:minResizeWidth="100dp"
+    android:minWidth="110dp"
+    android:previewImage="@drawable/widget_preview_square"
+    android:previewLayout="@layout/widget_square"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellHeight="2"
+    android:targetCellWidth="2"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

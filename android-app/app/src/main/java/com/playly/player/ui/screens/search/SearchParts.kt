@@ -1,56 +1,37 @@
 package com.playly.player.ui.screens.search
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.playly.player.R
-import com.playly.player.data.library.browse.CollectionKind
-import com.playly.player.data.library.browse.TrackGroup
 import com.playly.player.designsystem.PlaylyTheme
+import com.playly.player.designsystem.components.PlaylyChip
+import com.playly.player.designsystem.components.PlaylyIcon
+import com.playly.player.designsystem.components.PlaylyIconButton
+import com.playly.player.designsystem.components.SectionHeader
 
 /** Which part of the results is shown; "All" shows a few of each. */
 internal enum class ResultFilter(val label: Int) {
     All(R.string.search_filter_all),
     Tracks(R.string.search_section_tracks),
-    Albums(R.string.search_section_albums),
-    Artists(R.string.search_section_artists),
     Playlists(R.string.search_section_playlists),
 }
 
@@ -59,98 +40,76 @@ internal const val ALL_TRACKS = 6
 
 @Composable
 internal fun FilterChips(filters: List<ResultFilter>, current: ResultFilter, onSelect: (ResultFilter) -> Unit) {
-    val colors = PlaylyTheme.colors
     Row(
         Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = PlaylyTheme.spacing.page, vertical = PlaylyTheme.spacing.xs)
+            .padding(horizontal = PlaylyTheme.spacing.page)
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xs),
     ) {
         filters.forEach { filter ->
-            val selected = filter == current
-            val fill by animateColorAsState(if (selected) colors.accent else colors.surfaceRaised, PlaylyTheme.motion.standard(), label = "chipFill")
-            val ink by animateColorAsState(if (selected) colors.onAccent else colors.textSecondary, PlaylyTheme.motion.standard(), label = "chipInk")
-            Text(
-                stringResource(filter.label),
-                style = PlaylyTheme.typography.label,
-                color = ink,
-                modifier = Modifier
-                    .heightIn(min = 34.dp)
-                    .clip(PlaylyTheme.shapes.pill)
-                    .background(fill)
-                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(filter) })
-                    .padding(horizontal = PlaylyTheme.spacing.md, vertical = 8.dp),
-            )
+            PlaylyChip(stringResource(filter.label), selected = filter == current, onClick = { onSelect(filter) })
         }
     }
 }
 
-/** Before typing: big coloured tiles of genres (or artists) to wander into, like a store's "Browse". */
+/** "Show all (N)" under a shortened section. */
 @Composable
-internal fun BrowseGrid(groups: List<TrackGroup>, onOpen: (CollectionKind, String) -> Unit) {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = PlaylyTheme.spacing.md, vertical = PlaylyTheme.spacing.xs),
-        horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.sm),
-    ) {
-        item(key = "title", span = { GridItemSpan(maxLineSpan) }, contentType = "title") {
-            Text(
-                stringResource(R.string.search_browse),
-                style = PlaylyTheme.typography.sectionTitle,
-                color = PlaylyTheme.colors.textPrimary,
-                modifier = Modifier.padding(horizontal = PlaylyTheme.spacing.xxs, vertical = PlaylyTheme.spacing.xs).semantics { heading() },
-            )
-        }
-        items(groups, key = { it.key }, contentType = { "tile" }) { group -> BrowseTile(group) { onOpen(group.kind, group.key) } }
-    }
-}
-
-@Composable
-private fun BrowseTile(group: TrackGroup, onClick: () -> Unit) {
-    val name = group.name.orEmpty()
-    val hue = remember(name) { TILE_COLORS[(name.hashCode() and Int.MAX_VALUE) % TILE_COLORS.size] }
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, PlaylyTheme.motion.press(), label = "tileScale")
-    val count = group.tracks.size
-    Box(
+internal fun ShowAllRow(label: String, onClick: () -> Unit) {
+    val colors = PlaylyTheme.colors
+    Row(
         Modifier
             .fillMaxWidth()
-            .aspectRatio(TILE_RATIO)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(PlaylyTheme.shapes.card)
-            .background(Brush.linearGradient(listOf(hue, hue.copy(alpha = 0.55f))))
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-            .padding(PlaylyTheme.spacing.sm),
+            .heightIn(min = PlaylyTheme.spacing.minTouch)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = PlaylyTheme.spacing.page),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            name,
-            style = PlaylyTheme.typography.title,
-            color = Color.White,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.TopStart),
-        )
-        Text(
-            pluralStringResource(R.plurals.tracks_count, count, count),
-            style = PlaylyTheme.typography.caption,
-            color = Color.White.copy(alpha = 0.75f),
-            modifier = Modifier.align(Alignment.BottomStart),
-        )
+        Text(label, style = PlaylyTheme.typography.label, color = colors.textSecondary, modifier = Modifier.weight(1f))
+        PlaylyIcon(R.drawable.ic_chevron_right, contentDescription = null, tint = colors.textMuted, size = 20.dp)
     }
 }
 
-private const val TILE_RATIO = 1.75f
-
-/** Deep, desaturated tones that keep white text readable on the dark theme. */
-private val TILE_COLORS = listOf(
-    Color(0xFF8C3B5A), Color(0xFF3B5C8C), Color(0xFF2F7A62), Color(0xFF8A5A2B),
-    Color(0xFF5B3F8F), Color(0xFF2D6E80), Color(0xFF7D3434), Color(0xFF4F6B2E),
-)
+/**
+ * Before typing: the recent searches, newest first. A tap searches again; the cross removes just
+ * that one, and the rest slide up to close the gap.
+ */
+@Composable
+internal fun SearchHistoryList(history: List<String>, onPick: (String) -> Unit, onRemove: (String) -> Unit) {
+    val colors = PlaylyTheme.colors
+    val motion = PlaylyTheme.motion
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = PlaylyTheme.spacing.md)) {
+        item(key = "title", contentType = "title") { SectionHeader(stringResource(R.string.search_history_title)) }
+        items(history, key = { it }, contentType = { "query" }) { item ->
+            Row(
+                Modifier
+                    .animateItem(
+                        fadeInSpec = motion.fade(),
+                        placementSpec = motion.expand(),
+                        fadeOutSpec = motion.fade(),
+                    )
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button) { onPick(item) }
+                    .padding(start = PlaylyTheme.spacing.page, end = PlaylyTheme.spacing.xxs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PlaylyIcon(R.drawable.ic_search, contentDescription = null, tint = colors.textMuted, size = 20.dp)
+                Text(
+                    item,
+                    style = PlaylyTheme.typography.body,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(horizontal = PlaylyTheme.spacing.md),
+                )
+                PlaylyIconButton(
+                    R.drawable.ic_close,
+                    stringResource(R.string.search_history_remove, item),
+                    { onRemove(item) },
+                    tint = colors.textMuted,
+                )
+            }
+        }
+    }
+}

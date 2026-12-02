@@ -1,5 +1,3 @@
-import groovy.json.JsonSlurper
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -8,12 +6,9 @@ plugins {
     alias(libs.plugins.room)
 }
 
-// One version for desktop and Android: read it from the repository's package.json.
-val playlyVersion: String = run {
-    val manifest = rootProject.file("../package.json")
-    @Suppress("UNCHECKED_CAST")
-    (JsonSlurper().parse(manifest) as Map<String, Any>)["version"] as String
-}
+// The Android app has its own version (gradle.properties: playly.android.version), apart from
+// the desktop one in the repository's package.json.
+val playlyVersion: String = providers.gradleProperty("playly.android.version").get()
 val playlyVersionCode: Int = run {
     val (major, minor, patch) = playlyVersion.split(".").map { it.takeWhile(Char::isDigit).toInt() }
     require(minor <= 99 && patch <= 99) { "Version components must fit two digits: $playlyVersion" }
@@ -103,6 +98,8 @@ dependencies {
     implementation(libs.datastore.preferences)
     // Artwork: memory + disk cache, sized decoding. Only the core is used, no network module.
     implementation(libs.coil.compose)
+    // Animated Lucide icons (ISC): only the icons referenced in AnimatedIcons survive R8.
+    implementation(libs.pulsoicon.compose)
     // Playback: ExoPlayer for local files (no network data sources are used) and the media session.
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)

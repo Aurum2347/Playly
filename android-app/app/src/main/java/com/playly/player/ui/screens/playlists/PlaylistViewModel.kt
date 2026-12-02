@@ -17,6 +17,7 @@ import com.playly.player.data.playlists.PlaylistRepository
 import com.playly.player.data.playlists.PlaylistRules
 import com.playly.player.data.playlists.PlaylistSort
 import com.playly.player.playback.PlaybackController
+import com.playly.player.ui.UiAction
 import com.playly.player.ui.UiMessage
 import com.playly.player.ui.UiMessageBus
 import com.playly.player.ui.container
@@ -52,6 +53,7 @@ class PlaylistViewModel(
     private val bus: UiMessageBus,
     backup: BackupRepository,
     covers: CoverStore,
+    private val banners: com.playly.player.data.playlists.PlaylistBannerStore,
 ) : ViewModel() {
     val state: StateFlow<PlaylistPageState> = combine(playlists.playlist(playlistId), playlists.tracks(playlistId)) { playlist, rows ->
         if (playlist == null) return@combine PlaylistPageState.Missing
@@ -82,6 +84,33 @@ class PlaylistViewModel(
         playback.playTracks(playable.map { it.track.id }, index, source = PlaylistCommands.source(name))
     }
 
+    /** 2.1 stage 8: the picture across the top of the page. */
+    val banner: StateFlow<com.playly.player.data.playlists.PlaylistBanner?> = banners.banner(playlistId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun bannerFile(banner: com.playly.player.data.playlists.PlaylistBanner): java.io.File = banners.fileOf(banner)
+
+    /** Copies the picked picture; [onReady] gets the new file name for the editor's draft. */
+    fun importBanner(uri: android.net.Uri, onReady: (String) -> Unit) {
+        viewModelScope.launch {
+            val name = banners.import(uri)
+            if (name == null) bus.send(UiMessage(R.string.message_wallpaper_invalid)) else onReady(name)
+        }
+    }
+
+    fun saveBanner(banner: com.playly.player.data.playlists.PlaylistBanner) {
+        viewModelScope.launch { banners.set(playlistId, banner) }
+    }
+
+    fun removeBanner() {
+        viewModelScope.launch { banners.set(playlistId, null) }
+    }
+
+    /** The editor closed without saving: pictures imported for it go. */
+    fun discardBannerDraft() {
+        viewModelScope.launch { banners.prune() }
+    }
+
     private var deletedHere = false
 
     /** Delete from this page: the page then closes without a "not found" note. */
@@ -99,6 +128,22 @@ class PlaylistViewModel(
         viewModelScope.launch { playlists.setSort(playlistId, sort) }
     }
 
+    /** "Delete" in edit mode: the ticked entries leave the playlist (the files stay), with "Undo". */
+    fun remove(entryIds: Collection<Long>, name: String) {
+        if (entryIds.isEmpty()) return
+        viewModelScope.launch {
+            val removed = playlists.remove(playlistId, entryIds)
+            if (removed.count == 0) return@launch
+            bus.send(
+                UiMessage(
+                    R.string.playlist_message_removed,
+                    listOf(name),
+                    action = UiAction(R.string.action_undo) { viewModelScope.launch { playlists.restore(removed) } },
+                ),
+            )
+        }
+    }
+
     /** Drag and drop (or TalkBack "move up/down") in the user's own order. */
     fun move(entryId: Long, toIndex: Int) {
         viewModelScope.launch { playlists.move(playlistId, entryId, toIndex) }
@@ -108,7 +153,7 @@ class PlaylistViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val route = createSavedStateHandle().toRoute<PlaylistRoute>()
-                PlaylistViewModel(route.id, container.playlists, container.playback, container.messages, container.backup, container.covers)
+                PlaylistViewModel(route.id, container.playlists, container.playback, container.messages, container.backup, container.covers, container.banners)
             }
         }
     }

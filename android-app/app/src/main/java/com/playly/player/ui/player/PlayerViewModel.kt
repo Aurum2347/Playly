@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -67,6 +69,18 @@ class PlayerViewModel(
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    /** The spectrum under the cover (Settings → Appearance). */
+    val visualizer: StateFlow<com.playly.player.data.settings.VisualizerStyle> = settings.settings
+        .map { it.playerVisualizer }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, com.playly.player.data.settings.VisualizerStyle.Off)
+
+    /** Lights the player's equaliser tile. */
+    val equalizerOn: StateFlow<Boolean> = settings.settings
+        .map { it.eqEnabled }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     /** Whether the current track is a favourite (the player's heart). */
     @OptIn(ExperimentalCoroutinesApi::class)
     val isFavorite: StateFlow<Boolean> = playback.state
@@ -79,10 +93,13 @@ class PlayerViewModel(
      * The current track's text for the lyrics sheet (stage 8.2), loaded again on every track
      * change and only while the sheet is open. A broken file means "no text", never an error.
      */
+    /** Bumped by an edit, so the text loads again. */
+    private val lyricRevision = MutableStateFlow(0)
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    val lyrics: StateFlow<LyricsUiState> = playback.state
-        .map { it.nowPlaying?.trackId }
-        .distinctUntilChanged()
+    val lyrics: StateFlow<LyricsUiState> = combine(
+        playback.state.map { it.nowPlaying?.trackId }.distinctUntilChanged(), lyricRevision,
+    ) { id, _ -> id }
         .flatMapLatest { id ->
             if (id == null) {
                 flowOf(LyricsUiState.Loading)
@@ -102,6 +119,18 @@ class PlayerViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LyricsUiState.Loading)
 
+    /** Saves the editor's text as Playly's own copy; the sheet reloads it. Throws when it fails. */
+    suspend fun saveLyrics(id: Long, text: String) {
+        lyricsRepository.save(id, text)
+        lyricRevision.value++
+    }
+
+    /** Back to the .lrc file or the tag. */
+    suspend fun revertLyrics(id: Long) {
+        lyricsRepository.revert(id)
+        lyricRevision.value++
+    }
+
     fun setFavorite(trackId: Long, favorite: Boolean) {
         viewModelScope.launch { favorites.set(trackId, favorite) }
     }
@@ -118,6 +147,11 @@ class PlayerViewModel(
     fun togglePlayPause() = playback.togglePlayPause()
     fun next() = playback.next()
     fun previous() = playback.previous()
+
+    /** The cover pager: the tracks either side and a "previous" that never just restarts. */
+    val neighbors: Flow<com.playly.player.playback.QueueNeighbors> = playback.neighbors
+
+    fun previousTrack() = playback.previousTrack()
     fun seekTo(positionMs: Long) = playback.seekTo(positionMs)
     fun toggleShuffle() = playback.toggleShuffle()
     fun cycleRepeat() = playback.cycleRepeat()

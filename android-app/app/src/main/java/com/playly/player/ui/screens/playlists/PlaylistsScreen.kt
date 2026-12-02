@@ -1,5 +1,24 @@
 package com.playly.player.ui.screens.playlists
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.pluralStringResource
+import com.playly.player.data.playlists.PlaylistRules
+import com.playly.player.data.playlists.PlaylistsOrder
+import com.playly.player.designsystem.components.ConfirmDialog
+import com.playly.player.designsystem.components.RowReorder
+import com.playly.player.designsystem.components.rememberReorderableListState
+import com.playly.player.designsystem.components.reorderable
+import com.playly.player.designsystem.listItemMotion
+import com.playly.player.ui.screens.library.SortButton
+import com.playly.player.designsystem.components.LikedCover
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -39,7 +58,8 @@ import com.playly.player.ui.tracksSummaryLabel
 
 /**
  * Playlists tab (spec §7): cover, name, count and length; "+" creates one and opens it.
- * A tap opens the page, "⋮" or a long press the playlist menu.
+ * A tap opens the page, "⋮" or a hold the playlist menu; a hold and move drags the playlist
+ * (in the user's own order; Favourites stay on top).
  */
 @Composable
 fun PlaylistsScreen(
@@ -49,6 +69,7 @@ fun PlaylistsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val favorites by viewModel.favoritesCard.collectAsStateWithLifecycle()
+    val order by viewModel.order.collectAsStateWithLifecycle()
     val motion = PlaylyTheme.motion
     var creating by rememberSaveable { mutableStateOf(false) }
     var menuFor by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -58,6 +79,7 @@ fun PlaylistsScreen(
     // Stage 9.2: which playlist the "save as" is for; survives the trip to the picker.
     var exporting by rememberSaveable { mutableStateOf<Long?>(null) }
     val latestCards by rememberUpdatedState((state as? PlaylistsUiState.Ready)?.playlists.orEmpty())
+    val transferPlaylist = com.playly.player.ui.transfer.rememberTransferPlaylist()
     val exportTo = rememberCreateDocument(PlaylistCommands.M3U_MIME) { uri ->
         latestCards.firstOrNull { it.id == exporting }?.let { viewModel.commands.export(it.id, it.name, uri) }
         exporting = null
@@ -97,21 +119,17 @@ fun PlaylistsScreen(
                         primaryAction = StateAction(stringResource(R.string.action_create_playlist), { creating = true }, R.drawable.ic_add),
                     )
                 } else {
-                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = PlaylyTheme.spacing.md)) {
-                        item(key = "favorites", contentType = "favorites") { FavoritesEntry(favorites, onOpenFavorites) }
-                        items(current.playlists, key = { it.id }) { card ->
-                            PlaylistRow(
-                                name = card.name,
-                                subtitle = tracksSummaryLabel(card.summary.trackCount, card.summary.totalDurationMs),
-                                covers = card.covers,
-                                coverUri = card.coverUri,
-                                onClick = { onOpenPlaylist(card.id) },
-                                onMore = { menuFor = card.id },
-                                moreDescription = menuLabel,
-                                modifier = Modifier.animateItem(),
-                            )
-                        }
-                    }
+                    PlaylistList(
+                        cards = current.playlists,
+                        order = order,
+                        favorites = favorites,
+                        onOpenFavorites = onOpenFavorites,
+                        onOpenPlaylist = onOpenPlaylist,
+                        onMenu = { menuFor = it },
+                        menuLabel = menuLabel,
+                        onOrder = viewModel::setOrder,
+                        onMove = viewModel::move,
+                    )
                 }
             }
         }
@@ -132,6 +150,7 @@ fun PlaylistsScreen(
                     exporting = card.id
                     exportTo(PlaylistCommands.exportFileName(card.name))
                 },
+                onTransfer = { transferPlaylist(card.id, card.name) },
             ),
             onDismiss = { menuFor = null },
         )
@@ -194,8 +213,94 @@ private fun FavoritesEntry(card: FavoritesCard, onOpen: () -> Unit) {
     MediaRow(
         title = stringResource(R.string.favorites_title),
         subtitle = tracksSummaryLabel(card.count, card.totalDurationMs),
-        placeholderIcon = R.drawable.ic_favorite,
-        artwork = card.cover,
         onClick = onOpen,
+        art = { LikedCover(it) },
     )
 }
+
+/** Favourites, the order line and the playlists; in the user's own order rows can be dragged. */
+@Composable
+private fun PlaylistList(
+    cards: List<PlaylistCard>,
+    order: PlaylistsOrder,
+    favorites: FavoritesCard,
+    onOpenFavorites: () -> Unit,
+    onOpenPlaylist: (Long) -> Unit,
+    onMenu: (Long) -> Unit,
+    menuLabel: String,
+    onOrder: (PlaylistsOrder) -> Unit,
+    onMove: (id: Long, toIndex: Int) -> Unit,
+) {
+    val listState = rememberLazyListState()
+    val manual = order == PlaylistsOrder.Manual
+    var dragOrder by remember { mutableStateOf<List<PlaylistCard>?>(null) }
+    val shown = dragOrder ?: cards
+    val reorder = rememberReorderableListState(
+        listState = listState,
+        onMove = { from, to ->
+            val list = dragOrder ?: cards
+            val a = list.indexOfFirst { it.id == from }
+            val b = list.indexOfFirst { it.id == to }
+            if (a >= 0 && b >= 0) dragOrder = PlaylistRules.moved(list, a, b)
+        },
+        onDrop = { key ->
+            val list = dragOrder
+            val at = list?.indexOfFirst { it.id == key } ?: -1
+            if (list != null && at >= 0) onMove(list[at].id, at)
+        },
+        // Only playlists change places: Favourites and the order line stay where they are.
+        canMoveOver = { it is Long },
+    )
+    LaunchedEffect(cards) { if (reorder.draggingKey == null) dragOrder = null }
+    var askManual by remember { mutableStateOf(false) }
+    if (askManual) {
+        ConfirmDialog(
+            title = stringResource(R.string.reorder_need_manual_title),
+            message = stringResource(R.string.reorder_playlists_need_manual_message, stringResource(R.string.sort_manual)),
+            confirmLabel = stringResource(R.string.reorder_switch_to_manual),
+            onConfirm = {
+                askManual = false
+                onOrder(PlaylistsOrder.Manual)
+            },
+            onDismiss = { askManual = false },
+        )
+    }
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = PlaylyTheme.spacing.md)) {
+        item(key = "favorites", contentType = "favorites") { FavoritesEntry(favorites, onOpenFavorites) }
+        item(key = "order", contentType = "order") {
+            Row(
+                Modifier.fillMaxWidth().padding(start = PlaylyTheme.spacing.page, end = PlaylyTheme.spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    pluralStringResource(R.plurals.playlists_count, cards.size, cards.size),
+                    style = PlaylyTheme.typography.caption,
+                    color = PlaylyTheme.colors.textMuted,
+                    modifier = Modifier.weight(1f),
+                )
+                SortButton(PlaylistsOrder.entries, order, { it.label }, onOrder)
+            }
+        }
+        itemsIndexed(shown, key = { _, card -> card.id }, contentType = { _, _ -> "playlist" }) { index, card ->
+            PlaylistRow(
+                name = card.name,
+                subtitle = tracksSummaryLabel(card.summary.trackCount, card.summary.totalDurationMs),
+                covers = card.covers,
+                coverUri = card.coverUri,
+                onClick = { onOpenPlaylist(card.id) },
+                onMore = { onMenu(card.id) },
+                moreDescription = menuLabel,
+                reorder = RowReorder(reorder, card.id, canMove = manual, onBlocked = { askManual = true }),
+                accessibilityActions = if (manual) moveActions(index, shown.size) { to -> onMove(card.id, to) } else emptyList(),
+                modifier = if (reorder.isMoving(card.id)) Modifier.reorderable(reorder, card.id) else listItemMotion(),
+            )
+        }
+    }
+}
+
+private val PlaylistsOrder.label: Int
+    get() = when (this) {
+        PlaylistsOrder.Recent -> R.string.sort_playlists_recent
+        PlaylistsOrder.Manual -> R.string.sort_manual
+        PlaylistsOrder.Name -> R.string.sort_title
+    }

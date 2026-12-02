@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget cover while the track has none (or it is still loading): panel tile with a note. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#FF2A2A30" />
+            <corners android:radius="@dimen/widget_inner_radius" />
+        </shape>
+    </item>
+    <item
+        android:width="28dp"
+        android:height="28dp"
+        android:drawable="@drawable/widget_note"
+        android:gravity="center" />
+</layer-list>

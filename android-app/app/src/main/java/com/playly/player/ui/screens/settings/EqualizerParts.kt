@@ -51,23 +51,6 @@ internal fun dbToFraction(gain: Float) = (gain - Equalizer.MIN_DB) / (Equalizer.
 
 internal fun fractionToDb(fraction: Float) = Equalizer.clampDb(Equalizer.MIN_DB + fraction * (Equalizer.MAX_DB - Equalizer.MIN_DB))
 
-@Composable
-internal fun EqPresetChip(label: String, chosen: Boolean, onClick: () -> Unit) {
-    val colors = PlaylyTheme.colors
-    Box(
-        Modifier
-            .heightIn(min = PlaylyTheme.spacing.minTouch)
-            .clip(PlaylyTheme.shapes.pill)
-            .background(if (chosen) colors.accent else colors.surfaceRaised)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { selected = chosen }
-            .padding(horizontal = PlaylyTheme.spacing.md),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = PlaylyTheme.typography.label, color = if (chosen) colors.onAccent else colors.textSecondary, maxLines = 1)
-    }
-}
-
 /** One band: frequency, a horizontal slider over ±12 dB, the value. Applies on release. */
 @Composable
 internal fun EqBandRow(
@@ -79,6 +62,7 @@ internal fun EqBandRow(
 ) {
     val colors = PlaylyTheme.colors
     val value = formatDb(gain, locale)
+    com.playly.player.designsystem.components.TickWhen(gain == 0f)
     Row(
         Modifier.padding(horizontal = PlaylyTheme.spacing.page),
         verticalAlignment = Alignment.CenterVertically,

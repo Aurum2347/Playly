@@ -1,9 +1,27 @@
 package com.playly.player.ui.player
 
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
+import com.playly.player.designsystem.contentOn
+import com.playly.player.designsystem.accentPaint
+import com.playly.player.designsystem.animatedAccentColors
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import android.os.SystemClock
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -13,10 +31,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.runtime.CompositionLocalProvider
+import com.playly.player.designsystem.LocalPlaylyColors
+import com.playly.player.core.ArtworkTint
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.stateDescription
+import com.playly.player.ui.screens.settings.EqualizerSheetHost
 import com.playly.player.designsystem.components.PlaylyButton
 import com.playly.player.designsystem.components.PlaylyButtonStyle
 import com.playly.player.playback.PlaybackErrorKind
@@ -91,6 +115,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.playly.player.playback.QueueNeighbors
 import androidx.lifecycle.repeatOnLifecycle
 import com.playly.player.R
 import com.playly.player.core.formatClock
@@ -98,6 +123,7 @@ import com.playly.player.designsystem.PlaylyMotion
 import com.playly.player.designsystem.PlaylyTheme
 import com.playly.player.ui.actions.LocalTrackActions
 import com.playly.player.ui.actions.TrackTarget
+import com.playly.player.designsystem.components.AnimatedIcons
 import com.playly.player.designsystem.components.PlaylyIcon
 import com.playly.player.designsystem.components.PlaylyIconButton
 import com.playly.player.designsystem.components.PlaylySeekBar
@@ -126,7 +152,6 @@ fun PlayerOverlay(launcher: PlayerLauncher, viewModel: PlayerViewModel, modifier
     }
 
     val visible = launcher.isOpen && hasTrack
-    BackHandler(enabled = visible) { launcher.close() }
 
     Box(modifier.fillMaxSize()) {
         AnimatedVisibility(
@@ -136,13 +161,27 @@ fun PlayerOverlay(launcher: PlayerLauncher, viewModel: PlayerViewModel, modifier
             enter = if (motion.reduced) fadeIn(motion.fade()) else slideInVertically(motion.expand()) { it } + fadeIn(motion.fade(PlaylyMotion.DURATION_MEDIUM)),
             exit = if (motion.reduced) fadeOut(motion.fade()) else slideOutVertically(motion.exit()) { it } + fadeOut(motion.fade(PlaylyMotion.DURATION_EXIT)),
         ) {
-            PlayerSheet(state, viewModel, onCollapse = launcher::close)
+            PlayerSheet(
+                state,
+                viewModel,
+                onCollapse = launcher::close,
+                backEnabled = visible,
+                queueRequested = launcher.queueRequested,
+                onQueueShown = launcher::queueShown,
+            )
         }
     }
 }
 
 @Composable
-private fun PlayerSheet(state: PlaybackState, viewModel: PlayerViewModel, onCollapse: () -> Unit) {
+private fun PlayerSheet(
+    state: PlaybackState,
+    viewModel: PlayerViewModel,
+    onCollapse: () -> Unit,
+    backEnabled: Boolean,
+    queueRequested: Boolean,
+    onQueueShown: () -> Unit,
+) {
     // Keep showing the last track while the sheet animates away.
     val last = remember { mutableStateOf(state.nowPlaying) }
     state.nowPlaying?.let { last.value = it }
@@ -154,28 +193,104 @@ private fun PlayerSheet(state: PlaybackState, viewModel: PlayerViewModel, onColl
     var drag by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableIntStateOf(0) }
     val pane = stringResource(R.string.playback_now_playing)
+    // Predictive back: the player shrinks and sinks under the finger; letting go closes it.
+    var back by remember { mutableFloatStateOf(0f) }
+    PredictiveBackHandler(enabled = backEnabled) { events ->
+        try {
+            events.collect { back = it.progress }
+            onCollapse()
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            animate(back, 0f, animationSpec = SettleSpec) { value, _ -> back = value }
+            throw e
+        }
+    }
 
     // Queue, lyrics, speed or sleep timer sheet; the track menu lives in the shared TrackActionsHost (one sheet at a time, spec §12).
     var openSheet by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(queueRequested) {
+        if (queueRequested) {
+            openSheet = SHEET_QUEUE
+            onQueueShown()
+        }
+    }
     val actions = LocalTrackActions.current
 
     // Optional cover tint (spec §10): a faint wash at the top, fading into the plain background.
     val tintEnabled by viewModel.artworkTint.collectAsStateWithLifecycle()
-    var tint by remember { mutableStateOf<Color?>(null) }
+    val visualizer by viewModel.visualizer.collectAsStateWithLifecycle()
+    val neighbors by viewModel.neighbors.collectAsStateWithLifecycle(initialValue = QueueNeighbors())
+    // Saved as ARGB so a rotation keeps the cover colour instead of fading in from the default again.
+    var tintArgb by rememberSaveable { mutableStateOf<Int?>(null) }
+    val tint = tintArgb?.let { Color(it) }
     val top by animateColorAsState(
         targetValue = tint?.takeIf { tintEnabled }?.let { lerp(colors.background, it, TINT_STRENGTH) } ?: colors.background,
         animationSpec = motion.expand(),
         label = "playerTint",
     )
     val backdrop = Brush.verticalGradient(0f to top, TINT_FADE_END to colors.background)
+    // The same cover colour, brightened, as the player's own accent (play button, seek bar, tiles).
+    val dark = colors.background.luminance() < 0.5f
+    val coverAccent = tint?.takeIf { tintEnabled }?.let { ArtworkTint.accentFrom(it.toArgb(), dark) }?.let { Color(it) }
+    // A cover colour replaces the user's accent (and its gradient); stops, toning and angle all glide,
+    // so going back to the gradient has no jump at the end.
+    val playerColors = animatedAccentColors(
+        base = colors,
+        stops = coverAccent?.let { listOf(it) } ?: colors.accentStops.ifEmpty { listOf(colors.accent) },
+        angle = colors.accentAngle,
+        motion = motion,
+    )
+
+    // Swipe down closes; a short or slow drag springs back.
+    val latestCollapse by rememberUpdatedState(onCollapse)
+    val settle: suspend (Float) -> Unit = { velocity ->
+        if (drag > height * DISMISS_FRACTION || velocity > DISMISS_VELOCITY) {
+            latestCollapse()
+        } else if (reduced) {
+            drag = 0f
+        } else {
+            animate(drag, 0f, animationSpec = SettleSpec) { value, _ -> drag = value }
+        }
+    }
+    val latestSettle by rememberUpdatedState(settle)
+    // Only when the details overflow (tiny screen, huge font) does a part of the player scroll;
+    // then a pull down at its top still moves the whole sheet, like the plain drag.
+    val dismissScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (drag <= 0f || available.y >= 0f) return Offset.Zero
+                val used = available.y.coerceAtLeast(-drag)
+                drag += used
+                return Offset(0f, used)
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
+                drag += available.y
+                return Offset(0f, available.y)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (drag <= 0f) return Velocity.Zero
+                latestSettle(available.y)
+                return available
+            }
+        }
+    }
 
     Box(
         Modifier
             .fillMaxSize()
             .onSizeChanged { height = it.height }
             .graphicsLayer {
-                translationY = drag
-                alpha = 1f - (drag / height.coerceAtLeast(1)).coerceIn(0f, 1f) * 0.4f
+                translationY = drag + if (reduced) 0f else back * size.height * BACK_SINK
+                alpha = 1f - (drag / height.coerceAtLeast(1)).coerceIn(0f, 1f) * 0.4f - if (reduced) back * 0.3f else 0f
+                if (!reduced && back > 0f) {
+                    val s = 1f - back * BACK_SHRINK
+                    scaleX = s
+                    scaleY = s
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(BACK_CORNER * back)
+                    clip = true
+                }
             }
             .background(colors.background)
             .background(backdrop)
@@ -185,64 +300,93 @@ private fun PlayerSheet(state: PlaybackState, viewModel: PlayerViewModel, onColl
             .draggable(
                 state = rememberDraggableState { delta -> drag = (drag + delta).coerceAtLeast(0f) },
                 orientation = Orientation.Vertical,
-                onDragStopped = { velocity ->
-                    if (drag > height * DISMISS_FRACTION || velocity > DISMISS_VELOCITY) {
-                        onCollapse()
-                    } else if (reduced) {
-                        drag = 0f
-                    } else {
-                        animate(drag, 0f, animationSpec = SettleSpec) { value, _ -> drag = value }
-                    }
-                },
+                onDragStopped = { velocity -> latestSettle(velocity) },
             ),
     ) {
         if (tintEnabled) PlayerBackdrop(track)
+        CompositionLocalProvider(LocalPlaylyColors provides playerColors) {
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
-            val boxWidth = maxWidth
-            val boxHeight = maxHeight
-            val landscape = boxWidth > boxHeight
-            val onTint: ((Color?) -> Unit)? = if (tintEnabled) { color -> tint = color } else null
+            val spacing = PlaylyTheme.spacing
+            val onTint: ((Color?) -> Unit)? = if (tintEnabled) { color -> tintArgb = color?.toArgb() } else null
             val openMenu = {
                 actions?.open(TrackTarget(track.trackId, track.title, track.artist, track.artwork, queueActions = false))
                 Unit
             }
-            Column(Modifier.fillMaxSize()) {
-                PlayerTopBar(state, onCollapse, onQueue = { openSheet = SHEET_QUEUE })
-                if (landscape) {
-                    val art = minOf(boxHeight - TOP_BAR - 32.dp, boxWidth * 0.42f)
-                    Row(
-                        Modifier.fillMaxSize().padding(horizontal = PlaylyTheme.spacing.xl, vertical = PlaylyTheme.spacing.md),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xxl),
-                    ) {
-                        PlayerArtwork(track, art, onTint, playing = !state.showPlayButton)
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                            PlayerDetails(track, state, viewModel, openMenu, onSheet = { openSheet = it })
+            val showSpectrum = visualizerShown(visualizer)
+            val density = LocalDensity.current
+            val coverShape = PlaylyTheme.shapes.large
+            val coverArt: @Composable (Dp, Boolean) -> Unit = { box, clip ->
+                // With the visualizer on, the cover gives up a ring of its box for the spectrum
+                // around it, so the bars never overlap the cover nor leave the layout's bounds.
+                val ring = if (showSpectrum) VisualizerRules.ring(box) else 0.dp
+                val art = box - ring * 2
+                Box(Modifier.size(box), contentAlignment = Alignment.Center) {
+                if (showSpectrum) {
+                    val corner = with(density) {
+                        coverShape.topStart.toPx(androidx.compose.ui.geometry.Size(art.toPx(), art.toPx()), density).toDp()
+                    }
+                    PlayerVisualizer(
+                        visualizer,
+                        playing = !state.showPlayButton,
+                        ring = ring,
+                        corner = corner,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
+                ArtworkGestures(
+                    artSize = art,
+                    previous = neighbors.previous,
+                    next = neighbors.next,
+                    currentTrackId = track.trackId,
+                    preload = neighbors.preload,
+                    onNext = viewModel::next,
+                    onPrevious = viewModel::previousTrack,
+                    onLike = { viewModel.setFavorite(track.trackId, true) },
+                    // Beside the details pane the neighbours slide inside the cover's own frame.
+                    clip = clip,
+                ) { swipedIn -> PlayerArtwork(track, art, onTint, playing = !state.showPlayButton, swipedIn = swipedIn) }
+                }
+            }
+            // Landscape: cover on the left at full height, everything else on the right. Only when
+            // both fit (not in a narrow split screen), otherwise the portrait layout is used.
+            val landscapeArt = minOf(maxHeight - spacing.md * 2, maxWidth * 0.45f, maxWidth - spacing.xl * 3 - MIN_PANE)
+            val twoPane = maxWidth > maxHeight && landscapeArt >= MIN_ART
+            if (twoPane) {
+                val paneWidth = maxWidth - landscapeArt - spacing.xl * 3
+                val layout = DetailsLayout(compactControls = paneWidth < COMPACT_WIDTH || maxHeight < 420.dp, tight = true)
+                Row(Modifier.fillMaxSize().padding(horizontal = spacing.xl)) {
+                    Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) { coverArt(landscapeArt, true) }
+                    Spacer(Modifier.width(spacing.xl))
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        PlayerTopBar(state, onCollapse, onQueue = { openSheet = SHEET_QUEUE }, height = TOP_BAR_COMPACT, edgeAligned = true)
+                        FitOrScroll(dismissScroll, Modifier.weight(1f)) {
+                            Column(Modifier.fillMaxWidth().padding(bottom = spacing.xs)) {
+                                PlayerDetails(track, state, viewModel, openMenu, onSheet = { openSheet = it }, layout = layout)
+                            }
                         }
                     }
-                } else {
-                    // The cover gives way on short screens, so the controls below always fit.
-                    val art = minOf(
-                        boxWidth - PlaylyTheme.spacing.xl * 2,
-                        (boxHeight - TOP_BAR) * 0.46f,
-                        (boxHeight - TOP_BAR - DETAILS_HEIGHT).coerceAtLeast(MIN_ART),
-                    )
-                    Column(
-                        Modifier.fillMaxSize().padding(horizontal = PlaylyTheme.spacing.xl),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Spacer(Modifier.weight(1f))
-                        PlayerArtwork(track, art, onTint, playing = !state.showPlayButton)
-                        Spacer(Modifier.height(PlaylyTheme.spacing.xxl))
-                        PlayerDetails(track, state, viewModel, openMenu, onSheet = { openSheet = it })
-                        Spacer(Modifier.weight(1.2f))
+                }
+            } else {
+                val tight = maxHeight < 640.dp || LocalDensity.current.fontScale >= 1.5f
+                val layout = DetailsLayout(compactControls = maxWidth < COMPACT_WIDTH, tight = tight)
+                Column(Modifier.fillMaxSize()) {
+                    PlayerTopBar(state, onCollapse, onQueue = { openSheet = SHEET_QUEUE })
+                    FitOrScroll(dismissScroll, Modifier.weight(1f)) { viewport ->
+                        CoverOverDetails(
+                            viewport = viewport,
+                            gap = if (tight) spacing.lg else spacing.xxl,
+                            modifier = Modifier.padding(horizontal = spacing.xl),
+                            cover = { coverArt(it, false) },
+                            details = { PlayerDetails(track, state, viewModel, openMenu, onSheet = { openSheet = it }, layout = layout) },
+                        )
                     }
                 }
             }
+        }
         }
     }
 
@@ -251,7 +395,33 @@ private fun PlayerSheet(state: PlaybackState, viewModel: PlayerViewModel, onColl
         SHEET_QUEUE -> PlayerQueue(state.shuffle, viewModel, onDismiss = dismiss)
         SHEET_LYRICS -> {
             val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
-            LyricsSheet(track, lyrics, state.position, onSeek = viewModel::seekTo, onDismiss = dismiss)
+            LyricsSheet(
+                track, lyrics, state.position, onEdit = { openSheet = SHEET_LYRICS_EDIT }, onSeek = viewModel::seekTo, onDismiss = dismiss,
+                onFullScreen = { openSheet = SHEET_LYRICS_FULL },
+            )
+        }
+        SHEET_LYRICS_FULL -> {
+            val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
+            LyricsFullScreen(track, lyrics, state.position, tint = tint, onSeek = viewModel::seekTo, onClose = { openSheet = SHEET_LYRICS })
+        }
+        SHEET_LYRICS_EDIT -> {
+            val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
+            LyricsEditor(
+                track = track,
+                lyrics = lyrics,
+                position = state.position,
+                playing = !state.showPlayButton,
+                actions = remember(viewModel) {
+                    LyricsEditorActions(
+                        onTogglePlay = viewModel::togglePlayPause,
+                        onSeek = viewModel::seekTo,
+                        onSave = viewModel::saveLyrics,
+                        onRevert = viewModel::revertLyrics,
+                    )
+                },
+                // Back to the text it was opened from.
+                onClose = { openSheet = SHEET_LYRICS },
+            )
         }
         SHEET_SPEED -> SpeedSheet(state.speed, onSpeed = viewModel::setSpeed, onDismiss = dismiss)
         SHEET_SLEEP -> SleepTimerSheet(
@@ -266,6 +436,7 @@ private fun PlayerSheet(state: PlaybackState, viewModel: PlayerViewModel, onColl
             },
             onDismiss = dismiss,
         )
+        SHEET_EQUALIZER -> EqualizerSheetHost(onDismiss = dismiss)
     }
 }
 
@@ -284,9 +455,20 @@ private fun PlayerQueue(shuffle: Boolean, viewModel: PlayerViewModel, onDismiss:
 }
 
 @Composable
-private fun PlayerTopBar(state: PlaybackState, onCollapse: () -> Unit, onQueue: () -> Unit) {
+private fun PlayerTopBar(
+    state: PlaybackState,
+    onCollapse: () -> Unit,
+    onQueue: () -> Unit,
+    height: Dp = TOP_BAR,
+    /** In the landscape pane the buttons line up with the details instead of the screen edge. */
+    edgeAligned: Boolean = false,
+) {
+    // A minimum, not a fixed height: at a large font the two caption lines need more.
     Row(
-        Modifier.fillMaxWidth().height(TOP_BAR).padding(horizontal = PlaylyTheme.spacing.xxs),
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = height)
+            .padding(horizontal = if (edgeAligned) 0.dp else PlaylyTheme.spacing.xxs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PlaylyIconButton(R.drawable.ic_expand_more, stringResource(R.string.player_collapse), onCollapse, iconSize = 28.dp)
@@ -305,6 +487,7 @@ private fun PlayerTopBar(state: PlaybackState, onCollapse: () -> Unit, onQueue: 
                     stringResource(R.string.player_queue_position, state.queueIndex + 1, state.queueSize),
                     style = PlaylyTheme.typography.label,
                     color = PlaylyTheme.colors.textSecondary,
+                    maxLines = 1,
                 )
             }
         }
@@ -340,9 +523,11 @@ private fun PlayerDetails(
     viewModel: PlayerViewModel,
     onMenu: () -> Unit,
     onSheet: (String) -> Unit,
+    layout: DetailsLayout,
 ) {
     val motion = PlaylyTheme.motion
     val favorite by viewModel.isFavorite.collectAsStateWithLifecycle()
+    val equalizerOn by viewModel.equalizerOn.collectAsStateWithLifecycle()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         AnimatedContent(
             targetState = track,
@@ -360,12 +545,14 @@ private fun PlayerDetails(
             modifier = Modifier.weight(1f),
         ) { shown ->
             Column(Modifier.fillMaxWidth()) {
+                // One line, so the controls below stay put from track to track; a long title scrolls.
                 Text(
                     shown.title,
                     style = PlaylyTheme.typography.display,
                     color = PlaylyTheme.colors.textPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    overflow = if (motion.reduced) TextOverflow.Ellipsis else TextOverflow.Clip,
+                    modifier = if (motion.reduced) Modifier else Modifier.basicMarquee(initialDelayMillis = MARQUEE_DELAY_MS, repeatDelayMillis = MARQUEE_DELAY_MS),
                 )
                 Spacer(Modifier.height(PlaylyTheme.spacing.xxs))
                 val subtitle = listOfNotNull(shown.artist, shown.album).filter { it.isNotBlank() }.joinToString(" · ")
@@ -381,18 +568,22 @@ private fun PlayerDetails(
         LikeButton(favorite) { viewModel.setFavorite(track.trackId, !favorite) }
         PlaylyIconButton(R.drawable.ic_more_vert, stringResource(R.string.player_track_menu), onMenu)
     }
+    val spacing = PlaylyTheme.spacing
     PlayerIssue(state.issue, track.title, onRetry = viewModel::retry)
-    Spacer(Modifier.height(PlaylyTheme.spacing.lg))
+    Spacer(Modifier.height(if (layout.tight) spacing.sm else spacing.lg))
     PlayerProgress(state.position, onSeek = viewModel::seekTo)
-    Spacer(Modifier.height(PlaylyTheme.spacing.sm))
-    PlayerControls(state, viewModel)
-    Spacer(Modifier.height(PlaylyTheme.spacing.md))
+    Spacer(Modifier.height(if (layout.tight) spacing.xxs else spacing.sm))
+    PlayerControls(state, viewModel, compact = layout.compactControls)
+    Spacer(Modifier.height(if (layout.tight) spacing.xs else spacing.md))
     PlayerExtrasRow(
+        compact = layout.tight,
         speed = state.speed,
         sleepTimer = state.sleepTimer,
         onLyrics = { onSheet(SHEET_LYRICS) },
         onSpeed = { onSheet(SHEET_SPEED) },
         onSleepTimer = { onSheet(SHEET_SLEEP) },
+        equalizerOn = equalizerOn,
+        onEqualizer = { onSheet(SHEET_EQUALIZER) },
     )
 }
 
@@ -513,7 +704,10 @@ internal fun rememberLiveClock(position: PlaybackPosition): State<Long> {
 }
 
 @Composable
-private fun PlayerControls(state: PlaybackState, viewModel: PlayerViewModel) {
+private fun PlayerControls(state: PlaybackState, viewModel: PlayerViewModel, compact: Boolean) {
+    // On a narrow pane (small phone, landscape side) the row shrinks instead of squeezing repeat.
+    val skipSize = if (compact) 48.dp else 56.dp
+    val skipIcon = if (compact) 32.dp else 36.dp
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -525,22 +719,29 @@ private fun PlayerControls(state: PlaybackState, viewModel: PlayerViewModel) {
             description = stringResource(if (state.shuffle) R.string.playback_shuffle_on else R.string.playback_shuffle_off),
             onClick = viewModel::toggleShuffle,
         )
-        PlaylyIconButton(
+        NudgeIconButton(
             R.drawable.ic_skip_previous,
             stringResource(R.string.player_previous),
             viewModel::previous,
+            direction = -1f,
             enabled = state.hasPrevious,
-            iconSize = 36.dp,
-            size = 56.dp,
+            iconSize = skipIcon,
+            size = skipSize,
         )
-        PlayPauseButton(showPlay = state.showPlayButton, buffering = state.isBuffering && !state.showPlayButton, onClick = viewModel::togglePlayPause)
-        PlaylyIconButton(
+        PlayPauseButton(
+            showPlay = state.showPlayButton,
+            buffering = state.isBuffering && !state.showPlayButton,
+            onClick = viewModel::togglePlayPause,
+            size = if (compact) PLAY_BUTTON_COMPACT else PLAY_BUTTON,
+        )
+        NudgeIconButton(
             R.drawable.ic_skip_next,
             stringResource(R.string.player_next),
             viewModel::next,
+            direction = 1f,
             enabled = state.hasNext,
-            iconSize = 36.dp,
-            size = 56.dp,
+            iconSize = skipIcon,
+            size = skipSize,
         )
         val (repeatIcon, repeatLabel) = when (state.repeat) {
             RepeatMode.Off -> R.drawable.ic_repeat to R.string.playback_repeat_off
@@ -560,11 +761,15 @@ private fun PlayerControls(state: PlaybackState, viewModel: PlayerViewModel) {
 @Composable
 private fun ModeButton(icon: Int, active: Boolean, description: String, onClick: () -> Unit) {
     val colors = PlaylyTheme.colors
+    val motion = PlaylyTheme.motion
     val tint by animateColorAsState(
         targetValue = if (active) colors.textPrimary else colors.textMuted,
-        animationSpec = PlaylyTheme.motion.press(),
+        animationSpec = motion.tint(),
         label = "modeTint",
     )
+    // The dot grows in (with a little overshoot) or shrinks away instead of blinking.
+    val dot by animateFloatAsState(if (active) 1f else 0f, motion.pop(), label = "modeDot")
+    val dotColor = colors.textPrimary
     Column(
         Modifier
             .size(PlaylyTheme.spacing.minTouch)
@@ -574,19 +779,27 @@ private fun ModeButton(icon: Int, active: Boolean, description: String, onClick:
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        PlaylyIcon(icon, contentDescription = null, tint = tint)
+        // Each switch pops the icon; repeat ↔ repeat-one cross-fades between the two drawings.
+        Crossfade(icon, animationSpec = motion.fade(), label = "modeIcon", modifier = Modifier.popOnChange(icon to active)) { shown ->
+            PlaylyIcon(shown, contentDescription = null, tint = tint, playOn = active)
+        }
         Spacer(Modifier.height(3.dp))
         Box(
             Modifier
                 .size(4.dp)
+                .graphicsLayer {
+                    scaleX = dot
+                    scaleY = dot
+                    alpha = dot.coerceIn(0f, 1f)
+                }
                 .clip(PlaylyTheme.shapes.pill)
-                .background(if (active) colors.textPrimary else Color.Transparent),
+                .background(dotColor),
         )
     }
 }
 
 @Composable
-private fun PlayPauseButton(showPlay: Boolean, buffering: Boolean, onClick: () -> Unit) {
+private fun PlayPauseButton(showPlay: Boolean, buffering: Boolean, onClick: () -> Unit, size: Dp) {
     val colors = PlaylyTheme.colors
     val playMotion = PlaylyTheme.motion
     val interaction = remember { MutableInteractionSource() }
@@ -605,7 +818,7 @@ private fun PlayPauseButton(showPlay: Boolean, buffering: Boolean, onClick: () -
         showSpinner = buffering
     }
     val loading = stringResource(R.string.player_buffering)
-    Box(Modifier.size(PLAY_BUTTON + 12.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size + 8.dp), contentAlignment = Alignment.Center) {
         if (showSpinner) {
             if (PlaylyTheme.motion.reduced) {
                 CircularProgressIndicator(progress = { 0.25f }, modifier = Modifier.fillMaxSize(), color = colors.textSecondary, strokeWidth = 2.dp, trackColor = Color.Transparent)
@@ -615,10 +828,10 @@ private fun PlayPauseButton(showPlay: Boolean, buffering: Boolean, onClick: () -
         }
         Box(
             Modifier
-                .size(PLAY_BUTTON)
+                .size(size)
                 .graphicsLayer { scaleX = scale; scaleY = scale }
                 .clip(PlaylyTheme.shapes.pill)
-                .background(colors.accent)
+                .background(colors.accentPaint)
                 .clickable(
                     interactionSource = interaction,
                     indication = androidx.compose.foundation.LocalIndication.current,
@@ -631,6 +844,18 @@ private fun PlayPauseButton(showPlay: Boolean, buffering: Boolean, onClick: () -
                 },
             contentAlignment = Alignment.Center,
         ) {
+            val iconSize = if (size < PLAY_BUTTON) 32.dp else 36.dp
+            if (!playMotion.reduced && AnimatedIcons.specFor(R.drawable.ic_play) != null) {
+                // 2.1: as in the mini-player, the icon's own motion (play pops, pause grows) marks the switch.
+                PlaylyIcon(
+                    if (showPlay) R.drawable.ic_play else R.drawable.ic_pause,
+                    contentDescription = null,
+                    tint = colors.onAccent,
+                    size = iconSize,
+                    playOn = showPlay,
+                )
+                return@Box
+            }
             AnimatedContent(
                 targetState = showPlay,
                 transitionSpec = {
@@ -643,7 +868,7 @@ private fun PlayPauseButton(showPlay: Boolean, buffering: Boolean, onClick: () -
                     if (play) R.drawable.ic_play else R.drawable.ic_pause,
                     contentDescription = null,
                     tint = colors.onAccent,
-                    size = 36.dp,
+                    size = iconSize,
                 )
             }
         }
@@ -651,14 +876,25 @@ private fun PlayPauseButton(showPlay: Boolean, buffering: Boolean, onClick: () -
 }
 
 private val TOP_BAR = 64.dp
-/** Rough height of title, progress, controls and the speed / timer row under the cover (portrait). */
-private val DETAILS_HEIGHT = 380.dp
-private val MIN_ART = 120.dp
+private val TOP_BAR_COMPACT = 48.dp
+/** Below this the big cover is dropped rather than shown as a stamp. */
+private val MIN_ART = 140.dp
+/** The portrait cover stops growing here (tablets, foldables). */
+private val MAX_ART = 480.dp
+/** The landscape details pane needs at least this much width next to the cover. */
+private val MIN_PANE = 300.dp
+/** Narrower than this, the transport row uses its compact sizes. */
+private val COMPACT_WIDTH = 340.dp
+private const val MARQUEE_DELAY_MS = 2_000
 private const val SHEET_QUEUE = "queue"
 private const val SHEET_SPEED = "speed"
 private const val SHEET_LYRICS = "lyrics"
+private const val SHEET_LYRICS_EDIT = "lyricsEdit"
+private const val SHEET_LYRICS_FULL = "lyricsFull"
 private const val SHEET_SLEEP = "sleep"
+private const val SHEET_EQUALIZER = "equalizer"
 private val PLAY_BUTTON = 72.dp
+private val PLAY_BUTTON_COMPACT = 64.dp
 private const val BUFFERING_SPINNER_DELAY_MS = 400L
 /** How much of the cover tint reaches the top of the player (0 = none). */
 private const val TINT_STRENGTH = 0.22f
@@ -671,3 +907,92 @@ private val SettleSpec = androidx.compose.animation.core.tween<Float>(
     durationMillis = PlaylyMotion.DURATION_MEDIUM,
     easing = PlaylyMotion.Standard,
 )
+
+private const val BACK_SHRINK = 0.1f
+private const val BACK_SINK = 0.06f
+private val BACK_CORNER = 28.dp
+
+/** How the details block is spaced: [tight] on short screens or at a large font. */
+@Immutable
+private data class DetailsLayout(val compactControls: Boolean, val tight: Boolean)
+
+/**
+ * Lays out [content] at least as tall as the space it gets. It scrolls only when it really
+ * overflows (tiny screen, huge font); otherwise vertical drags stay with the sheet's
+ * swipe-to-close. [connection] hands pulls past the top back to that swipe.
+ */
+@Composable
+private fun FitOrScroll(
+    connection: NestedScrollConnection,
+    modifier: Modifier = Modifier,
+    content: @Composable (viewport: Dp) -> Unit,
+) {
+    val scroll = rememberScrollState()
+    var overflow by remember { mutableStateOf(false) }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val viewportPx = constraints.maxHeight
+        val viewport = maxHeight
+        Box(
+            Modifier
+                .fillMaxSize()
+                .nestedScroll(connection)
+                .verticalScroll(scroll, enabled = overflow, overscrollEffect = null),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = viewport)
+                    .onSizeChanged { overflow = it.height > viewportPx },
+                contentAlignment = Alignment.Center,
+            ) { content(viewport) }
+        }
+    }
+}
+
+/**
+ * Portrait: the details at their natural height, the cover as large as what is left allows
+ * (square, at most [MAX_ART]). With too little room left there is no big cover at all: the
+ * details centre alone (and scroll in [FitOrScroll] if even they do not fit).
+ */
+@Composable
+private fun CoverOverDetails(
+    viewport: Dp,
+    gap: Dp,
+    modifier: Modifier,
+    cover: @Composable (Dp) -> Unit,
+    details: @Composable () -> Unit,
+) {
+    SubcomposeLayout(modifier.fillMaxWidth()) { constraints ->
+        val width = constraints.maxWidth
+        val loose = Constraints(minWidth = width, maxWidth = width)
+        val detailPlaceables = subcompose(SLOT_DETAILS) { Column(Modifier.fillMaxWidth()) { details() } }.map { it.measure(loose) }
+        val detailsHeight = detailPlaceables.sumOf { it.height }
+        val viewportPx = viewport.roundToPx()
+        val gapPx = gap.roundToPx()
+        val edge = PADDING_EDGE.roundToPx()
+        val art = minOf(width, viewportPx - detailsHeight - gapPx - edge * 2, MAX_ART.roundToPx())
+        val coverPlaceables = if (art >= MIN_ART.roundToPx()) {
+            val artDp = art.toDp()
+            subcompose(SLOT_COVER) { cover(artDp) }.map { it.measure(Constraints.fixed(art, art)) }
+        } else {
+            emptyList()
+        }
+        val coverHeight = if (coverPlaceables.isEmpty()) 0 else art + gapPx
+        val contentHeight = coverHeight + detailsHeight
+        val total = maxOf(viewportPx, contentHeight + edge * 2)
+        layout(width, total) {
+            // Slightly above the middle, as with the old 1 : 1.2 spacer weights.
+            var y = ((total - contentHeight) * 0.45f).toInt()
+            coverPlaceables.forEach { it.placeRelative((width - art) / 2, y) }
+            y += coverHeight
+            detailPlaceables.forEach {
+                it.placeRelative(0, y)
+                y += it.height
+            }
+        }
+    }
+}
+
+private const val SLOT_COVER = "cover"
+private const val SLOT_DETAILS = "details"
+private val PADDING_EDGE = 12.dp

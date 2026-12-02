@@ -2,22 +2,15 @@ package com.playly.player
 
 import com.playly.player.data.db.BrowseTrack
 import com.playly.player.data.db.TrackListItem
-import com.playly.player.data.library.browse.AlbumSort
-import com.playly.player.data.library.browse.CollectionKeys
-import com.playly.player.data.library.browse.CollectionKind
-import com.playly.player.data.library.browse.GroupSort
 import com.playly.player.data.library.browse.LibraryIndex
-import com.playly.player.data.library.browse.matching
-import com.playly.player.data.library.browse.sortedFor
+import com.playly.player.data.library.browse.albumKey
 import com.playly.player.playback.PlaybackSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Stage 7: grouping of the library into albums, artists, genres and folders. */
+/** The library index: albums (for "Cover from tracks") and the track filter. */
 class LibraryBrowseTest {
     private fun row(
         id: Long,
@@ -73,84 +66,24 @@ class LibraryBrowseTest {
         assertEquals(2, index.albums.count { it.name == "Greatest Hits" })
         val mix = index.albums.single { it.name == "Mix" }
         assertEquals(listOf(3L, 4L), mix.tracks.map { it.id })
-        assertTrue(mix.variousArtists)
+        // Several artists and no album artist: no single artist to show.
         assertNull(mix.artist)
-        // The key of one track reaches the same album ("Go to album" in the track menu).
-        val key = CollectionKeys.album("MIX", null, "Music/Mix/CD 2")
-        assertEquals(mix, index.group(CollectionKind.Album, key!!))
+        // The key ignores case and the disc sub-folder.
+        assertEquals(mix.key, albumKey("MIX", null, "Music/Mix/CD 2"))
     }
 
     @Test
-    fun artistsKeepUnknownLastAndReadAlbumByAlbum() {
+    fun albumsAreInTitleThenArtistOrder() {
         val index = LibraryIndex.build(
             listOf(
-                row(1, "a", artist = "Zed", album = "Second", albumArtist = "Zed", track = 1),
-                row(2, "b", artist = "zed", album = "First", albumArtist = "Zed", track = 1),
-                row(3, "c"),
-                row(4, "d", artist = "Ёлка"),
+                row(1, "a", artist = "B", album = "Old", albumArtist = "B"),
+                row(2, "b", artist = "A", album = "New", albumArtist = "A"),
+                row(3, "c", artist = "C", album = "Undated", albumArtist = "C"),
+                row(4, "d", artist = "A", album = "old", albumArtist = "A"),
             ),
         )
-        assertEquals(listOf("Zed", "Ёлка", null), index.artists.map { it.name })
-        val zed = index.group(CollectionKind.Artist, CollectionKeys.artist("ZED"))!!
-        assertEquals(listOf(2L, 1L), zed.tracks.map { it.id })
-        assertEquals(listOf("First", "Second"), index.albumsOf(zed).map { it.name })
-        assertEquals(CollectionKeys.UNKNOWN_ARTIST, index.artists.last().key)
-        // ё and case are ignored when filtering.
-        assertEquals(listOf("Ёлка"), index.artists.matching("елк").map { it.name })
-    }
-
-    @Test
-    fun genreTagsSplitAndMerge() {
-        val index = LibraryIndex.build(
-            listOf(
-                row(1, "a", genre = "Rock; Pop"),
-                row(2, "b", genre = "rock"),
-                row(3, "c", genre = "Jazz/Blues"),
-                row(4, "d"),
-            ),
-        )
-        assertEquals(listOf("Blues", "Jazz", "Pop", "Rock"), index.genres.map { it.name })
-        assertEquals(2, index.genres.first { it.name == "Rock" }.tracks.size)
-        assertEquals(listOf("Rock"), index.genres.sortedFor(GroupSort.TrackCount).take(1).map { it.name })
-        assertTrue(LibraryIndex.build(listOf(row(1, "a"))).genres.isEmpty())
-    }
-
-    @Test
-    fun folderTreeStartsAtTheMusicFolder() {
-        val index = LibraryIndex.build(
-            listOf(
-                row(1, "root file", folder = "Music/Lib"),
-                row(2, "deep", folder = "Music/Lib/B/Inner"),
-                row(3, "a file", folder = "Music/Lib/A"),
-                row(4, "no path"),
-            ),
-        )
-        val root = index.rootFolder!!
-        assertEquals("Music/Lib", root.path)
-        assertEquals(listOf("A", "B"), root.subfolders.map { it.name })
-        assertEquals(listOf(4L, 1L), root.tracks.map { it.id })
-        // Own files first, then subfolders depth first: the folder's play order.
-        assertEquals(listOf(4L, 1L, 3L, 2L), root.allTracks.map { it.id })
-        assertNotNull(index.folder("Music/Lib/B/Inner"))
-        assertEquals(listOf("A", "B", "Inner"), index.allFolders.map { it.name })
-        assertNull(LibraryIndex.build(emptyList()).rootFolder)
-    }
-
-    @Test
-    fun albumSortsAreStableWithMissingValuesLast() {
-        val index = LibraryIndex.build(
-            listOf(
-                row(1, "a", artist = "B", album = "Old", albumArtist = "B", year = 1990, added = 5),
-                row(2, "b", artist = "A", album = "New", albumArtist = "A", year = 2020, added = 1),
-                row(3, "c", artist = "C", album = "Undated", albumArtist = "C", added = 9),
-            ),
-        )
-        assertEquals(listOf("New", "Old", "Undated"), index.albums.map { it.name })
-        assertEquals(listOf("New", "Old", "Undated"), index.albums.sortedFor(AlbumSort.Year).map { it.name })
-        assertEquals(listOf("Undated", "Old", "New"), index.albums.sortedFor(AlbumSort.DateAdded).map { it.name })
-        assertEquals(listOf("A", "B", "C"), index.albums.sortedFor(AlbumSort.Artist).map { it.artist })
-        assertEquals(AlbumSort.Title, AlbumSort.fromName("bogus"))
-        assertEquals(GroupSort.Name, GroupSort.fromName(null))
+        assertEquals(listOf("New", "old", "Old", "Undated"), index.albums.map { it.name })
+        assertEquals(listOf("A", "A", "B", "C"), index.albums.map { it.artist })
     }
 
     @Test

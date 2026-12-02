@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import com.playly.player.data.artwork.Artwork
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -29,6 +31,12 @@ class AppViewModel(
     val appSettings: StateFlow<AppSettings?> = settings.settings
         .map<AppSettings, AppSettings?> { it }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Stage 7: the cover of the track that plays now, for the "cover" background. */
+    val currentArtwork: StateFlow<Artwork?> = playback.state
+        .map { it.nowPlaying?.artwork }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Playback problems for the shared snackbar, whichever screen is open. */
     val playbackMessages: Flow<UiMessage> = merge(playback.events.map { it.toMessage() }, bus.messages)

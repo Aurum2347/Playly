@@ -46,6 +46,9 @@ class PlaylistRepository(
 ) {
     private val dao = database.playlistDao()
 
+    /** Called after a playlist is deleted (its banner goes too). */
+    var onDeleted: (suspend (Long) -> Unit)? = null
+
     /** Every playlist, recently changed first, with its automatic cover. */
     val cards: Flow<List<PlaylistCard>> = combine(dao.observeSummaries(), dao.observeCoverTracks()) { summaries, covers ->
         val byPlaylist = covers.groupBy({ it.playlistId }, { it.track })
@@ -107,6 +110,7 @@ class PlaylistRepository(
                 createdAt = now,
                 updatedAt = now,
                 sortOrder = sort.code,
+                position = dao.topPlaylistPosition(),
             ),
         )
         // The file's own order and repeats are kept.
@@ -117,7 +121,15 @@ class PlaylistRepository(
     suspend fun create(name: String, description: String? = null): Long? = withContext(io) {
         val clean = PlaylistRules.cleanName(name) ?: return@withContext null
         val now = clock()
-        dao.insert(PlaylistEntity(name = clean, description = PlaylistRules.cleanDescription(description), createdAt = now, updatedAt = now))
+        dao.insert(
+            PlaylistEntity(
+                name = clean,
+                description = PlaylistRules.cleanDescription(description),
+                createdAt = now,
+                updatedAt = now,
+                position = dao.topPlaylistPosition(),
+            ),
+        )
     }
 
     /** False when the name is blank (nothing is saved then). */
@@ -160,6 +172,7 @@ class PlaylistRepository(
         val cover = dao.get(id)?.coverUri
         dao.delete(id)
         cover?.let(::releaseCover)
+        onDeleted?.invoke(id)
     }
 
     suspend fun setSort(id: Long, sort: PlaylistSort) = withContext(io) { dao.updateSort(id, sort.code) }
@@ -235,6 +248,32 @@ class PlaylistRepository(
             if (from < 0 || from == toIndex) return@withTransaction
             renumber(playlistId, PlaylistRules.moved(order, from, toIndex))
             dao.touch(playlistId, clock())
+        }
+    }
+
+    /** Moves a playlist to [toIndex] of the Playlists tab's own order (positions become 0..n-1). */
+    suspend fun movePlaylist(id: Long, toIndex: Int) = withContext(io) {
+        database.withTransaction {
+            val current = dao.playlistPositions()
+            val order = current.map { it.id }
+            val from = order.indexOf(id)
+            if (from < 0) return@withTransaction
+            val was = current.associate { it.id to it.position }
+            PlaylistRules.moved(order, from, toIndex.coerceIn(0, order.lastIndex)).forEachIndexed { index, playlistId ->
+                if (was[playlistId] != index) dao.setPlaylistPosition(playlistId, index)
+            }
+        }
+    }
+
+    /** After a restore: puts the backup's playlists in their saved order (see PlaylistRules.restoredOrder). */
+    suspend fun restoreOrder(restored: List<Pair<Long, Int>>) = withContext(io) {
+        database.withTransaction {
+            val current = dao.playlistPositions()
+            val order = PlaylistRules.restoredOrder(current.map { it.id }, restored) ?: return@withTransaction
+            val was = current.associate { it.id to it.position }
+            order.forEachIndexed { index, playlistId ->
+                if (was[playlistId] != index) dao.setPlaylistPosition(playlistId, index)
+            }
         }
     }
 

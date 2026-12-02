@@ -1,5 +1,7 @@
 package com.playly.player.ui.screens.library
 
+import com.playly.player.designsystem.components.initialOf
+import com.playly.player.designsystem.components.FastScrollBox
 import com.playly.player.designsystem.components.SheetAction
 import com.playly.player.designsystem.components.PlaylySheet
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -8,11 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,10 +17,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -34,14 +29,16 @@ import com.playly.player.R
 import com.playly.player.data.db.TrackListItem
 import com.playly.player.data.library.LibraryContent
 import com.playly.player.data.library.TrackSort
-import com.playly.player.data.library.browse.CollectionKind
 import com.playly.player.data.library.scan.ScanProgress
 import com.playly.player.designsystem.PlaylyTheme
+import com.playly.player.designsystem.components.PlaylyPullRefresh
+import com.playly.player.designsystem.components.EmptyState
 import com.playly.player.designsystem.components.LoadingState
 import com.playly.player.designsystem.components.PlaylyIconButton
 import com.playly.player.designsystem.components.PlaylyTextField
 import com.playly.player.designsystem.components.PlaylyTopBar
 import com.playly.player.ui.CollectMessages
+import com.playly.player.ui.importing.AddTracksChooser
 import com.playly.player.ui.actions.SelectionTopBar
 import com.playly.player.ui.actions.TrackSelection
 import com.playly.player.ui.actions.rememberTrackSelection
@@ -51,30 +48,26 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * Library tab (spec §6): Tracks / Albums / Artists / Folders / Genres, each with a count, a sort,
- * a filter and its own empty state. Every section keeps its scroll position while the user
- * switches sections, opens a page or rotates; tracks can be selected in bulk.
+ * Library tab (spec §6): every track, with a count, a sort, a filter and its own empty state.
+ * The list keeps its scroll position across pages and rotation; tracks can be selected in bulk.
  */
 @Composable
 fun LibraryScreen(
     onOpenSettings: () -> Unit,
-    onOpenCollection: (CollectionKind, String) -> Unit,
     onOpenDuplicates: () -> Unit,
     viewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory),
     browse: BrowseViewModel = viewModel(factory = BrowseViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val tab by browse.tab.collectAsStateWithLifecycle()
-    val hasGenres by browse.hasGenres.collectAsStateWithLifecycle()
     val selection = rememberTrackSelection()
-    val tabs = if (hasGenres) LibraryTab.entries else LibraryTab.entries - LibraryTab.Genres
-    // A section that disappeared (the last genre tag removed) falls back to Tracks.
-    val current = if (tab in tabs) tab else LibraryTab.Tracks
-    LaunchedEffect(current) { if (current != LibraryTab.Tracks) selection.close() }
     CollectMessages(viewModel.messages)
-    val tracks = if (current == LibraryTab.Tracks) browse.tracks.collectAsStateWithLifecycle().value else null
+    val tracks = browse.tracks.collectAsStateWithLifecycle().value
 
     var menuOpen by rememberSaveable { mutableStateOf(false) }
+    // 2.2 S2c: one "Add" for a folder, files or a .playly pack (the chooser stays composed for its pickers).
+    var addOpen by rememberSaveable { mutableStateOf(false) }
+    val openAdd = { addOpen = true }
+    AddTracksChooser(addOpen, onDismiss = { addOpen = false }, onFolderPicked = { viewModel.addSource(it) })
     if (menuOpen) {
         val hasTracks = (state as? LibraryUiState.Ready)?.content is LibraryContent.Tracks
         PlaylySheet(onDismiss = { menuOpen = false }) { close ->
@@ -94,6 +87,8 @@ fun LibraryScreen(
             PlaylyTopBar(
                 title = stringResource(R.string.nav_library),
                 actions = {
+                    // Always in reach (the header's "Add" scrolls away): the same folder / files / pack chooser.
+                    PlaylyIconButton(R.drawable.ic_add, stringResource(R.string.action_add_tracks), openAdd)
                     // One "⋮" instead of three icons: rarely used tools stay out of the way.
                     PlaylyIconButton(R.drawable.ic_more_vert, stringResource(R.string.library_menu), { menuOpen = true })
                 },
@@ -104,94 +99,44 @@ fun LibraryScreen(
             onRetry = viewModel::retry,
             onRescan = viewModel::rescan,
             onFolderPicked = { viewModel.addSource(it) },
+            onAddTracks = openAdd,
         ) { content ->
-            LibrarySections(content, tabs, current, tracks, selection, viewModel, browse, onOpenCollection)
+            LibraryTracks(content, tracks, selection, viewModel, browse, openAdd)
         }
     }
 }
 
 @Composable
-private fun LibrarySections(
+private fun LibraryTracks(
     content: LibraryContent.Tracks,
-    tabs: List<LibraryTab>,
-    current: LibraryTab,
     tracks: TabList<TrackListItem>?,
     selection: TrackSelection,
     viewModel: LibraryViewModel,
     browse: BrowseViewModel,
-    onOpenCollection: (CollectionKind, String) -> Unit,
+    onAdd: () -> Unit,
 ) {
     val progress by viewModel.scanProgress.collectAsStateWithLifecycle()
     val nowPlayingId by viewModel.nowPlayingId.collectAsStateWithLifecycle()
     val sorts by browse.sorts.collectAsStateWithLifecycle()
-    val query by browse.query(current).collectAsStateWithLifecycle()
-    // One remembered position per section, so switching sections never loses the place.
+    val query by browse.query.collectAsStateWithLifecycle()
     val tracksState = rememberLazyListState()
-    val albumsState = rememberLazyGridState()
-    val artistsState = rememberLazyListState()
-    val foldersState = rememberLazyListState()
-    val genresState = rememberLazyListState()
-    val launcher = LocalPlayerLauncher.current
-    Column(Modifier.fillMaxSize()) {
-        if (!selection.isActive) LibraryTabRow(tabs, current, browse::selectTab)
-        PlaylyTextField(
-            value = query,
-            onValueChange = { browse.setQuery(current, it) },
-            label = stringResource(current.filterHint),
-            leadingIcon = R.drawable.ic_search,
-            onClear = { browse.setQuery(current, "") },
-            modifier = Modifier.padding(horizontal = PlaylyTheme.spacing.page, vertical = PlaylyTheme.spacing.xs),
-        )
-        // The new section fades in; the old one leaves at once (its data is already released).
-        val sectionFade = PlaylyTheme.motion.fade<Float>()
-        AnimatedContent(
-            targetState = current,
-            transitionSpec = { fadeIn(sectionFade) togetherWith ExitTransition.None },
-            modifier = Modifier.weight(1f),
-            label = "librarySection",
-        ) { section ->
-            when (section) {
-                LibraryTab.Tracks -> if (tracks == null) {
-                    LoadingState(stringResource(R.string.state_loading_library))
-                } else if (tracks.items.isEmpty() && tracks.query.isNotEmpty()) {
-                    NoMatch(tracks.query)
-                } else {
-                    AllTracksList(content, tracks, progress, sorts?.trackSort, nowPlayingId, selection, tracksState, viewModel, browse)
-                }
-                LibraryTab.Albums -> AlbumsTab(
-                    browse.albums.collectAsStateWithLifecycle().value, sorts?.albumSort, albumsState, browse::setAlbumSort, onOpenCollection,
-                )
-                LibraryTab.Artists -> GroupsTab(
-                    section, browse.artists.collectAsStateWithLifecycle().value, sorts?.artistSort, artistsState, browse::setArtistSort, onOpenCollection,
-                )
-                LibraryTab.Genres -> GroupsTab(
-                    section, browse.genres.collectAsStateWithLifecycle().value, sorts?.genreSort, genresState, browse::setGenreSort, onOpenCollection,
-                )
-                LibraryTab.Folders -> {
-                    val origins = rememberListOrigin(foldersState)
-                    Box(origins.modifier) {
-                        FoldersTab(
-                            browse.folders.collectAsStateWithLifecycle().value, sorts?.folderSort, foldersState, nowPlayingId,
-                            browse::setFolderSort, onOpenCollection,
-                        ) { queue, index, key ->
-                            viewModel.playFolder(queue, index)
-                            launcher.trackStarted(origins.of(key))
-                        }
-                    }
-                }
-            }
-        }
+    when (tracks) {
+        null -> LoadingState(stringResource(R.string.state_loading_library))
+        else -> AllTracksList(content, tracks, query, progress, sorts?.trackSort, nowPlayingId, selection, tracksState, viewModel, browse, onAdd)
     }
 }
 
 /**
- * Header plus every (matching) track. The list state is remembered through the navigation back
+ * Filter field, header, then every (matching) track. The field is the list's first item, so it
+ * scrolls away with the list and short (landscape) windows keep their height for the tracks; it
+ * stays in place while typing, even with no match. The list state is remembered through the navigation back
  * stack, so the position survives tab switches, the player and rotation.
  */
 @Composable
 private fun AllTracksList(
     content: LibraryContent.Tracks,
     tracks: TabList<TrackListItem>,
+    query: String,
     progress: ScanProgress?,
     sort: TrackSort?,
     nowPlayingId: Long?,
@@ -199,16 +144,49 @@ private fun AllTracksList(
     listState: LazyListState,
     viewModel: LibraryViewModel,
     browse: BrowseViewModel,
+    onAdd: () -> Unit,
 ) {
     val list = tracks.items
     val origins = rememberListOrigin(listState)
     val launcher = LocalPlayerLauncher.current
     val scope = rememberCoroutineScope()
+    val labels = rememberTrackRowLabels()
+    val noMatch = list.isEmpty() && tracks.query.isNotEmpty()
+    // Index 0 is the filter, 1 the header; the bubble follows the current sort where it is alphabetical.
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    // Pull down at the top = "Refresh library" from the menu (the toast tells what changed).
+    PlaylyPullRefresh(refreshing, viewModel::rescan, Modifier.fillMaxSize(), stringResource(R.string.library_refreshing)) {
+    FastScrollBox(listState, Modifier.fillMaxSize(), label = { i ->
+        list.getOrNull(i - FIRST_TRACK_INDEX)?.let { t ->
+            when (sort) {
+                TrackSort.Artist -> initialOf(t.artist)
+                TrackSort.Album -> initialOf(t.album)
+                TrackSort.Title, null -> initialOf(t.title)
+                else -> null
+            }
+        }
+    }) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().then(origins.modifier),
         contentPadding = PaddingValues(bottom = PlaylyTheme.spacing.md),
     ) {
+        item(key = FILTER_KEY, contentType = "filter") {
+            PlaylyTextField(
+                value = query,
+                onValueChange = { browse.setQuery(it) },
+                label = stringResource(R.string.library_filter_tracks),
+                leadingIcon = R.drawable.ic_search,
+                onClear = { browse.setQuery("") },
+                modifier = Modifier.padding(horizontal = PlaylyTheme.spacing.page, vertical = PlaylyTheme.spacing.xs),
+            )
+        }
+        if (noMatch) {
+            item(key = NO_MATCH_KEY, contentType = "empty") {
+                NoMatch(tracks.query, Modifier.fillParentMaxHeight(NO_MATCH_HEIGHT))
+            }
+            return@LazyColumn
+        }
         item(key = HEADER_KEY, contentType = "header") {
             TrackListHeader(
                 content = content,
@@ -216,7 +194,7 @@ private fun AllTracksList(
                 sort = sort,
                 summary = if (tracks.query.isEmpty()) null else stringResource(R.string.library_filter_found, list.size, tracks.total),
                 onSort = { option ->
-                    scope.revealHeader(listState, headerIndex = 0)
+                    scope.revealHeader(listState, headerIndex = HEADER_INDEX)
                     browse.setTrackSort(option)
                 },
                 onPlayAll = {
@@ -227,15 +205,25 @@ private fun AllTracksList(
                     viewModel.playAll(list, shuffle = true)
                     launcher.trackStarted(origins.of(HEADER_KEY))
                 },
-                onSelect = if (selection.isActive) null else selection::start,
+                onAdd = onAdd,
             )
         }
-        trackItems(list, nowPlayingId, selection) { index, key ->
+        trackItems(list, nowPlayingId, selection, labels) { index, key ->
             viewModel.play(list, index)
             launcher.trackStarted(origins.of(key))
         }
     }
+    }
+    }
 }
+
+@Composable
+private fun NoMatch(query: String, modifier: Modifier = Modifier) = EmptyState(
+    modifier = modifier,
+    icon = R.drawable.ic_search,
+    title = stringResource(R.string.search_no_results_title),
+    message = stringResource(R.string.library_filter_no_match, query),
+)
 
 /** A new sort starts at the top of the list (the header stays where the user can see it). */
 internal fun CoroutineScope.revealHeader(listState: LazyListState, headerIndex: Int) {
@@ -243,3 +231,9 @@ internal fun CoroutineScope.revealHeader(listState: LazyListState, headerIndex: 
 }
 
 internal const val HEADER_KEY = "tracks-header"
+private const val FILTER_KEY = "tracks-filter"
+private const val NO_MATCH_KEY = "tracks-no-match"
+private const val HEADER_INDEX = 1
+private const val FIRST_TRACK_INDEX = 2
+/** Share of the list height "no match" takes under the field, so it sits centred below it. */
+private const val NO_MATCH_HEIGHT = 0.8f

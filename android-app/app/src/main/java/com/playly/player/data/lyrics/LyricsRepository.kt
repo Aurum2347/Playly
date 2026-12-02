@@ -6,6 +6,7 @@ import android.provider.DocumentsContract
 import android.util.Log
 import android.util.LruCache
 import androidx.core.net.toUri
+import androidx.core.util.AtomicFile
 import com.playly.player.core.readNBytesCompat
 import com.playly.player.data.library.LibraryRepository
 import java.io.FileInputStream
@@ -20,11 +21,23 @@ import kotlinx.coroutines.withContext
 class LyricsRepository(context: Context, private val library: LibraryRepository) {
     private val resolver = context.contentResolver
 
+    /**
+     * Texts edited in Playly's editor, one "<trackId>.lrc" each. They win over the file's own
+     * text and never touch the music folder; "Restore original" deletes the copy.
+     */
+    private val edits = context.filesDir.resolve("lyrics")
+
     /** Found texts only: a missing one is looked for again, so a new .lrc shows up. */
     private val cache = LruCache<String, FoundLyrics>(CACHE_SIZE)
 
     suspend fun load(trackId: Long): FoundLyrics? = withContext(Dispatchers.IO) {
         val track = library.track(trackId) ?: return@withContext null
+        val edited = try {
+            editFile(trackId).openRead().bufferedReader().use { it.readText() }
+        } catch (_: FileNotFoundException) {
+            null
+        }
+        edited?.let { LrcParser.parse(it) }?.let { return@withContext FoundLyrics(it, LyricsOrigin.Edited) }
         val key = "${track.id}:${track.dateModified}"
         cache.get(key)?.let { return@withContext it }
         val uri = track.uri.toUri()
@@ -32,6 +45,28 @@ class LyricsRepository(context: Context, private val library: LibraryRepository)
         if (found != null) cache.put(key, found)
         found
     }
+
+    /** Saves the editor's LRC (or plain) text as Playly's own copy for [trackId]. */
+    suspend fun save(trackId: Long, text: String) = withContext(Dispatchers.IO) {
+        require(text.isNotBlank() && text.toByteArray().size <= LyricsFiles.MAX_BYTES)
+        edits.mkdirs()
+        val file = editFile(trackId)
+        val stream = file.startWrite()
+        try {
+            stream.write(text.toByteArray())
+            file.finishWrite(stream)
+        } catch (e: Exception) {
+            file.failWrite(stream)
+            throw e
+        }
+    }
+
+    /** Drops Playly's copy: the .lrc file or the tag shows again. */
+    suspend fun revert(trackId: Long) = withContext(Dispatchers.IO) {
+        editFile(trackId).delete()
+    }
+
+    private fun editFile(trackId: Long) = AtomicFile(edits.resolve("$trackId.lrc"))
 
     private fun sidecar(uri: Uri): FoundLyrics? {
         // Folder documents on internal storage and SD cards carry the path in their id.

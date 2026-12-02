@@ -1,14 +1,24 @@
 package com.playly.player.ui.screens.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,63 +27,89 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import com.playly.player.designsystem.PlaylyMotion
 import com.playly.player.R
 import com.playly.player.designsystem.PlaylyTheme
 import com.playly.player.designsystem.components.PlaylyButton
 import com.playly.player.designsystem.components.PlaylyButtonStyle
+import com.playly.player.designsystem.components.PlaylyChip
+import com.playly.player.designsystem.components.PlaylyIcon
 import com.playly.player.designsystem.components.PlaylySheet
-import com.playly.player.designsystem.components.SettingsSwitchRow
+import com.playly.player.designsystem.components.PlaylySwitch
 import com.playly.player.playback.audio.Equalizer
 
 /** What the equaliser sheet can change; all of it goes to the settings store. */
 internal class EqualizerActions(
     val onEnabled: (Boolean) -> Unit,
     val onPreset: (String) -> Unit,
-    val onBand: (band: Int, gainDb: Float) -> Unit,
+    val onBands: (Map<Int, Float>) -> Unit,
     val onReset: () -> Unit,
 )
 
 /**
- * Equaliser (stage 8.3): on/off, presets, the user's own preset, 15 bands of ±12 dB. A slider
- * only moves its label while dragged; the sound changes once, on release.
+ * Equaliser: on/off, the graph (live spectrum, response curve, a handle per band), presets,
+ * and the 15 sliders folded under "Fine tuning" for exact values and TalkBack. The sound
+ * changes once, when the finger lifts.
  */
 @Composable
 internal fun EqualizerSheet(sound: SoundSettingsUi, actions: EqualizerActions, onDismiss: () -> Unit) {
     val colors = PlaylyTheme.colors
+    val motion = PlaylyTheme.motion
     val locale = LocalConfiguration.current.locales[0]
     var scrub by remember { mutableStateOf<Pair<Int, Float>?>(null) }
-    // Released values until the store reports them, so a slider never jumps back for a moment.
+    var fineTune by rememberSaveable { mutableStateOf(false) }
+    // Released values until the store reports them, so a handle never jumps back for a moment.
     val pending = remember { mutableStateMapOf<Int, Float>() }
     LaunchedEffect(sound.eqGains) { pending.clear() }
+    val shown = sound.eqGains.mapIndexed { band, g -> scrub?.takeIf { it.first == band }?.second ?: pending[band] ?: g }
+    val set: (Map<Int, Float>) -> Unit = { bands ->
+        scrub = null
+        pending.putAll(bands)
+        actions.onBands(bands)
+    }
     PlaylySheet(onDismiss = onDismiss) { _ ->
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Text(
-                stringResource(R.string.eq_title),
-                style = PlaylyTheme.typography.sectionTitle,
-                color = colors.textPrimary,
-                modifier = Modifier
-                    .padding(horizontal = PlaylyTheme.spacing.page, vertical = PlaylyTheme.spacing.sm)
-                    .semantics { heading() },
+            Row(
+                Modifier.padding(start = PlaylyTheme.spacing.page, end = PlaylyTheme.spacing.md, top = PlaylyTheme.spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.eq_title),
+                    style = PlaylyTheme.typography.sectionTitle,
+                    color = colors.textPrimary,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                val enabledLabel = stringResource(R.string.eq_enabled)
+                Box(
+                    Modifier
+                        .heightIn(min = PlaylyTheme.spacing.minTouch)
+                        .toggleable(value = sound.eqEnabled, role = Role.Switch, onValueChange = actions.onEnabled)
+                        .semantics { contentDescription = enabledLabel }
+                        .padding(horizontal = PlaylyTheme.spacing.xs),
+                    contentAlignment = Alignment.Center,
+                ) { PlaylySwitch(checked = sound.eqEnabled) }
+            }
+            EqualizerGraph(
+                gains = shown,
+                enabled = sound.eqEnabled,
+                onSet = set,
+                modifier = Modifier.padding(horizontal = PlaylyTheme.spacing.page),
             )
-            SettingsSwitchRow(
-                title = stringResource(R.string.eq_enabled),
-                checked = sound.eqEnabled,
-                onCheckedChange = actions.onEnabled,
-            )
-            Text(
-                stringResource(R.string.eq_presets),
-                style = PlaylyTheme.typography.caption,
-                color = colors.textMuted,
-                modifier = Modifier
-                    .padding(horizontal = PlaylyTheme.spacing.page, vertical = PlaylyTheme.spacing.xs)
-                    .semantics { heading() },
-            )
+            Spacer(Modifier.height(PlaylyTheme.spacing.xs))
             Row(
                 Modifier
                     .horizontalScroll(rememberScrollState())
@@ -81,39 +117,73 @@ internal fun EqualizerSheet(sound: SoundSettingsUi, actions: EqualizerActions, o
                 horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xs),
             ) {
                 (Equalizer.PRESETS.map { it.id } + Equalizer.CUSTOM).forEach { id ->
-                    EqPresetChip(stringResource(eqPresetLabel(id)), chosen = sound.eqPreset == id) { actions.onPreset(id) }
+                    PlaylyChip(stringResource(eqPresetLabel(id)), selected = sound.eqPreset == id, onClick = { actions.onPreset(id) })
                 }
             }
-            Spacer(Modifier.height(PlaylyTheme.spacing.sm))
-            Equalizer.BANDS.forEachIndexed { band, freq ->
-                val gain = scrub?.takeIf { it.first == band }?.second ?: pending[band] ?: sound.eqGains[band]
-                EqBandRow(
-                    freq = freq,
-                    gain = gain,
-                    locale = locale,
-                    onScrub = { scrub = band to it },
-                    onSet = { value ->
-                        scrub = null
-                        pending[band] = value
-                        actions.onBand(band, value)
-                    },
+            Row(
+                Modifier.padding(horizontal = PlaylyTheme.spacing.page - PlaylyTheme.spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FineTuneToggle(open = fineTune, onToggle = { fineTune = !fineTune })
+                Spacer(Modifier.weight(1f))
+                PlaylyButton(
+                    stringResource(R.string.eq_reset),
+                    onClick = actions.onReset,
+                    style = PlaylyButtonStyle.Text,
+                    enabled = sound.eqGains.any { it != 0f },
                 )
             }
-            Spacer(Modifier.height(PlaylyTheme.spacing.sm))
-            PlaylyButton(
-                stringResource(R.string.eq_reset),
-                onClick = actions.onReset,
-                style = PlaylyButtonStyle.Secondary,
-                enabled = sound.eqGains.any { it != 0f },
-                modifier = Modifier.padding(horizontal = PlaylyTheme.spacing.page),
-            )
+            AnimatedVisibility(
+                visible = fineTune,
+                enter = if (motion.reduced) fadeIn(motion.fade()) else expandVertically(motion.expand()) + fadeIn(motion.fade(PlaylyMotion.DURATION_MEDIUM)),
+                exit = if (motion.reduced) fadeOut(motion.fade()) else shrinkVertically(motion.exit()) + fadeOut(motion.fade()),
+            ) {
+                Column {
+                    Equalizer.BANDS.forEachIndexed { band, freq ->
+                        EqBandRow(
+                            freq = freq,
+                            gain = shown[band],
+                            locale = locale,
+                            onScrub = { scrub = band to it },
+                            onSet = { value -> set(mapOf(band to value)) },
+                        )
+                    }
+                }
+            }
             Text(
-                stringResource(R.string.eq_hint),
+                stringResource(R.string.eq_graph_hint),
                 style = PlaylyTheme.typography.caption,
                 color = colors.textMuted,
                 modifier = Modifier.padding(horizontal = PlaylyTheme.spacing.page, vertical = PlaylyTheme.spacing.sm),
             )
             Spacer(Modifier.navigationBarsPadding().height(PlaylyTheme.spacing.md))
         }
+    }
+}
+
+/** "Fine tuning" with a chevron that turns when the sliders are open. */
+@Composable
+private fun FineTuneToggle(open: Boolean, onToggle: () -> Unit) {
+    val colors = PlaylyTheme.colors
+    val turn by animateFloatAsState(if (open) 180f else 0f, PlaylyTheme.motion.standard(), label = "fineTuneChevron")
+    val state = stringResource(if (open) R.string.state_expanded else R.string.state_collapsed)
+    Row(
+        Modifier
+            .heightIn(min = PlaylyTheme.spacing.minTouch)
+            .clip(PlaylyTheme.shapes.pill)
+            .clickable(role = Role.Button, onClick = onToggle)
+            .semantics { stateDescription = state }
+            .padding(horizontal = PlaylyTheme.spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(stringResource(R.string.eq_fine_tune), style = PlaylyTheme.typography.button, color = colors.textSecondary)
+        PlaylyIcon(
+            R.drawable.ic_expand_more,
+            contentDescription = null,
+            tint = colors.textSecondary,
+            size = 18.dp,
+            modifier = Modifier.graphicsLayer { rotationZ = turn },
+        )
     }
 }

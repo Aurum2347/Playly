@@ -16,8 +16,15 @@ import com.playly.player.data.library.scan.ScanProgress
 import com.playly.player.data.library.AddSourceResult
 import com.playly.player.data.library.LibraryRepository
 import com.playly.player.data.settings.AppSettings
+import com.playly.player.data.settings.CustomFontStore
+import com.playly.player.data.settings.BackdropKind
+import kotlinx.coroutines.flow.first
+import com.playly.player.data.settings.ThemePresets
+import com.playly.player.data.settings.ThemePreset
+import com.playly.player.data.settings.BackdropStyle
 import com.playly.player.data.settings.QueueEndAction
 import com.playly.player.data.settings.AccentChoice
+import com.playly.player.data.settings.AccentGradient
 import com.playly.player.data.settings.ListDensity
 import com.playly.player.core.ErrorLog
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +51,10 @@ data class SettingsUiState(
     val reduceMotion: Boolean,
     val openPlayerOnPlay: Boolean,
     val playerArtworkTint: Boolean,
+    val playerVisualizer: com.playly.player.data.settings.VisualizerStyle = com.playly.player.data.settings.VisualizerStyle.Off,
     val sources: List<SourceSummary>,
+    /** Tracks added as single files, outside the folders (2.1 fix stage 2). */
+    val looseTrackCount: Int = 0,
     val trackCount: Int,
     val unavailableCount: Int,
     val lastScanAt: Long?,
@@ -55,14 +65,30 @@ data class SettingsUiState(
     val playback: PlaybackSettingsUi,
     /** Stage 9.3. */
     val appearance: AppearanceSettingsUi,
+    val customFontName: String? = null,
+    /** Stage 7: what the background is, for the "Background" row. */
+    val backdropKind: BackdropKind = BackdropKind.None,
 )
 
 /** Stage 9.3: accent, list rows. */
 data class AppearanceSettingsUi(
     val accent: AccentChoice,
+    /** 2.1: the colour in use (custom or [accent]) and the gradient. */
+    val accentColor: Int = accent.argb.toInt(),
+    val accentGradient: AccentGradient? = null,
     val listDensity: ListDensity,
     val listArtwork: Boolean,
-)
+    /** Stage 8 batch C: the background in use and the user's saved themes. */
+    val backdrop: BackdropStyle = BackdropStyle(),
+    val userThemes: List<ThemePreset> = emptyList(),
+    /** 2.1 stage 4: the picture file in use, so a picture theme can tell it is the active one. */
+    val wallpaperFile: String? = null,
+    /** 2.2 S3: the launcher icon (AppIcons id). */
+    val appIcon: String = com.playly.player.core.AppIcons.DEFAULT,
+) {
+    val look: com.playly.player.data.settings.ThemeLook
+        get() = com.playly.player.data.settings.ThemeLook(accentColor, accentGradient, backdrop, wallpaperFile)
+}
 
 /** Stage 9.1: the "Playback" section. */
 data class PlaybackSettingsUi(
@@ -71,6 +97,9 @@ data class PlaybackSettingsUi(
     val queueEnd: QueueEndAction,
     /** Stage 9.3: the "Background" section. */
     val keepPlayingOnSwipe: Boolean,
+    val crossfadeSeconds: Int = 0,
+    /** 2.1 stage 8: volume levelling between tracks. */
+    val levelVolume: Boolean = false,
 )
 
 /** Stage 8.3: the "Sound" section and the equaliser sheet. */
@@ -95,6 +124,9 @@ class SettingsViewModel(
     private val playback: PlaybackController,
     private val backup: BackupRepository,
     private val covers: CoverCache,
+    private val customFont: CustomFontStore,
+    private val themes: com.playly.player.data.settings.ThemeLibrary,
+    private val appIcons: com.playly.player.core.AppIconSwitcher,
 ) : ViewModel() {
     private val _messages = Channel<UiMessage>(Channel.BUFFERED)
     val messages: Flow<UiMessage> = _messages.receiveAsFlow()
@@ -105,20 +137,35 @@ class SettingsViewModel(
         library.snapshot,
         library.sourceSummaries,
         library.unavailableCount,
-    ) { app, snapshot, sources, unavailable ->
+        library.looseTrackCount,
+    ) { app, snapshot, sources, unavailable, loose ->
         SettingsUiState(
             reduceMotion = app.reduceMotion,
             openPlayerOnPlay = app.openPlayerOnPlay,
             playerArtworkTint = app.playerArtworkTint,
+            playerVisualizer = app.playerVisualizer,
             sources = sources,
+            looseTrackCount = loose,
             trackCount = snapshot.trackCount,
             unavailableCount = unavailable,
             lastScanAt = app.lastScanAt,
             sound = SoundSettingsUi.of(app),
             minTrackSeconds = app.minTrackSeconds,
             excludedFolders = app.excludedFolders.sortedWith(String.CASE_INSENSITIVE_ORDER),
-            playback = PlaybackSettingsUi(app.resumePosition, app.pauseOnNoisy, app.queueEnd, app.keepPlayingOnSwipe),
-            appearance = AppearanceSettingsUi(app.accent, app.listDensity, app.listArtwork),
+            playback = PlaybackSettingsUi(app.resumePosition, app.pauseOnNoisy, app.queueEnd, app.keepPlayingOnSwipe, app.crossfadeSeconds, app.levelVolume),
+            appearance = AppearanceSettingsUi(
+                accent = app.accent,
+                accentColor = app.accentColor ?: app.accent.argb.toInt(),
+                accentGradient = app.accentGradient,
+                listDensity = app.listDensity,
+                listArtwork = app.listArtwork,
+                backdrop = app.backdrop,
+                userThemes = app.userThemes,
+                wallpaperFile = app.wallpaperFile,
+                appIcon = com.playly.player.core.AppIconRules.resolve(app.appIcon),
+            ),
+            customFontName = app.customFontName,
+            backdropKind = if (app.backdrop.kind == BackdropKind.Image && app.wallpaperFile == null) BackdropKind.None else app.backdrop.kind,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -136,11 +183,34 @@ class SettingsViewModel(
         viewModelScope.launch { settings.setOpenPlayerOnPlay(enabled) }
     }
 
+    fun setPlayerVisualizer(style: com.playly.player.data.settings.VisualizerStyle) {
+        viewModelScope.launch { settings.setPlayerVisualizer(style) }
+    }
+
     fun setPlayerArtworkTint(enabled: Boolean) {
         viewModelScope.launch { settings.setPlayerArtworkTint(enabled) }
     }
 
     fun setEqEnabled(enabled: Boolean) = update { settings.setEqEnabled(enabled) }
+
+    fun setCrossfadeSeconds(seconds: Int) = update { settings.setCrossfadeSeconds(seconds) }
+
+    fun importFont(uri: Uri) {
+        viewModelScope.launch {
+            val font = customFont.import(uri)
+            if (font == null) {
+                _messages.send(UiMessage(R.string.message_font_invalid))
+            } else {
+                settings.setCustomFont(font.name, font.fileName)
+                _messages.send(UiMessage(R.string.message_font_applied, font.name))
+            }
+        }
+    }
+
+    fun resetFont() = update {
+        settings.setCustomFont(null, null)
+        customFont.remove()
+    }
 
     /** Choosing a preset (or a band below) also turns the equaliser on: that is what the user wants to hear. */
     fun chooseEqPreset(id: String) = update {
@@ -150,6 +220,11 @@ class SettingsViewModel(
 
     fun setEqBand(band: Int, gainDb: Float) = update {
         settings.setEqBand(band, gainDb)
+        settings.setEqEnabled(true)
+    }
+
+    fun setEqBands(bands: Map<Int, Float>) = update {
+        settings.setEqBands(bands)
         settings.setEqEnabled(true)
     }
 
@@ -179,11 +254,42 @@ class SettingsViewModel(
 
     fun setAccent(accent: AccentChoice) = update { settings.setAccent(accent) }
 
+    /** 2.1: saves the accent sheet. */
+    fun setAccentStyle(color: Int, gradient: AccentGradient?) = update { settings.setAccentStyle(color, gradient) }
+
     fun setListDensity(density: ListDensity) = update { settings.setListDensity(density) }
+
+    init {
+        // Themes saved before 2.1 stage 4 get their own copy of the wallpaper they show.
+        viewModelScope.launch { runCatching { themes.migrateLegacy() } }
+    }
+
+    /** Stage 8 batch C: one tap on a theme tile (2.1 stage 4: its own picture becomes the wallpaper). */
+    fun applyTheme(theme: ThemePreset) = update { themes.apply(theme) }
+
+    /** Saves the accent and background in use as a theme named [name], with a copy of its picture. */
+    fun saveTheme(name: String) = update { themes.save(name) }
+
+    fun deleteTheme(id: String) = update { themes.delete(id) }
+
+    /** 2.1 stage 4: accent, gradient, theme, background, particles and visualizer back to defaults. */
+    fun resetAppearance() = update {
+        themes.resetAppearance()
+        _messages.send(UiMessage(R.string.appearance_reset_done))
+    }
 
     fun setListArtwork(enabled: Boolean) = update { settings.setListArtwork(enabled) }
 
+    /** 2.2 S3: saves the icon first (start-up reconciles to it), then switches the launcher alias. */
+    fun setAppIcon(id: String) = update {
+        val icon = com.playly.player.core.AppIconRules.resolve(id)
+        settings.setAppIcon(icon)
+        val changed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { appIcons.apply(icon) }
+        if (changed) _messages.send(UiMessage(R.string.app_icon_changed))
+    }
+
     fun setKeepPlayingOnSwipe(enabled: Boolean) = update { settings.setKeepPlayingOnSwipe(enabled) }
+    fun setLevelVolume(enabled: Boolean) = update { settings.setLevelVolume(enabled) }
 
     /** Entries in the local error log, for the row in "About". */
     val errorCount: StateFlow<Int> = ErrorLog.version
@@ -191,6 +297,12 @@ class SettingsViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     /** Unavailable rows go from the library, playlists, favourites and the player's queue. */
+    val missingTracks = library.missingTracks
+
+    fun relink(id: Long, uri: Uri) = update {
+        _messages.send(UiMessage(if (library.relink(id, uri)) R.string.relink_done else R.string.relink_failed))
+    }
+
     fun forgetUnavailable() = update {
         val ids = library.forgetUnavailable()
         playback.forgetTracks(ids)
@@ -260,6 +372,14 @@ class SettingsViewModel(
         }
     }
 
+    /** 2.1 fix stage 2: every folder and separate track out of the library (confirmed by the screen). */
+    fun resetLibrary() {
+        viewModelScope.launch {
+            library.resetLibrary()
+            _messages.send(UiMessage(R.string.message_library_reset))
+        }
+    }
+
     fun removeSource(source: LibrarySourceEntity) {
         viewModelScope.launch {
             library.removeSource(source.id)
@@ -276,7 +396,7 @@ class SettingsViewModel(
 
         val Factory = viewModelFactory {
             initializer {
-                SettingsViewModel(container.settings, container.library, container.playback, container.backup, container.coverCache)
+                SettingsViewModel(container.settings, container.library, container.playback, container.backup, container.coverCache, container.customFont, container.themes, container.appIcons)
             }
         }
     }

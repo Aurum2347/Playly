@@ -4,6 +4,10 @@ root = "app/src/main"
 used = set(re.findall(r"R\.(?:string|plurals)\.([a-z_]+)",
                       subprocess.run(["grep", "-rhoE", r"R\.(string|plurals)\.[a-z_]+", root + "/java"],
                                      capture_output=True, text=True).stdout))
+# Strings referenced from layouts, widget info and the manifest.
+used |= set(re.findall(r"@string/([a-z_0-9]+)",
+                       subprocess.run(["grep", "-rhoE", r"@string/[a-z_0-9]+", root + "/res", root + "/AndroidManifest.xml"],
+                                      capture_output=True, text=True).stdout))
 names = {}
 for loc in ("values", "values-en"):
     doc = m.parse(f"{root}/res/{loc}/strings.xml")

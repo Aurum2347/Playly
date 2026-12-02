@@ -1,5 +1,6 @@
 package com.playly.player.ui.screens.about
 
+import com.playly.player.ui.showNow
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -145,7 +146,7 @@ fun ErrorLogScreen(onBack: () -> Unit, viewModel: ErrorLogViewModel = viewModel(
             onConfirm = {
                 confirmClear = false
                 viewModel.clear()
-                scope.launch { snackbar.showSnackbar(clearedMessage) }
+                scope.launch { snackbar.showNow(clearedMessage) }
             },
             onDismiss = { confirmClear = false },
         )

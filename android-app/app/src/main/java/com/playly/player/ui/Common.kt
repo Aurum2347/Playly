@@ -79,7 +79,7 @@ fun CollectMessages(messages: Flow<UiMessage>) {
 /** Shows [message] and runs its action if tapped. Messages with an action stay a little longer. */
 suspend fun SnackbarHostState.show(message: UiMessage, resources: Resources) {
     val action = message.action
-    val result = showSnackbar(
+    val result = showNow(
         message = message.resolve(resources),
         actionLabel = action?.let { resources.getString(it.label) },
         duration = if (action != null) SnackbarDuration.Long else SnackbarDuration.Short,
@@ -102,7 +102,7 @@ fun rememberFolderPicker(onPicked: (Uri) -> Unit): () -> Unit {
             try {
                 launcher.launch(null)
             } catch (_: ActivityNotFoundException) {
-                scope.launch { snackbar.showSnackbar(unavailable) }
+                scope.launch { snackbar.showNow(unavailable) }
             }
         }
     }
@@ -133,6 +133,17 @@ fun rememberOpenDocument(mimeTypes: Array<String>, onPicked: (Uri) -> Unit): () 
     return remember(launcher, guard) { { guard { launcher.launch(mimeTypes) } } }
 }
 
+/** Like [rememberOpenDocument], for several files at once (2.2 own particles). */
+@Composable
+fun rememberOpenDocuments(mimeTypes: Array<String>, onPicked: (List<Uri>) -> Unit): () -> Unit {
+    val latestOnPicked by rememberUpdatedState(onPicked)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) latestOnPicked(uris)
+    }
+    val guard = rememberPickerGuard()
+    return remember(launcher, guard) { { guard { launcher.launch(mimeTypes) } } }
+}
+
 /** Runs a picker launch; a phone without the system file dialog gets a snackbar instead of a crash. */
 @Composable
 private fun rememberPickerGuard(): (() -> Unit) -> Unit {
@@ -144,7 +155,7 @@ private fun rememberPickerGuard(): (() -> Unit) -> Unit {
             try {
                 launch()
             } catch (_: ActivityNotFoundException) {
-                scope.launch { snackbar.showSnackbar(unavailable) }
+                scope.launch { snackbar.showNow(unavailable) }
             }
         }
     }

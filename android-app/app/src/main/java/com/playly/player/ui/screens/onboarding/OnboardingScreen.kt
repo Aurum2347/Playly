@@ -1,5 +1,6 @@
 package com.playly.player.ui.screens.onboarding
 
+import com.playly.player.ui.PlaylySnackbarHost
 import com.playly.player.designsystem.components.PlaylyIcon
 import com.playly.player.designsystem.appear
 import androidx.compose.ui.geometry.Offset
@@ -126,7 +127,7 @@ fun OnboardingScreen(
                 )
             }
         }
-        SnackbarHost(LocalSnackbarHostState.current, Modifier.align(Alignment.BottomCenter)) { PlaylySnackbar(it.visuals.message) }
+        PlaylySnackbarHost(LocalSnackbarHostState.current, Modifier.align(Alignment.BottomCenter)) { PlaylySnackbar(it.visuals.message, onDismiss = it::dismiss) }
     }
 }
 

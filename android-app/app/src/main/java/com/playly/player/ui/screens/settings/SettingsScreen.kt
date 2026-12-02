@@ -1,5 +1,6 @@
 package com.playly.player.ui.screens.settings
 
+import com.playly.player.ui.showNow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideInHorizontally
@@ -39,9 +40,12 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.playly.player.BuildConfig
+import androidx.compose.foundation.layout.padding
 import com.playly.player.R
 import com.playly.player.data.library.scan.LibraryFilter
+import com.playly.player.data.settings.CROSSFADE_CHOICES
 import com.playly.player.data.settings.QueueEndAction
+import com.playly.player.data.settings.BackdropKind
 import com.playly.player.designsystem.PlaylyTheme
 import com.playly.player.designsystem.components.ConfirmDialog
 import com.playly.player.designsystem.components.LoadingState
@@ -58,6 +62,7 @@ import com.playly.player.designsystem.components.SettingsSwitchRow
 import com.playly.player.ui.CollectMessages
 import com.playly.player.ui.LocalSnackbarHostState
 import com.playly.player.ui.rememberFolderPicker
+import com.playly.player.ui.importing.rememberAddTracks
 import kotlinx.coroutines.launch
 
 private const val SOURCE_URL = "https://github.com/Aurum2347/Playly"
@@ -74,6 +79,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenErrorLog: () -> Unit = {},
     onOpenLicenses: () -> Unit = {},
+    onOpenBackdrop: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -85,8 +91,14 @@ fun SettingsScreen(
     val noBrowser = stringResource(R.string.message_no_browser)
     val pickFolder = rememberFolderPicker(viewModel::addSource)
     var pendingRemovalId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var confirmResetLibrary by rememberSaveable { mutableStateOf(false) }
+    val addTracks = rememberAddTracks()
     var equalizerOpen by rememberSaveable { mutableStateOf(false) }
+    var accentOpen by rememberSaveable { mutableStateOf(false) }
+    var appIconOpen by rememberSaveable { mutableStateOf(false) }
+    var confirmResetAppearance by rememberSaveable { mutableStateOf(false) }
     var confirmForget by rememberSaveable { mutableStateOf(false) }
+    var showMissing by rememberSaveable { mutableStateOf(false) }
     var confirmClearCovers by rememberSaveable { mutableStateOf(false) }
     var confirmRestore by rememberSaveable { mutableStateOf<String?>(null) }
     val busy by viewModel.busy.collectAsStateWithLifecycle()
@@ -101,6 +113,7 @@ fun SettingsScreen(
     val createBackup = rememberCreateDocument(BACKUP_MIME, viewModel::exportBackup)
     // Some file managers label .json as text or binary: accept those, the content is checked.
     val openBackup = rememberOpenDocument(BACKUP_OPEN_MIMES) { confirmRestore = it.toString() }
+    val openFont = rememberOpenDocument(FONT_OPEN_MIMES) { viewModel.importFont(it) }
 
     // A list of sections first; a section opens on its own page (Back returns to the list).
     var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
@@ -135,18 +148,14 @@ fun SettingsScreen(
             if (shown == SettingsPage.Library) {
             item(key = "library") {
                 SettingsGroup {
-                    // One music folder, like the desktop app. Tapping a lost one re-picks it.
+                    // 2.1 fix stage 2: any number of music folders, each removable. Tapping a lost one re-picks it.
                     current.sources.forEach { (source, folderTracks) ->
                         SettingsRow(
-                            title = stringResource(R.string.settings_folder_title),
+                            title = source.displayName,
                             subtitle = if (source.isAccessible) {
-                                stringResource(
-                                    R.string.summary_separator,
-                                    source.displayName,
-                                    pluralStringResource(R.plurals.tracks_count, folderTracks, folderTracks),
-                                )
+                                pluralStringResource(R.plurals.tracks_count, folderTracks, folderTracks)
                             } else {
-                                stringResource(R.string.settings_folder_inaccessible, source.displayName)
+                                stringResource(R.string.settings_folder_no_access)
                             },
                             icon = if (source.isAccessible) R.drawable.ic_folder else R.drawable.ic_error,
                             onClick = if (source.isAccessible) null else pickFolder,
@@ -161,15 +170,33 @@ fun SettingsScreen(
                         )
                         RowDivider()
                     }
+                    if (current.looseTrackCount > 0) {
+                        SettingsRow(
+                            title = stringResource(R.string.settings_loose_tracks_title),
+                            subtitle = stringResource(
+                                R.string.settings_loose_tracks_subtitle,
+                                pluralStringResource(R.plurals.tracks_count, current.looseTrackCount, current.looseTrackCount),
+                            ),
+                            icon = R.drawable.ic_music_note,
+                        )
+                        RowDivider()
+                    }
                     SettingsRow(
-                        title = stringResource(if (current.sources.isEmpty()) R.string.action_pick_folder else R.string.action_change_folder),
-                        subtitle = stringResource(
-                            if (current.sources.isEmpty()) R.string.settings_pick_folder_subtitle else R.string.settings_change_folder_subtitle,
-                        ),
-                        icon = if (current.sources.isEmpty()) R.drawable.ic_add else R.drawable.ic_folder,
+                        title = stringResource(if (current.sources.isEmpty()) R.string.action_pick_folder else R.string.action_add_folder),
+                        subtitle = stringResource(R.string.settings_add_folder_subtitle),
+                        icon = R.drawable.ic_add,
                         onClick = pickFolder,
                     )
                     RowDivider()
+                    SettingsRow(
+                        title = stringResource(R.string.action_add_tracks),
+                        subtitle = stringResource(R.string.settings_add_tracks_subtitle),
+                        icon = R.drawable.ic_file_download,
+                        onClick = addTracks,
+                    )
+                    RowDivider()
+                    // 2.2 S2c: shown while the last .playly import can still be taken back.
+                    com.playly.player.ui.transfer.PackUndoSettingsRow()
                     SettingsRow(
                         title = stringResource(R.string.action_rescan),
                         subtitle = when {
@@ -217,6 +244,13 @@ fun SettingsScreen(
                     if (current.unavailableCount > 0) {
                         RowDivider()
                         SettingsRow(
+                            title = stringResource(R.string.missing_tracks_title),
+                            subtitle = stringResource(R.string.missing_tracks_subtitle),
+                            icon = R.drawable.ic_file_search,
+                            onClick = { showMissing = true },
+                        )
+                        RowDivider()
+                        SettingsRow(
                             title = stringResource(R.string.settings_forget_unavailable_title),
                             subtitle = pluralStringResource(
                                 R.plurals.settings_forget_unavailable_subtitle,
@@ -225,6 +259,15 @@ fun SettingsScreen(
                             ),
                             icon = R.drawable.ic_delete,
                             onClick = { confirmForget = true },
+                        )
+                    }
+                    if (current.sources.isNotEmpty() || current.looseTrackCount > 0) {
+                        RowDivider()
+                        SettingsRow(
+                            title = stringResource(R.string.settings_reset_library_title),
+                            subtitle = stringResource(R.string.settings_reset_library_subtitle),
+                            icon = R.drawable.ic_restore,
+                            onClick = { confirmResetLibrary = true },
                         )
                     }
                 }
@@ -255,6 +298,21 @@ fun SettingsScreen(
                         selected = playback.queueEnd,
                         label = { stringResource(it.label) },
                         onSelect = viewModel::setQueueEnd,
+                    )
+                    RowDivider()
+                    SettingsChoiceRow(
+                        title = stringResource(R.string.settings_crossfade_title),
+                        options = CROSSFADE_CHOICES,
+                        selected = playback.crossfadeSeconds,
+                        label = { crossfadeLabel(it) },
+                        onSelect = viewModel::setCrossfadeSeconds,
+                    )
+                    RowDivider()
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_level_volume_title),
+                        subtitle = stringResource(R.string.settings_level_volume_subtitle),
+                        checked = playback.levelVolume,
+                        onCheckedChange = viewModel::setLevelVolume,
                     )
                 }
             }
@@ -322,7 +380,57 @@ fun SettingsScreen(
                         checked = current.playerArtworkTint,
                         onCheckedChange = viewModel::setPlayerArtworkTint,
                     )
-                    AppearanceRows(current.appearance, viewModel)
+                    RowDivider()
+                    SettingsChoiceRow(
+                        title = stringResource(R.string.settings_visualizer_title),
+                        options = com.playly.player.data.settings.VisualizerStyle.entries,
+                        selected = current.playerVisualizer,
+                        label = { visualizerLabel(it) },
+                        onSelect = viewModel::setPlayerVisualizer,
+                    )
+                    RowDivider()
+                    SettingsRow(
+                        title = stringResource(R.string.backdrop_title),
+                        subtitle = stringResource(current.backdropKind.label),
+                        icon = R.drawable.ic_wallpaper,
+                        onClick = onOpenBackdrop,
+                    )
+                    RowDivider()
+                    AppearanceRows(
+                        current.appearance, viewModel,
+                        onOpenAccent = { accentOpen = true },
+                        onOpenAppIcon = { appIconOpen = true },
+                    )
+                    RowDivider()
+                    ThemesSection(current.appearance, viewModel)
+                    RowDivider()
+                    SettingsRow(
+                        title = stringResource(R.string.settings_font_title),
+                        subtitle = current.customFontName ?: stringResource(R.string.settings_font_system),
+                        onClick = openFont,
+                        trailing = if (current.customFontName != null) {
+                            {
+                                PlaylyButton(
+                                    text = stringResource(R.string.action_reset),
+                                    onClick = viewModel::resetFont,
+                                    style = PlaylyButtonStyle.Text,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                    )
+                }
+            }
+            // 2.1 stage 4: one way back to the look the app ships with.
+            item(key = "appearance-reset") {
+                SettingsGroup(Modifier.padding(top = PlaylyTheme.spacing.md)) {
+                    SettingsRow(
+                        title = stringResource(R.string.appearance_reset_title),
+                        subtitle = stringResource(R.string.appearance_reset_subtitle),
+                        icon = R.drawable.ic_restore,
+                        onClick = { confirmResetAppearance = true },
+                    )
                 }
             }
 
@@ -394,7 +502,7 @@ fun SettingsScreen(
                             try {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, SOURCE_URL.toUri()))
                             } catch (_: ActivityNotFoundException) {
-                                scope.launch { snackbar.showSnackbar(noBrowser) }
+                                scope.launch { snackbar.showNow(noBrowser) }
                             }
                         },
                     )
@@ -407,13 +515,40 @@ fun SettingsScreen(
         }
         }
 
+        if (accentOpen && current != null) {
+            val look = current.appearance
+            AccentSheet(
+                current = AccentDraft(look.accentColor, look.accentGradient),
+                onSave = { draft -> viewModel.setAccentStyle(draft.color, draft.gradient) },
+                onDismiss = { accentOpen = false },
+            )
+        }
+
+        if (appIconOpen && current != null) {
+            AppIconSheet(current = current.appearance.appIcon, onSelect = viewModel::setAppIcon, onDismiss = { appIconOpen = false })
+        }
+
+        if (confirmResetAppearance) {
+            ConfirmDialog(
+                title = stringResource(R.string.appearance_reset_confirm_title),
+                message = stringResource(R.string.appearance_reset_confirm_message),
+                confirmLabel = stringResource(R.string.action_reset),
+                onConfirm = {
+                    confirmResetAppearance = false
+                    viewModel.resetAppearance()
+                },
+                onDismiss = { confirmResetAppearance = false },
+                dangerous = true,
+            )
+        }
+
         if (equalizerOpen && current != null) {
             EqualizerSheet(
                 sound = current.sound,
                 actions = EqualizerActions(
                     onEnabled = viewModel::setEqEnabled,
                     onPreset = viewModel::chooseEqPreset,
-                    onBand = viewModel::setEqBand,
+                    onBands = viewModel::setEqBands,
                     onReset = viewModel::resetEq,
                 ),
                 onDismiss = { equalizerOpen = false },
@@ -445,6 +580,15 @@ fun SettingsScreen(
                 onDismiss = { confirmRestore = null },
             )
         }
+        if (showMissing) {
+            val missing by viewModel.missingTracks.collectAsStateWithLifecycle(initialValue = emptyList())
+            MissingTracksSheet(
+                tracks = missing,
+                onLocate = viewModel::relink,
+                onForgetAll = { confirmForget = true },
+                onDismiss = { showMissing = false },
+            )
+        }
         if (confirmForget && current != null) {
             ConfirmDialog(
                 title = stringResource(R.string.dialog_forget_unavailable_title),
@@ -460,6 +604,19 @@ fun SettingsScreen(
                     viewModel.forgetUnavailable()
                 },
                 onDismiss = { confirmForget = false },
+            )
+        }
+        if (confirmResetLibrary) {
+            ConfirmDialog(
+                title = stringResource(R.string.dialog_reset_library_title),
+                message = stringResource(R.string.dialog_reset_library_message),
+                confirmLabel = stringResource(R.string.action_reset),
+                dangerous = true,
+                onConfirm = {
+                    confirmResetLibrary = false
+                    viewModel.resetLibrary()
+                },
+                onDismiss = { confirmResetLibrary = false },
             )
         }
         if (pending != null) {
@@ -496,6 +653,16 @@ private fun HiddenFolderRow(path: String, onShow: () -> Unit) {
     )
 }
 
+/** TTF / OTF under every name file managers give them; anything else is refused after the copy. */
+private val FONT_OPEN_MIMES = arrayOf(
+    "font/ttf", "font/otf", "font/sfnt", "application/x-font-ttf", "application/x-font-otf",
+    "application/font-sfnt", "application/vnd.ms-opentype", "application/octet-stream",
+)
+
+@Composable
+private fun crossfadeLabel(seconds: Int): String =
+    if (seconds <= 0) stringResource(R.string.settings_crossfade_off) else stringResource(R.string.settings_crossfade_value, seconds)
+
 @Composable
 private fun minDurationLabel(seconds: Int): String =
     if (seconds <= 0) stringResource(R.string.settings_min_duration_off) else stringResource(R.string.settings_min_duration_value, seconds)
@@ -505,3 +672,21 @@ private val QueueEndAction.label: Int
         QueueEndAction.Stop -> R.string.settings_queue_end_stop
         QueueEndAction.Rewind -> R.string.settings_queue_end_rewind
     }
+
+private val BackdropKind.label: Int
+    get() = when (this) {
+        BackdropKind.None -> R.string.settings_wallpaper_none
+        BackdropKind.Image -> R.string.settings_wallpaper_custom
+        BackdropKind.Cover -> R.string.backdrop_kind_cover
+        BackdropKind.Gradient -> R.string.backdrop_kind_gradient
+        BackdropKind.Solid -> R.string.backdrop_kind_solid
+    }
+
+@Composable
+private fun visualizerLabel(style: com.playly.player.data.settings.VisualizerStyle): String = stringResource(
+    when (style) {
+        com.playly.player.data.settings.VisualizerStyle.Off -> R.string.settings_visualizer_off
+        com.playly.player.data.settings.VisualizerStyle.Bars -> R.string.settings_visualizer_bars
+        com.playly.player.data.settings.VisualizerStyle.Wave -> R.string.settings_visualizer_wave
+    },
+)

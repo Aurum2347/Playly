@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The large widget's play / pause button; tinted with the accent at run time. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_play_box"
+    android:layout_width="48dp"
+    android:layout_height="48dp"
+    android:layout_marginStart="2dp"
+    android:layout_marginEnd="2dp"
+    android:contentDescription="@string/widget_play"
+    android:focusable="true">
+
+    <ImageView
+        android:id="@+id/widget_play_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:src="@drawable/widget_circle" />
+
+    <ImageView
+        android:id="@+id/widget_play"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:padding="13dp"
+        android:src="@drawable/ic_play"
+        android:tint="#FF000000" />
+</FrameLayout>

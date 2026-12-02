@@ -7,7 +7,19 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.playly.player.BuildConfig
 import com.playly.player.R
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import com.playly.player.data.settings.AccentChoice
+import com.playly.player.data.settings.AccentColors
+import com.playly.player.designsystem.AngledGradient
+import com.playly.player.designsystem.PlaylyTheme
 import com.playly.player.data.settings.ListDensity
 import com.playly.player.designsystem.components.RowDivider
 import com.playly.player.designsystem.components.SettingsChoiceRow
@@ -17,14 +29,34 @@ import com.playly.player.designsystem.components.SettingsSwitchRow
 
 /** Stage 9.3: accent, list density and covers in lists, under the existing appearance rows. */
 @Composable
-fun AppearanceRows(appearance: AppearanceSettingsUi, viewModel: SettingsViewModel) {
+fun AppearanceRows(
+    appearance: AppearanceSettingsUi,
+    viewModel: SettingsViewModel,
+    onOpenAccent: () -> Unit,
+    onOpenAppIcon: () -> Unit,
+) {
     RowDivider()
-    SettingsChoiceRow(
+    // 2.1: the accent opens its own sheet (colour picker, gradient, live preview).
+    val preset = com.playly.player.data.settings.AccentLibrary.find(appearance.accentColor, appearance.accentGradient)
+    val subtitle = when {
+        preset != null -> accentPresetName(preset.key)
+        appearance.accentGradient != null -> stringResource(R.string.accent_mode_gradient)
+        else -> AccentColors.toHex(appearance.accentColor)
+    }
+    SettingsRow(
         title = stringResource(R.string.settings_accent_title),
-        options = AccentChoice.entries,
-        selected = appearance.accent,
-        label = { stringResource(it.label) },
-        onSelect = viewModel::setAccent,
+        subtitle = subtitle,
+        onClick = onOpenAccent,
+        trailing = { AccentSwatch(appearance) },
+    )
+    RowDivider()
+    // 2.2 S3: the launcher icon, as a small preview.
+    val icon = com.playly.player.core.AppIcons.find(appearance.appIcon)
+    SettingsRow(
+        title = stringResource(R.string.app_icon_title),
+        subtitle = stringResource(icon.name),
+        onClick = onOpenAppIcon,
+        trailing = { AppIconPreview(icon, 32.dp) },
     )
     RowDivider()
     SettingsChoiceRow(
@@ -43,15 +75,16 @@ fun AppearanceRows(appearance: AppearanceSettingsUi, viewModel: SettingsViewMode
     )
 }
 
-private val AccentChoice.label: Int
-    get() = when (this) {
-        AccentChoice.Neutral -> R.string.accent_neutral
-        AccentChoice.Blue -> R.string.accent_blue
-        AccentChoice.Green -> R.string.accent_green
-        AccentChoice.Violet -> R.string.accent_violet
-        AccentChoice.Orange -> R.string.accent_orange
-        AccentChoice.Pink -> R.string.accent_pink
+/** The accent in use, as a small round sample (the gradient when there is one). */
+@Composable
+private fun AccentSwatch(appearance: AppearanceSettingsUi) {
+    val gradient = appearance.accentGradient
+    val fill = Modifier.size(24.dp).clip(CircleShape).let {
+        if (gradient != null) it.background(AngledGradient(gradient.colors.map { c -> Color(c) }, gradient.angle))
+        else it.background(Color(appearance.accentColor))
     }
+    Box(fill.border(1.dp, PlaylyTheme.colors.border, CircleShape))
+}
 
 /** Stage 9.3: what happens in the background, with hints instead of system prompts. */
 @Composable

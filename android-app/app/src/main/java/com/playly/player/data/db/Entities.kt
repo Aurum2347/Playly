@@ -91,6 +91,8 @@ data class PlaylistEntity(
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     /** PlaylistSort.code of the playlist page; 0 = the user's own order. Since v4. */
     @ColumnInfo(name = "sort_order", defaultValue = "0") val sortOrder: Int = 0,
+    /** Place in the user's own order of the Playlists tab, smallest first. Since v7. */
+    @ColumnInfo(name = "position", defaultValue = "0") val position: Int = 0,
 )
 
 /**
@@ -235,6 +237,9 @@ data class PlaylistCoverTrack(
 
 data class EntryPosition(val id: Long, val position: Int)
 
+/** A playlist's place on the Playlists tab (v7). */
+data class PlaylistPosition(val id: Long, val position: Int)
+
 /** A track with the tags the library tabs group by (stage 7): albums, artists, genres, folders. */
 data class BrowseTrack(
     @Embedded val track: TrackListItem,
@@ -244,3 +249,67 @@ data class BrowseTrack(
     @ColumnInfo(name = "folder_path") val folderPath: String?,
     @ColumnInfo(name = "search_key") val searchKey: String,
 )
+
+/**
+ * Listening time per day and track (statistics). A play counts once a track has sounded for
+ * half its length or 30 s, whichever is shorter. Rows of deleted tracks stay in the totals.
+ */
+@Entity(tableName = "listening_days", primaryKeys = ["day", "trackId"])
+data class ListeningDay(val day: Long, val trackId: Long, val millis: Long, val plays: Int)
+
+/** One track in the listening top: how long and how often it played in a period. */
+data class ListeningTop(
+    @Embedded val track: TrackListItem,
+    val millis: Long,
+    val plays: Int,
+)
+
+/** Listening totals of a period: time, counted plays, different tracks. */
+data class ListeningSummary(val millis: Long, val plays: Int, val tracks: Int)
+
+/** One track's listening totals for its details sheet; [lastDay] is an epoch day, null if never. */
+data class TrackListening(val millis: Long, val plays: Int, val lastDay: Long?)
+
+/** Listening totals per track for the smart playlists; [recentPlays] counts from a given day. */
+data class TrackPlayTotals(val trackId: Long, val plays: Int, val recentPlays: Int, val millis: Long, val lastDay: Long)
+
+/** 2.3 S3, the dice: counted plays of a track (listening_days) and its last start (play_history, ms). */
+data class TrackLuckStats(val trackId: Long, val plays: Int, val lastPlayedAt: Long?)
+
+/** Time listened on one day (epoch day). */
+data class ListeningDayTotal(val day: Long, val millis: Long)
+
+/**
+ * Tags changed in the app (stage 8 batch C, since v8): null = not changed, "" / 0 = cleared.
+ * The file_* columns remember the file's own tags for "reset" (see TagOverrides).
+ */
+@Entity(
+    tableName = "track_overrides",
+    foreignKeys = [
+        ForeignKey(
+            entity = TrackEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["track_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class TrackOverrideEntity(
+    @PrimaryKey @ColumnInfo(name = "track_id") val trackId: Long,
+    val title: String? = null,
+    val artist: String? = null,
+    val album: String? = null,
+    val genre: String? = null,
+    val year: Int? = null,
+    @ColumnInfo(name = "track_number") val trackNumber: Int? = null,
+    @ColumnInfo(name = "file_title") val fileTitle: String,
+    @ColumnInfo(name = "file_artist") val fileArtist: String? = null,
+    @ColumnInfo(name = "file_album") val fileAlbum: String? = null,
+    @ColumnInfo(name = "file_genre") val fileGenre: String? = null,
+    @ColumnInfo(name = "file_year") val fileYear: Int? = null,
+    @ColumnInfo(name = "file_track_number") val fileTrackNumber: Int? = null,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+) {
+    val hasChanges: Boolean
+        get() = title != null || artist != null || album != null || genre != null || year != null || trackNumber != null
+}

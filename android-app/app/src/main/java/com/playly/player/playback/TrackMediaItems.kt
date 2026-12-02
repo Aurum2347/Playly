@@ -96,12 +96,20 @@ object ArtworkUri {
         .authority("track")
         .appendQueryParameter(P_URI, artwork.uri)
         .apply {
+            com.playly.player.data.artwork.TrackCovers.pathFor(artwork.uri)?.let { path ->
+                appendQueryParameter("cover", java.io.File(path).name)
+            }
             artwork.mediaStoreId?.let { appendQueryParameter(P_MEDIA_STORE, it.toString()) }
             artwork.albumId?.let { appendQueryParameter(P_ALBUM, it.toString()) }
         }
         .appendQueryParameter(P_VERSION, artwork.version.toString())
         .appendQueryParameter(P_SIZE, artwork.sizeBytes.toString())
+        // 2.3 S7: the app icon a cover-less track shows; a new icon makes a new URI (see IconArtwork).
+        .appendQueryParameter(IconArtwork.PARAM, IconArtwork.current)
         .build()
+
+    /** The app icon id [from] put into [uri], or null for URIs without one. */
+    fun iconKey(uri: Uri?): String? = if (uri == null || uri.scheme != SCHEME || uri.isOpaque) null else uri.getQueryParameter(IconArtwork.PARAM)
 
     fun parse(uri: Uri?): Artwork? {
         if (uri == null || uri.scheme != SCHEME || uri.isOpaque) return null

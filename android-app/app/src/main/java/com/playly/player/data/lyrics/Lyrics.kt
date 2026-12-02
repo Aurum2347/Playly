@@ -15,7 +15,8 @@ sealed interface Lyrics {
 }
 
 /** Where the text came from, shown as a quiet hint on the lyrics page. */
-enum class LyricsOrigin { File, Tag }
+/** Where a text came from; [Edited] is Playly's own copy from the lyrics editor. */
+enum class LyricsOrigin { File, Tag, Edited }
 
 data class FoundLyrics(val lyrics: Lyrics, val origin: LyricsOrigin)
 

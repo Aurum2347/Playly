@@ -28,6 +28,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.playly.player.designsystem.PlaylyTheme
+import com.playly.player.designsystem.accentIsGradient
+import com.playly.player.designsystem.accentPaint
 
 /**
  * Seek bar: tap or drag anywhere on the 48dp-high strip. While the finger is down only the
@@ -74,6 +76,8 @@ fun PlaylySeekBar(
     val latestSeek by rememberUpdatedState(onSeek)
     val latestFraction by rememberUpdatedState(fraction)
     val active = if (enabled) colors.accent else colors.textFaint
+    // 2.1: the gradient spans the whole bar, so the played part reveals it as it grows.
+    val activePaint = if (enabled && colors.accentIsGradient) colors.accentPaint else null
     val inactive = colors.track
 
     fun fractionAt(x: Float, width: Int): Float {
@@ -135,9 +139,17 @@ fun PlaylySeekBar(
                 drawRoundRect(inactive, Offset(0f, y - track / 2), Size(size.width, track), corner)
                 val filled = size.width * latestFraction().coerceIn(0f, 1f)
                 val start = if (rtl) size.width - filled else 0f
-                drawRoundRect(active, Offset(start, y - track / 2), Size(filled, track), corner)
+                if (activePaint != null) {
+                    drawRoundRect(activePaint, Offset(start, y - track / 2), Size(filled, track), corner)
+                } else {
+                    drawRoundRect(active, Offset(start, y - track / 2), Size(filled, track), corner)
+                }
                 val x = if (rtl) size.width - filled else filled
-                drawCircle(active, radius, Offset(x.coerceIn(radius, size.width - radius), y))
+                if (activePaint != null) {
+                    drawCircle(activePaint, radius, Offset(x.coerceIn(radius, size.width - radius), y))
+                } else {
+                    drawCircle(active, radius, Offset(x.coerceIn(radius, size.width - radius), y))
+                }
             },
     )
 }

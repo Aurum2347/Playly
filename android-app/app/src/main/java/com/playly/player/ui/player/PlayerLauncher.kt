@@ -31,6 +31,9 @@ class PlayerLauncher(initiallyOpen: Boolean = false) {
     var origin by mutableStateOf<Offset?>(null)
         private set
 
+    /** Stage 8 batch C: the cover flying between the mini-player and the player. */
+    val flight = CoverFlight()
+
     /** Start a track from a list also opens the player (user setting, spec §9). */
     var openOnPlay = false
 
@@ -40,6 +43,20 @@ class PlayerLauncher(initiallyOpen: Boolean = false) {
     fun open(from: Offset? = null) {
         origin = from ?: buttonCentre
         isOpen = true
+    }
+
+    /** Set by [openQueue]: the player should open straight onto its queue sheet. */
+    var queueRequested by mutableStateOf(false)
+        private set
+
+    /** Opens the player with the queue sheet already up (the "Queue" tile on Home). */
+    fun openQueue(from: Offset? = null) {
+        queueRequested = true
+        open(from)
+    }
+
+    internal fun queueShown() {
+        queueRequested = false
     }
 
     fun close() {

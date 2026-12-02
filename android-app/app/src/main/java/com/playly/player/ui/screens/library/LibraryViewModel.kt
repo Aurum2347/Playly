@@ -7,6 +7,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.playly.player.R
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import com.playly.player.data.library.LuckySession
 import com.playly.player.data.db.TrackListItem
 import com.playly.player.data.library.AddSourceResult
 import com.playly.player.data.library.LibraryContent
@@ -103,6 +107,31 @@ class LibraryViewModel(
     /** Plays [tracks] as the queue, starting at [index]: the list the user sees is the context. */
     fun play(tracks: List<TrackListItem>, index: Int) = playback.playTracks(tracks.map { it.id }, index, source = SOURCE)
 
+    /**
+     * 2.3 S3, the dice: a weighted random track of the whole list starts ("Feeling lucky!"), the
+     * list as its queue. A paused player stays paused on the new track. Never a playlist.
+     */
+    fun feelingLucky() {
+        viewModelScope.launch {
+            val list = tracks.filterNotNull().first()
+            if (list.isEmpty()) {
+                _messages.send(UiMessage(R.string.dice_empty))
+                return@launch
+            }
+            val stats = try {
+                library.luckStats()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                ErrorLog.e(TAG, "Dice stats failed", e)
+                emptyMap()
+            }
+            val ids = list.map { it.id }
+            val id = LUCK.next(ids, stats, playback.state.value.nowPlaying?.trackId, System.currentTimeMillis()) ?: return@launch
+            playback.playTracks(ids, ids.indexOf(id), source = SOURCE, keepPaused = true)
+            _messages.send(UiMessage(R.string.dice_lucky))
+        }
+    }
+
     /** A file of the music folder's root: the whole folder plays from it (Folders section). */
     fun playFolder(queue: List<TrackListItem>, index: Int) =
         playback.playTracks(queue.map { it.id }, index, source = PlaybackSource(PlaybackSource.Kind.Folder))
@@ -120,10 +149,21 @@ class LibraryViewModel(
 
     fun retry() = retryTick.update { it + 1 }
 
+    private val _refreshing = MutableStateFlow(false)
+
+    /** True while a rescan the user asked for (menu or pull down) runs. */
+    val refreshing: StateFlow<Boolean> = _refreshing
+
     /** User-requested rescan: reports what changed once it finishes. */
     fun rescan() {
+        if (_refreshing.value) return
+        _refreshing.value = true
         viewModelScope.launch {
-            library.rescan().toMessages().forEach { _messages.send(it) }
+            try {
+                library.rescan().toMessages().forEach { _messages.send(it) }
+            } finally {
+                _refreshing.value = false
+            }
         }
     }
 
@@ -146,6 +186,8 @@ class LibraryViewModel(
         private const val TAG = "PlaylyLibrary"
         private const val RECENT_ON_HOME = 20
         private val SOURCE = PlaybackSource(PlaybackSource.Kind.AllTracks)
+        /** The dice's memory lives as long as the app process: no repeats within a session. */
+        private val LUCK = LuckySession()
         val Factory = viewModelFactory {
             initializer { LibraryViewModel(container.library, container.playback, container.settings) }
         }

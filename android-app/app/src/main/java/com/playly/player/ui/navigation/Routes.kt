@@ -9,6 +9,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object HomeGraph
 @Serializable data object HomeRoute
 @Serializable data object RecentRoute
+/** Listening statistics, opened from Recent. */
+@Serializable data object StatsRoute
 @Serializable data object LibraryRoute
 @Serializable data object PlaylistsRoute
 @Serializable data object SearchRoute
@@ -19,12 +21,12 @@ import kotlinx.serialization.Serializable
 /** Stage 9.3: Settings → About pages. */
 @Serializable data object ErrorLogRoute
 @Serializable data object LicensesRoute
+/** 2.1 stage 7: Settings → Appearance → Background, the full-screen background editor. */
+@Serializable data object BackdropRoute
 /** A playlist's page; outside the tab graphs, like Settings, so it opens from Search as well. */
 @Serializable data class PlaylistRoute(val id: Long)
 /** "Add tracks" picker of a playlist. */
 @Serializable data class AddTracksRoute(val playlistId: Long)
-/** An album, artist, genre or folder page (stage 7); [kind] is a CollectionKind name. */
-@Serializable data class CollectionRoute(val kind: String, val key: String)
 
 /**
  * The four bottom-bar destinations (spec §4). [route] is what the tab navigates to (a graph

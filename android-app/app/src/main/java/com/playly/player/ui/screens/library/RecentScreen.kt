@@ -8,6 +8,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
@@ -22,8 +24,11 @@ import com.playly.player.data.library.LibraryRepository
 import com.playly.player.designsystem.PlaylyTheme
 import com.playly.player.designsystem.components.EmptyState
 import com.playly.player.designsystem.components.LoadingState
+import com.playly.player.designsystem.components.PlaylyIconButton
 import com.playly.player.designsystem.components.PlaylyTopBar
+import com.playly.player.data.library.LibraryContent
 import com.playly.player.playback.PlaybackController
+import kotlin.random.Random
 import com.playly.player.playback.PlaybackSource
 import com.playly.player.ui.container
 import com.playly.player.ui.player.LocalPlayerLauncher
@@ -52,6 +57,12 @@ class RecentViewModel(library: LibraryRepository, private val playback: Playback
 
     fun play(tracks: List<TrackListItem>, index: Int) = playback.playTracks(tracks.map { it.id }, index, source = SOURCE)
 
+    fun playAll(tracks: List<TrackListItem>, shuffle: Boolean) {
+        if (tracks.isEmpty()) return
+        val start = if (shuffle) Random.nextInt(tracks.size) else 0
+        playback.playTracks(tracks.map { it.id }, start, shuffle = shuffle, source = SOURCE)
+    }
+
     companion object {
         private const val LIMIT = 200
         private val SOURCE = PlaybackSource(PlaybackSource.Kind.Recent)
@@ -59,9 +70,12 @@ class RecentViewModel(library: LibraryRepository, private val playback: Playback
     }
 }
 
-/** "See all" from Home's shelf: recently played tracks, newest first. */
+/**
+ * "See all" from Home's shelf: recently played tracks, newest first, under the same count and
+ * Play / Shuffle header as the library; the chart icon opens statistics.
+ */
 @Composable
-fun RecentScreen(onBack: () -> Unit, viewModel: RecentViewModel = viewModel(factory = RecentViewModel.Factory)) {
+fun RecentScreen(onBack: () -> Unit, onOpenStats: () -> Unit, viewModel: RecentViewModel = viewModel(factory = RecentViewModel.Factory)) {
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
     val nowPlayingId by viewModel.nowPlayingId.collectAsStateWithLifecycle()
     val launcher = LocalPlayerLauncher.current
@@ -69,6 +83,7 @@ fun RecentScreen(onBack: () -> Unit, viewModel: RecentViewModel = viewModel(fact
         PlaylyTopBar(
             title = stringResource(R.string.home_recent),
             onBack = onBack,
+            actions = { PlaylyIconButton(R.drawable.ic_stats, stringResource(R.string.stats_open), onOpenStats) },
         )
         val list = tracks
         when {
@@ -81,12 +96,31 @@ fun RecentScreen(onBack: () -> Unit, viewModel: RecentViewModel = viewModel(fact
             else -> {
                 val listState = rememberLazyListState()
                 val origins = rememberListOrigin(listState)
+                val labels = rememberTrackRowLabels()
+                val content = remember(list) { LibraryContent.Tracks(list.size, list.sumOf { it.durationMs }) }
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize().then(origins.modifier),
                     contentPadding = PaddingValues(bottom = PlaylyTheme.spacing.md),
                 ) {
-                    trackItems(list, nowPlayingId) { index, key ->
+                    item(key = RECENT_HEADER_KEY, contentType = "header") {
+                        TrackListHeader(
+                            content = content,
+                            progress = null,
+                            sort = null,
+                            onSort = {},
+                            onPlayAll = {
+                                viewModel.playAll(list, shuffle = false)
+                                launcher.trackStarted(origins.of(RECENT_HEADER_KEY))
+                            },
+                            onShuffleAll = {
+                                viewModel.playAll(list, shuffle = true)
+                                launcher.trackStarted(origins.of(RECENT_HEADER_KEY))
+                            },
+                            modifier = Modifier.padding(top = PlaylyTheme.spacing.xs),
+                        )
+                    }
+                    trackItems(list, nowPlayingId, labels = labels) { index, key ->
                         viewModel.play(list, index)
                         launcher.trackStarted(origins.of(key))
                     }
@@ -95,3 +129,5 @@ fun RecentScreen(onBack: () -> Unit, viewModel: RecentViewModel = viewModel(fact
         }
     }
 }
+
+private const val RECENT_HEADER_KEY = "recent-header"

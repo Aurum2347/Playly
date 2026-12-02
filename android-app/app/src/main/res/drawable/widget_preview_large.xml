@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Picker preview of the 4x2 widget (Android 11 and older). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="160dp"
+    android:viewportWidth="320"
+    android:viewportHeight="160">
+    <path
+        android:fillColor="#F2141417"
+        android:pathData="M 22,0 h 276 a 22,22 0 0 1 22,22 v 116 a 22,22 0 0 1 -22,22 h -276 a 22,22 0 0 1 -22,-22 v -116 a 22,22 0 0 1 22,-22 Z" />
+    <path
+        android:fillColor="#FF2A2A30"
+        android:pathData="M 28,14 h 104 a 14,14 0 0 1 14,14 v 104 a 14,14 0 0 1 -14,14 h -104 a 14,14 0 0 1 -14,-14 v -104 a 14,14 0 0 1 14,-14 Z" />
+    <path
+        android:fillColor="#FFF0F0F0"
+        android:pathData="M 168,26 h 108 a 6,6 0 0 1 6,6 v 0 a 6,6 0 0 1 -6,6 h -108 a 6,6 0 0 1 -6,-6 v 0 a 6,6 0 0 1 6,-6 Z" />
+    <path
+        android:fillColor="#FF8A8A92"
+        android:pathData="M 166.5,48 h 71.0 a 4.5,4.5 0 0 1 4.5,4.5 v 0.0 a 4.5,4.5 0 0 1 -4.5,4.5 h -71.0 a 4.5,4.5 0 0 1 -4.5,-4.5 v -0.0 a 4.5,4.5 0 0 1 4.5,-4.5 Z" />
+    <path
+        android:fillColor="#FF8A8A92"
+        android:pathData="M 164,76 h 138 a 2,2 0 0 1 2,2 v 0 a 2,2 0 0 1 -2,2 h -138 a 2,2 0 0 1 -2,-2 v 0 a 2,2 0 0 1 2,-2 Z" />
+    <path
+        android:fillColor="#FFF0F0F0"
+        android:pathData="M 164,76 h 56 a 2,2 0 0 1 2,2 v 0 a 2,2 0 0 1 -2,2 h -56 a 2,2 0 0 1 -2,-2 v 0 a 2,2 0 0 1 2,-2 Z" />
+    <path
+        android:fillColor="#FFF0F0F0"
+        android:pathData="M 188,118 L 200,109 L 200,127 Z M 184,109 h 3 v 18 h -3 Z" />
+    <path
+        android:fillColor="#FFF0F0F0"
+        android:pathData="M 211,118 a 22,22 0 1 0 44,0 a 22,22 0 1 0 -44,0 Z" />
+    <path
+        android:fillColor="#FF141417"
+        android:pathData="M 226.6,109.2 L 242.6,118 L 226.6,126.8 Z" />
+    <path
+        android:fillColor="#FFF0F0F0"
+        android:pathData="M 278,118 L 266,109 L 266,127 Z M 282,109 h -3 v 18 h 3 Z" />
+</vector>

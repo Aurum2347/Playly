@@ -57,8 +57,7 @@ class TagRepository(
         mutex.withLock {
             val track = library.track(trackId)?.takeIf { it.isAvailable } ?: return@withLock TagSaveResult.Missing
             val format = TagFormat.of(track.fileName, track.mimeType) ?: return@withLock TagSaveResult.Unsupported
-            val source = track.sourceId?.let { library.source(it) } ?: return@withLock TagSaveResult.NoWriteAccess
-            if (!library.canWrite(source)) return@withLock TagSaveResult.NoWriteAccess
+            if (!library.canWrite(track)) return@withLock TagSaveResult.NoWriteAccess
             val clean = edit.cleaned()
             require(clean.isValid) { "Title must not be blank" }
             workDir.mkdirs()

@@ -1,7 +1,9 @@
 package com.playly.player.ui.screens.favorites
 
+import com.playly.player.designsystem.components.LikedCover
 import com.playly.player.designsystem.components.PlaylyIcon
 import com.playly.player.designsystem.components.HeroHeader
+import com.playly.player.designsystem.components.TopBarPlay
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.graphics.Color
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +34,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.playly.player.R
 import com.playly.player.data.favorites.FavoriteSort
 import com.playly.player.designsystem.PlaylyTheme
+import com.playly.player.designsystem.components.HeaderAction
+import com.playly.player.designsystem.components.HeaderActions
 import com.playly.player.designsystem.components.EmptyState
 import com.playly.player.designsystem.components.LoadingState
 import com.playly.player.designsystem.components.PlaylyButton
@@ -42,6 +47,7 @@ import com.playly.player.ui.actions.rememberTrackSelection
 import com.playly.player.ui.player.LocalPlayerLauncher
 import com.playly.player.ui.player.rememberListOrigin
 import com.playly.player.ui.screens.library.SortButton
+import com.playly.player.ui.screens.library.rememberTrackRowLabels
 import com.playly.player.ui.screens.library.trackItems
 import com.playly.player.ui.tracksSummaryLabel
 
@@ -59,12 +65,22 @@ fun FavoritesScreen(onBack: () -> Unit, viewModel: FavoritesViewModel = viewMode
     val origins = rememberListOrigin(listState)
     val headerGone by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
     val current = page
+    val labels = rememberTrackRowLabels()
 
     Column(Modifier.fillMaxSize()) {
         if (current != null && selection.isActive) {
             SelectionTopBar(selection, current.tracks)
         } else {
-            PlaylyTopBar(title = if (headerGone) stringResource(R.string.favorites_title) else "", onBack = onBack)
+            PlaylyTopBar(
+                title = if (headerGone) stringResource(R.string.favorites_title) else "",
+                onBack = onBack,
+                actions = {
+                    TopBarPlay(headerGone && current != null && current.tracks.isNotEmpty(), stringResource(R.string.action_play_all)) {
+                        current?.let { viewModel.playAll(it.tracks, false) }
+                        launcher.trackStarted(null)
+                    }
+                },
+            )
         }
         when {
             current == null -> LoadingState(stringResource(R.string.state_loading_library))
@@ -87,9 +103,10 @@ fun FavoritesScreen(onBack: () -> Unit, viewModel: FavoritesViewModel = viewMode
                         },
                         onSort = viewModel::setSort,
                         onSelect = selection::start,
+                        listState = listState,
                     )
                 }
-                trackItems(current.tracks, nowPlayingId, selection) { index, key ->
+                trackItems(current.tracks, nowPlayingId, selection, labels) { index, key ->
                     viewModel.play(current.tracks, index)
                     launcher.trackStarted(origins.of(key))
                 }
@@ -99,34 +116,35 @@ fun FavoritesScreen(onBack: () -> Unit, viewModel: FavoritesViewModel = viewMode
 }
 
 @Composable
-private fun FavoritesHeader(page: FavoritesPage, onPlay: (shuffle: Boolean) -> Unit, onSort: (FavoriteSort) -> Unit, onSelect: () -> Unit) {
+private fun FavoritesHeader(
+    page: FavoritesPage,
+    onPlay: (shuffle: Boolean) -> Unit,
+    onSort: (FavoriteSort) -> Unit,
+    onSelect: () -> Unit,
+    listState: LazyListState? = null,
+) {
     val colors = PlaylyTheme.colors
     Column(Modifier.fillMaxWidth()) {
         HeroHeader(
             title = stringResource(R.string.favorites_title),
+            listState = listState,
             tintFrom = null,
             fallbackTint = colors.like,
-            art = { size ->
-                Box(
-                    Modifier
-                        .size(size)
-                        .clip(PlaylyTheme.shapes.medium)
-                        .background(Brush.linearGradient(listOf(colors.like, colors.like.copy(alpha = 0.35f), colors.element))),
-                    contentAlignment = Alignment.Center,
-                ) { PlaylyIcon(R.drawable.ic_favorite, contentDescription = null, tint = Color.White, size = size * 0.36f) }
-            },
+            art = { size -> LikedCover(Modifier.size(size), shape = PlaylyTheme.shapes.medium) },
             onPlay = { onPlay(false) },
             playLabel = stringResource(R.string.action_play_all),
             meta = tracksSummaryLabel(page.tracks.size, page.totalDurationMs),
             actions = {
-                PlaylyIconButton(R.drawable.ic_shuffle, stringResource(R.string.action_shuffle_all), { onPlay(true) }, tint = colors.textSecondary)
-                PlaylyIconButton(R.drawable.ic_select, stringResource(R.string.action_select), onSelect, tint = colors.textSecondary)
+                HeaderActions(
+                    listOf(
+                        HeaderAction(R.drawable.ic_shuffle, stringResource(R.string.action_shuffle_all)) { onPlay(true) },
+                        HeaderAction(R.drawable.ic_select, stringResource(R.string.action_select), onSelect),
+                    ),
+                ) {
+                    SortButton(FavoriteSort.entries, page.sort, { it.label }, onSort)
+                }
             },
         )
-        Row(Modifier.fillMaxWidth().padding(end = PlaylyTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.weight(1f))
-            SortButton(FavoriteSort.entries, page.sort, { it.label }, onSort)
-        }
     }
 }
 

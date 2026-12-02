@@ -51,21 +51,17 @@ class CoverStore(private val context: Context) {
     }
 
     /** Gives [trackUri] the cover of [from]; false when [from] has no picture. */
-    suspend fun setTrackCover(trackUri: String, from: Artwork): Boolean = withContext(Dispatchers.IO) {
+    suspend fun setTrackCover(trackUri: String, from: Any): Boolean = withContext(Dispatchers.IO) {
         val file = copy(from, "track") ?: return@withContext false
-        val old = TrackCovers.pathFor(trackUri)
-        TrackCovers.set(trackUri, file.path)
-        saveIndex()
-        old?.let { File(it).delete() }
-        true
+        if (record(trackUri, file.path)) true else {
+            file.delete()
+            false
+        }
     }
 
     /** Back to the track's own cover. */
     suspend fun resetTrackCover(trackUri: String) = withContext(Dispatchers.IO) {
-        val old = TrackCovers.pathFor(trackUri) ?: return@withContext
-        TrackCovers.set(trackUri, null)
-        saveIndex()
-        File(old).delete()
+        record(trackUri, null)
     }
 
     /** A copy of [from]'s cover for a playlist, as a file uri; null when it has no picture. */
@@ -73,12 +69,12 @@ class CoverStore(private val context: Context) {
         copy(from, "playlist")?.let { Uri.fromFile(it).toString() }
     }
 
-    private suspend fun copy(from: Artwork, prefix: String): File? {
+    private suspend fun copy(from: Any, prefix: String): File? {
         val request = ImageRequest.Builder(context).data(from).size(EDGE).allowHardware(false).build()
         val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult ?: return null
         val bitmap = result.image.asDrawable(context.resources).toBitmap()
         dir.mkdirs()
-        val file = dir.resolve("$prefix-${System.currentTimeMillis()}-${(from.uri + from.version).hashCode().toUInt()}.jpg")
+        val file = dir.resolve("$prefix-${System.currentTimeMillis()}-${java.util.UUID.randomUUID()}.jpg")
         return try {
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
             file
@@ -88,11 +84,24 @@ class CoverStore(private val context: Context) {
         }
     }
 
-    private fun saveIndex() {
-        dir.mkdirs()
+    @Synchronized
+    private fun record(key: String, path: String?): Boolean {
+        val old = TrackCovers.pathFor(key)
+        val next = TrackCovers.snapshot().toMutableMap()
+        if (path == null) next.remove(key) else next[key] = path
         val tmp = dir.resolve("$INDEX.tmp")
-        tmp.writeText(Json.encodeToString(TrackCovers.snapshot()))
-        tmp.renameTo(index)
+        return try {
+            dir.mkdirs()
+            tmp.writeText(Json.encodeToString(next))
+            java.nio.file.Files.move(tmp.toPath(), index.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            TrackCovers.set(key, path)
+            old?.let { File(it).delete() }
+            true
+        } catch (_: java.io.IOException) {
+            tmp.delete()
+            false
+        }
     }
 
     companion object {

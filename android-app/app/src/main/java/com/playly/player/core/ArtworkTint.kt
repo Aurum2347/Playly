@@ -41,6 +41,23 @@ object ArtworkTint {
         return hsvToArgb(hsv[0], min(hsv[1], MAX_SATURATION), VALUE)
     }
 
+    /**
+     * The player accent (play button, seek bar) taken from a cover [tint]: same hue, bright and
+     * soft on a dark theme (black text on it), deeper on a light one (white text). Null for a grey
+     * cover, which keeps the user's own accent.
+     */
+    fun accentFrom(tint: Int, darkTheme: Boolean): Int? {
+        val hsv = rgbToHsv(((tint shr 16) and 0xFF).toFloat(), ((tint shr 8) and 0xFF).toFloat(), (tint and 0xFF).toFloat())
+        if (hsv[1] < MIN_ACCENT_SATURATION) return null
+        return if (darkTheme) {
+            hsvToArgb(hsv[0], min(0.2f + hsv[1], 0.55f), 0.93f)
+        } else {
+            hsvToArgb(hsv[0], min(0.4f + hsv[1], 0.8f), 0.5f)
+        }
+    }
+
+    const val MIN_ACCENT_SATURATION = 0.12f
+
     /** [r], [g], [b] in 0..255; returns hue 0..360, saturation and value 0..1. */
     internal fun rgbToHsv(r: Float, g: Float, b: Float): FloatArray {
         val hi = max(r, max(g, b))

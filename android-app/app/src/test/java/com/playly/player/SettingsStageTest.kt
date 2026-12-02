@@ -7,7 +7,10 @@ import com.playly.player.data.db.TrackEntity
 import com.playly.player.data.library.scan.LibraryFilter
 import com.playly.player.data.library.scan.TrackReconciler
 import com.playly.player.data.library.scan.hiddenRowIds
+import com.playly.player.data.backup.BackupFile
 import com.playly.player.data.settings.AccentChoice
+import com.playly.player.data.settings.BackdropKind
+import com.playly.player.data.settings.BackdropStyle
 import com.playly.player.data.settings.ListDensity
 import com.playly.player.data.settings.QueueEndAction
 import com.playly.player.data.settings.SettingsRepository
@@ -113,7 +116,9 @@ class SettingsStageTest {
         val saved = repo.exportBackup()
         assertFalse("last_scan_at" in saved)
         withRepo { other ->
-            val values = saved + ("pause_on_noisy" to JsonPrimitive("yes")) + ("unknown_key" to JsonPrimitive(1))
+            // Old backups still carry the sorts of the removed album/artist/genre/folder pages.
+            val values = saved + ("pause_on_noisy" to JsonPrimitive("yes")) + ("unknown_key" to JsonPrimitive(1)) +
+                ("album_sort" to JsonPrimitive("Year")) + ("folder_sort" to JsonPrimitive("TrackCount"))
             assertEquals(3, other.importBackup(values))
             val s = other.settings.first()
             assertEquals(30, s.minTrackSeconds)
@@ -155,5 +160,45 @@ class SettingsStageTest {
         }
         assertEquals(AccentChoice.Neutral, AccentChoice.fromName("Rainbow"))
         assertEquals(ListDensity.Comfortable, ListDensity.fromName(null))
+    }
+
+    @Test
+    fun oldBackupWithRemovedSettingsStillRestores() = withRepo { repo ->
+        // A 2.1 pre-release backup: profile name, avatar and recent accent colours were features then.
+        val text = """
+            {"format": "playly-android-backup", "createdAt": 1, "appVersion": "2.1.0",
+             "settings": {"profile_name": "Anna", "avatar_file": "avatar-1.png", "accent_recent": "8AB8FF,FF9EC4",
+                          "accent": "Violet", "list_artwork": false, "crossfade_seconds": 4}}
+        """.trimIndent()
+        val file = BackupFile.json.decodeFromString(BackupFile.serializer(), text)
+        assertEquals(3, repo.importBackup(file.settings))
+        val s = repo.settings.first()
+        assertEquals(AccentChoice.Violet, s.accent)
+        assertFalse(s.listArtwork)
+        assertEquals(4, s.crossfadeSeconds)
+        val saved = repo.exportBackup()
+        listOf("profile_name", "avatar_file", "accent_recent").forEach { assertFalse(it in saved) }
+        // Nothing to drop here; a device that had them set loses them without touching the rest.
+        repo.dropRetiredKeys()
+        assertEquals(saved, repo.exportBackup())
+    }
+
+    @Test
+    fun backdropMigratesOldWallpaperAndTravelsInBackups() = withRepo { repo ->
+        repo.setWallpaper("wallpaper-1.jpg")
+        val old = repo.settings.first().backdrop
+        assertEquals(BackdropKind.Image, old.kind)
+        assertEquals(1f, old.uiOpacity, 0.001f)
+        repo.setBackdrop(BackdropStyle(kind = BackdropKind.Cover, dim = 0.3f), "wallpaper-1.jpg")
+        val saved = repo.exportBackup()
+        assertTrue("backdrop" in saved)
+        // The picture file belongs to the device, not to the backup.
+        assertFalse("wallpaper_file" in saved)
+        withRepo { other ->
+            other.importBackup(saved)
+            val s = other.settings.first()
+            assertEquals(BackdropKind.Cover, s.backdrop.kind)
+            assertEquals(0.3f, s.backdrop.dim, 0.001f)
+        }
     }
 }

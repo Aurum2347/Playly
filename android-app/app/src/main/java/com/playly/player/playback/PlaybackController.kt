@@ -125,6 +125,15 @@ data class QueueSnapshot(
     val queuedCount: Int get() = upNext.takeWhile { it.queued }.size
 }
 
+/** The tracks either side of [current] in play order (repeat-all wraps); null where there is none. */
+data class QueueNeighbors(
+    val previous: QueueEntry? = null,
+    val current: QueueEntry? = null,
+    val next: QueueEntry? = null,
+    /** Covers to decode ahead (the neighbours and one more each side), nearest first. */
+    val preload: List<Artwork> = emptyList(),
+)
+
 /** What "Play next" / "Add to queue" did. */
 sealed interface QueueAddResult {
     /** [started]: nothing was playing, so the tracks started right away. */
@@ -198,6 +207,12 @@ class PlaybackController(context: Context) {
         .distinctUntilChanged()
         .flowOn(Dispatchers.Main.immediate)
 
+    /** The tracks either side of the current one, for the cover pager in the full player. */
+    val neighbors: Flow<QueueNeighbors> = queueChanges
+        .map { buildNeighbors() }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.Main.immediate)
+
     /** Connect while any activity is started; release in the background (Media3 guidance). */
     fun start() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -214,15 +229,24 @@ class PlaybackController(context: Context) {
      * resumes if that exact track of that exact list is already current; true / false set the mode
      * and always start over ("Shuffle" / "Play" buttons).
      */
-    fun playTracks(trackIds: List<Long>, startIndex: Int, shuffle: Boolean? = null, source: PlaybackSource? = null) {
+    fun playTracks(
+        trackIds: List<Long>,
+        startIndex: Int,
+        shuffle: Boolean? = null,
+        source: PlaybackSource? = null,
+        /** 2.3 S3, the dice: a paused player only changes the track (prepared, not played). */
+        keepPaused: Boolean = false,
+    ) {
         if (trackIds.isEmpty() || startIndex !in trackIds.indices) return
         withController { c ->
+            val stayPaused = keepPaused && c.mediaItemCount > 0 && !c.playWhenReady
             // Tapping the track that is already current in the same list resumes, not restarts.
             if (shuffle == null && isCurrentQueue(c, trackIds, startIndex)) {
-                if (!c.isPlaying) Util.handlePlayButtonAction(c)
+                if (!c.isPlaying && !stayPaused) Util.handlePlayButtonAction(c)
                 return@withController
             }
             val args = Bundle().apply {
+                if (stayPaused) putBoolean(PlaybackCommands.ARG_PLAY, false)
                 putLongArray(PlaybackCommands.ARG_TRACK_IDS, trackIds.toLongArray())
                 putInt(PlaybackCommands.ARG_START_INDEX, startIndex)
                 if (shuffle != null) putBoolean(PlaybackCommands.ARG_SHUFFLE, shuffle)
@@ -244,6 +268,9 @@ class PlaybackController(context: Context) {
 
     /** Restarts the track after the first seconds, otherwise goes to the previous one. */
     fun previous() = withController { it.seekToPrevious() }
+
+    /** Always the previous track (the cover swipe shows its cover), never a restart of this one. */
+    fun previousTrack() = withController { it.seekToPreviousMediaItem() }
 
     fun toggleShuffle() = withController { it.sendCustomCommand(PlaybackCommands.TOGGLE_SHUFFLE, Bundle.EMPTY) }
 
@@ -360,31 +387,55 @@ class PlaybackController(context: Context) {
         if (timeline.isEmpty) return QueueSnapshot()
         val queuedUids = c.sessionExtras.getLongArray(PlaybackCommands.EXTRA_QUEUED_UIDS)?.toHashSet().orEmpty()
         val window = Timeline.Window()
-        fun entryAt(index: Int): QueueEntry? {
-            val item = timeline.getWindow(index, window).mediaItem
-            val id = TrackMediaItems.trackId(item) ?: return null
-            val metadata = item.mediaMetadata
-            val uid = TrackMediaItems.uid(item)
-            return QueueEntry(
-                index = index,
-                uid = uid,
-                trackId = id,
-                title = metadata.title?.toString().orEmpty(),
-                artist = metadata.artist?.toString(),
-                artwork = ArtworkUri.parse(metadata.artworkUri),
-                queued = uid != 0L && uid in queuedUids,
-            )
-        }
         val shuffle = c.shuffleModeEnabled
         val current = c.currentMediaItemIndex.takeIf { it in 0 until timeline.windowCount } ?: return QueueSnapshot()
         val upNext = ArrayList<QueueEntry>()
         var next = timeline.getNextWindowIndex(current, Player.REPEAT_MODE_OFF, shuffle)
         // Bounded by the window count: a malformed order can never loop forever.
         while (next != C.INDEX_UNSET && upNext.size < timeline.windowCount) {
-            entryAt(next)?.let(upNext::add)
+            entryAt(timeline, next, window, queuedUids)?.let(upNext::add)
             next = timeline.getNextWindowIndex(next, Player.REPEAT_MODE_OFF, shuffle)
         }
-        return QueueSnapshot(current = entryAt(current), upNext = upNext, repeat = c.repeat())
+        return QueueSnapshot(current = entryAt(timeline, current, window, queuedUids), upNext = upNext, repeat = c.repeat())
+    }
+
+    /** Two windows only: the player's cover pager reads it all the time, a long queue costs nothing. */
+    private fun buildNeighbors(): QueueNeighbors {
+        val c = controller ?: return QueueNeighbors()
+        val timeline = c.currentTimeline
+        if (timeline.isEmpty) return QueueNeighbors()
+        val current = c.currentMediaItemIndex.takeIf { it in 0 until timeline.windowCount } ?: return QueueNeighbors()
+        // As seekToNextMediaItem / seekToPreviousMediaItem move: repeat-one steps like off, repeat-all wraps.
+        val mode = if (c.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
+        val shuffle = c.shuffleModeEnabled
+        val window = Timeline.Window()
+        val around = QueueNeighborRules.around(current, { index, forward ->
+            val to = if (forward) timeline.getNextWindowIndex(index, mode, shuffle) else timeline.getPreviousWindowIndex(index, mode, shuffle)
+            to.takeIf { it != C.INDEX_UNSET }
+        })
+        fun at(index: Int?) = index?.let { entryAt(timeline, it, window, emptySet()) }
+        return QueueNeighbors(
+            previous = at(around.previous),
+            current = entryAt(timeline, current, window, emptySet()),
+            next = at(around.next),
+            preload = around.preload.mapNotNull { at(it)?.artwork }.distinct(),
+        )
+    }
+
+    private fun entryAt(timeline: Timeline, index: Int, window: Timeline.Window, queuedUids: Set<Long>): QueueEntry? {
+        val item = timeline.getWindow(index, window).mediaItem
+        val id = TrackMediaItems.trackId(item) ?: return null
+        val metadata = item.mediaMetadata
+        val uid = TrackMediaItems.uid(item)
+        return QueueEntry(
+            index = index,
+            uid = uid,
+            trackId = id,
+            title = metadata.title?.toString().orEmpty(),
+            artist = metadata.artist?.toString(),
+            artwork = ArtworkUri.parse(metadata.artworkUri),
+            queued = uid != 0L && uid in queuedUids,
+        )
     }
 
     private fun isCurrentQueue(c: MediaController, trackIds: List<Long>, startIndex: Int): Boolean {

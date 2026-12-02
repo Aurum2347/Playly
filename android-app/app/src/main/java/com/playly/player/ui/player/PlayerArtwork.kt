@@ -7,6 +7,8 @@ import androidx.compose.ui.graphics.Brush
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -61,7 +63,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the cover slot shows: [image] null is the Playly placeholder. */
-private data class ShownArt(val trackId: Long, val artwork: Artwork?, val image: Image?) {
+/** [loading]: a placeholder while the cover decodes (keeps the old tint); otherwise [image] null means "no cover". */
+private data class ShownArt(val trackId: Long, val artwork: Artwork?, val image: Image?, val loading: Boolean = false) {
     fun isFor(track: NowPlaying) = trackId == track.trackId && artwork == track.artwork
 }
 
@@ -75,9 +78,17 @@ private data class ShownArt(val trackId: Long, val artwork: Artwork?, val image:
  * the extra work while the setting is off.
  */
 @Composable
-internal fun PlayerArtwork(track: NowPlaying, size: Dp, onTint: ((Color?) -> Unit)?, playing: Boolean = true) {
+internal fun PlayerArtwork(
+    track: NowPlaying,
+    size: Dp,
+    onTint: ((Color?) -> Unit)?,
+    playing: Boolean = true,
+    swipedIn: () -> Boolean = { false },
+) {
     val context = LocalContext.current
-    val px = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(1)
+    // Decoded in 256 px steps: a rotation or a slightly different layout reuses the cached
+    // bitmap instead of reloading (a blank square for a moment).
+    val px = playerPx(size)
     val loader = SingletonImageLoader.get(context)
     val motion = PlaylyTheme.motion
     val colors = PlaylyTheme.colors
@@ -92,12 +103,27 @@ internal fun PlayerArtwork(track: NowPlaying, size: Dp, onTint: ((Color?) -> Uni
             return@LaunchedEffect
         }
         if (shown?.isFor(track) == true && shown?.image != null && cachedImage(loader, art, px) === shown?.image) return@LaunchedEffect
+        // Swiped in but not decoded yet: the old cover must not spring back into the centre the
+        // neighbour just left, so the placeholder holds the place until the cover is ready.
+        if (swipedIn() && shown?.isFor(track) != true && cachedImage(loader, art, px) == null) {
+            shown = ShownArt(track.trackId, art, null, loading = true)
+        }
         coroutineScope {
             val load = async { loader.execute(request(context, art, px)).image }
             val inTime = withTimeoutOrNull(SWAP_WAIT_MS) { load.await(); true }
-            if (inTime == null && shown?.isFor(track) != true) shown = ShownArt(track.trackId, art, null)
+            if (inTime == null && shown?.isFor(track) != true) shown = ShownArt(track.trackId, art, null, loading = true)
             shown = ShownArt(track.trackId, art, load.await())
         }
+    }
+
+    // A cover already in memory (the pager preloads the neighbours) is shown in this very frame,
+    // not one frame later from the effect above: after a swipe the old cover never flashes back.
+    val ready = remember(track.trackId, track.artwork, px, custom) { cached(loader, track, px) }
+    val target = when {
+        shown?.isFor(track) == true -> shown
+        ready != null -> ready
+        swipedIn() -> ShownArt(track.trackId, track.artwork, null, loading = true)
+        else -> shown
     }
 
     val latestOnTint by rememberUpdatedState(onTint)
@@ -106,19 +132,24 @@ internal fun PlayerArtwork(track: NowPlaying, size: Dp, onTint: ((Color?) -> Uni
         val current = shown ?: return@LaunchedEffect
         if (!tintEnabled || !current.isFor(track)) return@LaunchedEffect
         val image = current.image
-        // A placeholder while a slow cover loads keeps the previous tint; a track without art clears it.
-        if (image == null && current.artwork != null) return@LaunchedEffect
+        // A placeholder while a slow cover loads keeps the previous tint; a track without art (or
+        // whose cover fails to decode) clears it, so the accent eases back to the user's own.
+        if (current.loading) return@LaunchedEffect
         val tint = image?.let { withContext(Dispatchers.Default) { tintOf(it) } }
         latestOnTint?.invoke(tint)
     }
 
     // Desktop now-playing: the cover rests a little smaller while paused.
+    val flight = LocalPlayerLauncher.current.flight
     val restScale by animateFloatAsState(if (playing) 1f else PAUSED_SCALE, motion.expand(), label = "artRest")
     AnimatedContent(
-        targetState = shown,
+        targetState = target,
         contentKey = { it?.trackId to (it?.image != null) },
         transitionSpec = {
-            if (motion.reduced) {
+            if (swipedIn()) {
+                // The pager already slid this cover into place.
+                EnterTransition.None togetherWith ExitTransition.None
+            } else if (motion.reduced) {
                 fadeIn(motion.fade()) togetherWith fadeOut(motion.fade())
             } else {
                 (fadeIn(motion.fade(PlaylyMotion.DURATION_LONG)) + scaleIn(motion.expand(), initialScale = 1.06f)) togetherWith
@@ -126,7 +157,9 @@ internal fun PlayerArtwork(track: NowPlaying, size: Dp, onTint: ((Color?) -> Uni
             }
         },
         label = "playerArtwork",
-        modifier = Modifier.graphicsLayer { scaleX = restScale; scaleY = restScale },
+        modifier = Modifier
+            .graphicsLayer { scaleX = restScale; scaleY = restScale }
+            .playerFlightTarget(flight, px),
     ) { art ->
         Box(
             Modifier
@@ -150,6 +183,64 @@ internal fun PlayerArtwork(track: NowPlaying, size: Dp, onTint: ((Color?) -> Uni
     }
 }
 
+/** The pager's cover size in decode pixels: the same 256 px steps as [PlayerArtwork], so the cache keys match. */
+@Composable
+private fun playerPx(size: Dp): Int =
+    with(LocalDensity.current) { size.roundToPx() }.let { ((it + PX_STEP - 1) / PX_STEP) * PX_STEP }.coerceAtLeast(PX_STEP)
+
+/**
+ * A neighbour's cover in the pager. Decoded with the very request [PlayerArtwork] uses (same
+ * memory cache key), drawn straight from the decoded image: shown in the first frame when it is
+ * in memory, so it is there the moment a drag pulls it in, and when it becomes the current track
+ * the big cover finds it ready (no reload, no flash). Until then, and for a track without a
+ * cover, the note placeholder shows, so a swipe never pulls in an empty box.
+ */
+@Composable
+internal fun NeighborArtwork(artwork: Artwork?, size: Dp, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val loader = SingletonImageLoader.get(context)
+    val colors = PlaylyTheme.colors
+    val px = playerPx(size)
+    val custom = artwork?.let { TrackCovers.pathFor(it.uri) }
+    var image by remember(artwork, px, custom) { mutableStateOf(artwork?.let { cachedImage(loader, it, px) }) }
+    LaunchedEffect(artwork, px, custom) {
+        if (artwork != null && image == null) image = loader.execute(request(context, artwork, px)).image
+    }
+    Box(
+        modifier
+            .size(size)
+            .shadow(ART_ELEVATION / 2, PlaylyTheme.shapes.large, clip = true, ambientColor = colors.shadow, spotColor = colors.shadow)
+            .background(colors.surfaceRaised),
+        contentAlignment = Alignment.Center,
+    ) {
+        val shown = image
+        if (shown != null) {
+            Image(
+                painter = remember(shown) { shown.asPainter(context) },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            PlaylyIcon(R.drawable.ic_music_note, contentDescription = null, tint = colors.textFaint, size = (size * 0.25f).coerceAtMost(PLACEHOLDER_ICON_MAX))
+        }
+    }
+}
+
+/**
+ * Decodes [artworks] (the neighbours and the ones after them) into the memory cache at the
+ * player's size, nearest first, whatever is drawn: quick swipes in a row find every cover ready.
+ */
+@Composable
+internal fun PreloadPlayerArtwork(artworks: List<Artwork>, size: Dp) {
+    val context = LocalContext.current
+    val px = playerPx(size)
+    LaunchedEffect(artworks, px) {
+        val loader = SingletonImageLoader.get(context)
+        artworks.forEach { art -> if (cachedImage(loader, art, px) == null) loader.execute(request(context, art, px)) }
+    }
+}
+
 private fun cacheKey(art: Artwork, px: Int) = "player#${art.uri}#${art.version}#${art.sizeBytes}#$px#${TrackCovers.pathFor(art.uri).orEmpty()}"
 
 private fun request(context: Context, art: Artwork, px: Int) = ImageRequest.Builder(context)
@@ -157,6 +248,9 @@ private fun request(context: Context, art: Artwork, px: Int) = ImageRequest.Buil
     .size(px)
     .memoryCacheKey(cacheKey(art, px))
     .build()
+
+/** The player's decoded cover if it is in memory (the cover flight's copy uses it). */
+internal fun cachedPlayerImage(loader: ImageLoader, art: Artwork, px: Int): Image? = cachedImage(loader, art, px)
 
 private fun cachedImage(loader: ImageLoader, art: Artwork, px: Int): Image? =
     loader.memoryCache?.get(MemoryCache.Key(cacheKey(art, px)))?.image
@@ -234,3 +328,5 @@ private const val BACKDROP_ALPHA = 0.38f
 private const val BACKDROP_ZOOM = 1.25f
 private const val BACKDROP_FADE_MS = 600
 private val BACKDROP_BLUR = 64.dp
+
+private const val PX_STEP = 256

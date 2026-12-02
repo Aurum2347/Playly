@@ -12,6 +12,10 @@ import com.playly.player.data.db.PlaylyDatabase
 import com.playly.player.data.db.SQLITE_MAX_ARGS
 import com.playly.player.data.db.TrackEntity
 import com.playly.player.data.db.TrackLocation
+import com.playly.player.data.db.TrackOverrideEntity
+import com.playly.player.data.library.TagOverrides
+import com.playly.player.data.library.isLoose
+import androidx.core.net.toUri
 import com.playly.player.data.settings.SettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -141,11 +145,13 @@ class LibraryScanner(
             if (plan.allFolders || plan.folderIds.isNotEmpty()) {
                 val all = sources.all()
                 val chosen = if (plan.allFolders) all else all.filter { it.id in plan.folderIds }
-                for (source in chosen) {
+                // Folders first: a file both in a folder and added on its own stays the added one.
+                for (source in chosen.filterNot { it.isLoose }) {
                     val (result, found) = scanFolder(source, filter, now, foundBefore)
                     report += result
                     foundBefore += found
                 }
+                chosen.firstOrNull { it.isLoose }?.let { report += scanLooseFiles(it, now) }
                 if (plan.allFolders) lastFolderScanAt = now
             }
             settings.setLastScanAt(clock())
@@ -224,12 +230,71 @@ class LibraryScanner(
         }
     }
 
+    /**
+     * 2.1 fix stage 2: files added on their own (no folder) are checked one by one: changed ones
+     * are read again, deleted or revoked ones turn unavailable and come back when they return.
+     */
+    private suspend fun scanLooseFiles(source: LibrarySourceEntity, now: Long): ScanReport {
+        val existing = tracks.sourceTracks(source.id)
+        if (existing.isEmpty()) return ScanReport()
+        var unreadable = 0
+        val found = existing.mapNotNull { row ->
+            when (val read = folderScanner.readFile(row.uri.toUri(), row, source.id, now)) {
+                is FileRead.Found -> read.track
+                FileRead.Unreadable -> {
+                    unreadable++
+                    null
+                }
+                FileRead.Gone -> null
+            }
+        }
+        val result = TrackReconciler.reconcile(existing, found) { it.uri }
+        database.withTransaction {
+            if (sources.get(source.id) == null) return@withTransaction
+            // Only rows already known: a loose file is added by the listener, never by a scan.
+            apply(result.copy(inserts = emptyList()), now)
+            sources.updateScanState(source.id, accessible = true, scannedAt = now)
+        }
+        return ScanReport(0, result.updates.size, result.missingIds.size, unreadable)
+    }
+
     /** Must run inside a transaction. */
     private suspend fun apply(result: ReconcileResult, now: Long) {
         result.inserts.chunked(WRITE_CHUNK).forEach { tracks.insertAll(it) }
-        result.updates.chunked(WRITE_CHUNK).forEach { tracks.updateAll(it) }
+        withOverrides(result.updates).chunked(WRITE_CHUNK).forEach { tracks.updateAll(it) }
         result.missingIds.chunked(SQLITE_MAX_ARGS).forEach { tracks.markMissing(it, now) }
     }
+
+    /**
+     * Stage 8 batch C: tags changed in the app survive rescans. A row read from the file again
+     * gets the user's fields on top, and its override remembers the file's new tags.
+     */
+    private suspend fun withOverrides(updates: List<TrackEntity>): List<TrackEntity> {
+        if (updates.isEmpty()) return updates
+        val overrideDao = database.trackOverrideDao()
+        val overrides = overrideDao.all().associateBy { it.trackId }
+        if (overrides.isEmpty()) return updates
+        val touched = updates.filter { it.id in overrides }
+        if (touched.isEmpty()) return updates
+        val stored = touched.map { it.id }.chunked(SQLITE_MAX_ARGS).flatMap { tracks.byIds(it) }.associateBy { it.id }
+        val remembered = ArrayList<TrackOverrideEntity>()
+        val merged = updates.map { row ->
+            val override = overrides[row.id] ?: return@map row
+            val before = stored[row.id]
+            if (before == null || TagOverrides.isFreshRead(before, row)) {
+                val (shown, next) = TagOverrides.onFileRead(row, override)
+                if (next != override) remembered += next
+                shown
+            } else {
+                TagOverrides.apply(row, override)
+            }
+        }
+        if (remembered.isNotEmpty()) overrideDao.upsertAll(remembered)
+        return merged
+    }
+
+    /** Reads one file added on its own (2.1 fix stage 2) for [sourceId]. Call off the main thread. */
+    fun readFile(uri: android.net.Uri, sourceId: Long, now: Long): FileRead = folderScanner.readFile(uri, null, sourceId, now)
 
     // --- Automatic triggers -------------------------------------------------------------
 

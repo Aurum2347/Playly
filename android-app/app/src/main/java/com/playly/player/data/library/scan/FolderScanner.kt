@@ -20,6 +20,15 @@ sealed interface FolderScanResult {
     data object Inaccessible : FolderScanResult
 }
 
+/** One file read on its own (see FolderScanner.readFile). */
+sealed interface FileRead {
+    data class Found(val track: TrackEntity) : FileRead
+    /** There, but not audio the platform can parse. */
+    data object Unreadable : FileRead
+    /** Deleted, or the grant is gone. */
+    data object Gone : FileRead
+}
+
 /**
  * Walks a folder granted through the Storage Access Framework. Files whose size and modification
  * time are unchanged reuse the stored row; only new or changed files are opened to read tags.
@@ -90,6 +99,44 @@ class FolderScanner(private val context: Context) {
         return FolderScanResult.Found(tracks, unreadable)
     }
 
+    /**
+     * One file added on its own (2.1 fix stage 2): read like a folder file, from its document
+     * URI. Unchanged files reuse [stored].
+     */
+    fun readFile(uri: Uri, stored: TrackEntity?, sourceId: Long, now: Long): FileRead {
+        val entry = entry(uri) ?: return FileRead.Gone
+        if (stored != null && stored.sizeBytes == entry.size && stored.dateModified == entry.modified) {
+            return FileRead.Found(stored.copy(sourceId = sourceId))
+        }
+        val documentId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull()
+        val folder = if (uri.authority == EXTERNAL_STORAGE_AUTHORITY && documentId != null) {
+            MetadataParsing.folderFromExternalDocumentId(documentId)
+        } else {
+            stored?.folderPath
+        }
+        val track = read(uri, entry, folder, sourceId, now) ?: return FileRead.Unreadable
+        return FileRead.Found(if (stored == null) track else track.copy(dateAdded = stored.dateAdded))
+    }
+
+    private fun entry(uri: Uri): Entry? = try {
+        val projection = arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED)
+        resolver.query(uri, projection, null, null, null)?.use { c ->
+            if (!c.moveToFirst()) return@use null
+            val name = c.getString(0) ?: uri.lastPathSegment?.substringAfterLast('/') ?: return@use null
+            Entry(
+                documentId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrDefault(name),
+                name = name,
+                mime = c.getString(1),
+                size = if (c.isNull(2)) 0 else c.getLong(2),
+                modified = if (c.isNull(3)) 0 else c.getLong(3),
+            )
+        }
+    } catch (e: Exception) {
+        // Revoked grant, deleted file, unmounted card.
+        Log.i(TAG, "Cannot read $uri: ${e.message}")
+        null
+    }
+
     private fun list(treeUri: Uri, parentId: String): List<Entry>? {
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
         val projection = arrayOf(
@@ -124,7 +171,7 @@ class FolderScanner(private val context: Context) {
     }
 
     /** Reads tags and duration. Null for files the platform cannot parse (corrupt or not audio). */
-    private fun read(uri: Uri, entry: Entry, folder: String, sourceId: Long, now: Long): TrackEntity? {
+    private fun read(uri: Uri, entry: Entry, folder: String?, sourceId: Long, now: Long): TrackEntity? {
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(context, uri)

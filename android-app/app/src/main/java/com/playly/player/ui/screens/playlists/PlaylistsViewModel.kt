@@ -11,6 +11,11 @@ import com.playly.player.data.artwork.artwork
 import com.playly.player.data.favorites.FavoritesRepository
 import com.playly.player.data.playlists.PlaylistCard
 import com.playly.player.data.playlists.PlaylistRepository
+import com.playly.player.data.playlists.PlaylistsOrder
+import com.playly.player.data.settings.SettingsRepository
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import com.playly.player.playback.PlaybackController
 import com.playly.player.ui.UiMessageBus
 import com.playly.player.ui.container
@@ -39,7 +44,16 @@ class PlaylistsViewModel(
     playback: PlaybackController,
     bus: UiMessageBus,
     backup: BackupRepository,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
+    private val repository = playlists
+
+    /** Order of the tab (2.1). */
+    val order: StateFlow<PlaylistsOrder> = settings.settings
+        .map { it.playlistsOrder }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PlaylistsOrder.Recent)
+
     /** The "Favourites" row above the playlists: count, length and the newest favourite's cover. */
     val favoritesCard: StateFlow<FavoritesCard> = favorites.tracks
         .map { rows ->
@@ -56,7 +70,7 @@ class PlaylistsViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<PlaylistsUiState> = retryTick
         .flatMapLatest {
-            playlists.cards
+            combine(playlists.cards, order) { cards, order -> PlaylistsOrder.apply(cards, order) }
                 .map<_, PlaylistsUiState> { PlaylistsUiState.Ready(it) }
                 .catch { error ->
                     ErrorLog.e("PlaylyPlaylists", "Playlists failed", error)
@@ -69,9 +83,21 @@ class PlaylistsViewModel(
 
     fun retry() = retryTick.update { it + 1 }
 
+    fun setOrder(order: PlaylistsOrder) {
+        viewModelScope.launch { settings.setPlaylistsOrder(order) }
+    }
+
+    /** Drops [id] at [toIndex] of the tab's own order (dragging happens only in that order). */
+    fun move(id: Long, toIndex: Int) {
+        viewModelScope.launch {
+            runCatching { repository.movePlaylist(id, toIndex) }
+                .onFailure { ErrorLog.e("PlaylyPlaylists", "Move failed", it) }
+        }
+    }
+
     companion object {
         val Factory = viewModelFactory {
-            initializer { PlaylistsViewModel(container.playlists, container.favorites, container.playback, container.messages, container.backup) }
+            initializer { PlaylistsViewModel(container.playlists, container.favorites, container.playback, container.messages, container.backup, container.settings) }
         }
     }
 }

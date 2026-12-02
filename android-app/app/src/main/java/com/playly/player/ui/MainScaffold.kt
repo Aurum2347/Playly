@@ -1,5 +1,6 @@
 package com.playly.player.ui
 
+import com.playly.player.designsystem.components.riseCount
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -9,8 +10,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
-import androidx.compose.foundation.border
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -28,6 +27,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -41,12 +41,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import com.playly.player.designsystem.components.LocalPlaybackActive
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +69,9 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.NavGraphBuilder
+import com.playly.player.designsystem.ListEntrance
+import com.playly.player.designsystem.LocalListEntrance
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
@@ -80,20 +83,20 @@ import com.playly.player.ui.actions.TrackActionsViewModel
 import com.playly.player.ui.navigation.HomeGraph
 import com.playly.player.ui.navigation.HomeRoute
 import com.playly.player.ui.navigation.RecentRoute
+import com.playly.player.ui.navigation.StatsRoute
+import com.playly.player.ui.screens.stats.StatsScreen
 import com.playly.player.ui.navigation.LibraryRoute
 import com.playly.player.ui.navigation.AddTracksRoute
 import com.playly.player.ui.navigation.FavoritesRoute
 import com.playly.player.ui.navigation.DuplicatesRoute
 import com.playly.player.ui.navigation.ErrorLogRoute
 import com.playly.player.ui.navigation.LicensesRoute
+import com.playly.player.ui.navigation.BackdropRoute
+import com.playly.player.ui.screens.backdrop.BackdropEditorScreen
 import com.playly.player.ui.screens.about.ErrorLogScreen
 import com.playly.player.ui.screens.about.LicensesScreen
 import com.playly.player.ui.screens.duplicates.DuplicatesScreen
-import com.playly.player.ui.navigation.CollectionRoute
-import com.playly.player.ui.screens.collections.CollectionScreen
 import com.playly.player.ui.screens.favorites.FavoritesScreen
-import com.playly.player.data.library.browse.CollectionKind
-import androidx.navigation.toRoute
 import com.playly.player.ui.navigation.PlaylistRoute
 import com.playly.player.ui.navigation.PlaylistsRoute
 import com.playly.player.ui.navigation.SearchRoute
@@ -104,6 +107,7 @@ import com.playly.player.ui.player.MiniPlayer
 import com.playly.player.ui.player.MiniPlayerRules
 import com.playly.player.ui.player.LocalPlayerLauncher
 import com.playly.player.ui.player.PlayerLauncher
+import com.playly.player.ui.player.CoverFlightLayer
 import com.playly.player.ui.player.PlayerOverlay
 import com.playly.player.ui.player.PlayerViewModel
 import com.playly.player.ui.screens.library.LibraryScreen
@@ -140,10 +144,13 @@ fun MainScaffold(
     val trackActions: TrackActionsViewModel = viewModel(factory = TrackActionsViewModel.Factory)
     val badgeState = playerViewModel.badge.collectAsStateWithLifecycle()
     val badge by badgeState
+    // Read only by the "now playing" bars of the current row, so play/pause redraws one row.
+    val playbackActive = remember(badgeState) { derivedStateOf { badgeState.value?.isPlaying == true } }
     val launcher = rememberSaveable(saver = PlayerLauncher.Saver) { PlayerLauncher() }
     SideEffect { launcher.openOnPlay = openPlayerOnPlay }
     val playerVisible = launcher.isOpen && badge != null
-    val miniVisible = badge != null
+    // The background editor is a full-screen preview with its own mock mini-player.
+    val miniVisible = badge != null && destination?.hasRoute(BackdropRoute::class) != true
 
     LaunchedEffect(openPlayerRequest) {
         if (!openPlayerRequest) return@LaunchedEffect
@@ -162,13 +169,15 @@ fun MainScaffold(
     }
 
     val openSettings = dropUnlessResumed { nav.navigate(SettingsRoute) { launchSingleTop = true } }
-    val openSearch = dropUnlessResumed { nav.navigateToTopLevel(TopLevelDestination.Search) }
+    val openPlaylists = dropUnlessResumed { nav.navigateToTopLevel(TopLevelDestination.Playlists) }
     val openLibrary = dropUnlessResumed { nav.navigateToTopLevel(TopLevelDestination.Library) }
     val openRecent = dropUnlessResumed { nav.navigate(RecentRoute) { launchSingleTop = true } }
+    val openStats = dropUnlessResumed { nav.navigate(StatsRoute) { launchSingleTop = true } }
     val openFavorites = dropUnlessResumed { nav.navigate(FavoritesRoute) { launchSingleTop = true } }
     val openDuplicates = dropUnlessResumed { nav.navigate(DuplicatesRoute) { launchSingleTop = true } }
     val openErrorLog = dropUnlessResumed { nav.navigate(ErrorLogRoute) { launchSingleTop = true } }
     val openLicenses = dropUnlessResumed { nav.navigate(LicensesRoute) { launchSingleTop = true } }
+    val openBackdrop = dropUnlessResumed { nav.navigate(BackdropRoute) { launchSingleTop = true } }
     val goBack = dropUnlessResumed { nav.popBackStack() }
     val openPlaylist: (Long) -> Unit = { id ->
         // Same guard as dropUnlessResumed: a second tap during the transition does nothing.
@@ -182,18 +191,10 @@ fun MainScaffold(
         }
     }
 
-    val openCollection: (CollectionKind, String) -> Unit = { kind, key ->
-        val route = CollectionRoute(kind.name, key)
-        val current = nav.currentBackStackEntry
-        val alreadyHere = current?.destination?.hasRoute(CollectionRoute::class) == true && current.toRoute<CollectionRoute>() == route
-        // From the player's menu: close it so the page is visible.
-        launcher.close()
-        if (!alreadyHere && current?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true) nav.navigate(route)
-    }
-
     CompositionLocalProvider(
         LocalPlayerLauncher provides launcher,
         LocalTrackActions provides trackActions,
+        LocalPlaybackActive provides playbackActive,
     ) {
         Box(Modifier.fillMaxSize()) {
             Column(
@@ -209,7 +210,18 @@ fun MainScaffold(
                     // mini-player takes the navigation-bar inset instead of the page.
                     modifier = Modifier
                         .weight(1f)
-                        .then(if (miniVisible) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier),
+                        // Whatever sits below the screens (bottom bar, mini-player, the system bar under
+                        // them) already covers that much of the keyboard, so imePadding inside a screen
+                        // must not add it again: otherwise an empty strip rides above the keyboard.
+                        .then(
+                            if (miniVisible || onTopLevel) {
+                                Modifier
+                                    .consumeWindowInsets(WindowInsets.navigationBars)
+                                    .consumeWindowInsets(PaddingValues(bottom = snackbarLift(onTopLevel, miniVisible)))
+                            } else {
+                                Modifier
+                            },
+                        ),
                     // Tab to tab: a cross-fade with a short rise; into a page and back: a slide.
                     enterTransition = { if (isTabSwitch()) PlaylyTransitions.tabEnter(motion) else PlaylyTransitions.pushEnter(motion) },
                     exitTransition = { if (isTabSwitch()) PlaylyTransitions.tabExit(motion) else PlaylyTransitions.pushExit(motion) },
@@ -217,34 +229,34 @@ fun MainScaffold(
                     popExitTransition = { if (isTabSwitch()) PlaylyTransitions.tabExit(motion) else PlaylyTransitions.popExit(motion) },
                 ) {
                     navigation<HomeGraph>(startDestination = HomeRoute) {
-                        composable<HomeRoute> {
+                        screen<HomeRoute> {
                             HomeScreen(
-                                onOpenSearch = openSearch,
+                                onOpenPlaylist = openPlaylist,
+                                onOpenPlaylists = openPlaylists,
                                 onOpenSettings = openSettings,
                                 onOpenRecent = openRecent,
                                 onOpenFavorites = openFavorites,
-                                onOpenPlaylist = openPlaylist,
-                                onOpenCollection = openCollection,
                                 onOpenLibrary = openLibrary,
                             )
                         }
-                        composable<RecentRoute> { RecentScreen(onBack = goBack) }
+                        screen<RecentRoute> { RecentScreen(onBack = goBack, onOpenStats = openStats) }
+                        screen<StatsRoute> { StatsScreen(onBack = goBack) }
                     }
-                    composable<LibraryRoute> {
-                        LibraryScreen(onOpenSettings = openSettings, onOpenCollection = openCollection, onOpenDuplicates = openDuplicates)
+                    screen<LibraryRoute> {
+                        LibraryScreen(onOpenSettings = openSettings, onOpenDuplicates = openDuplicates)
                     }
-                    composable<DuplicatesRoute> { DuplicatesScreen(onBack = goBack) }
-                    composable<PlaylistsRoute> { PlaylistsScreen(onOpenPlaylist = openPlaylist, onOpenFavorites = openFavorites) }
-                    composable<FavoritesRoute> { FavoritesScreen(onBack = goBack) }
-                    composable<PlaylistRoute> { PlaylistScreen(onBack = goBack, onAddTracks = openAddTracks) }
-                    composable<AddTracksRoute> { AddTracksScreen(onBack = goBack) }
-                    composable<SearchRoute> {
-                        SearchScreen(onBack = goBack, onOpenPlaylist = openPlaylist, onOpenCollection = openCollection)
+                    screen<DuplicatesRoute> { DuplicatesScreen(onBack = goBack) }
+                    screen<PlaylistsRoute> { PlaylistsScreen(onOpenPlaylist = openPlaylist, onOpenFavorites = openFavorites) }
+                    screen<FavoritesRoute> { FavoritesScreen(onBack = goBack) }
+                    screen<PlaylistRoute> { PlaylistScreen(onBack = goBack, onAddTracks = openAddTracks) }
+                    screen<AddTracksRoute> { AddTracksScreen(onBack = goBack) }
+                    screen<SearchRoute> {
+                        SearchScreen(onBack = goBack, onOpenPlaylist = openPlaylist)
                     }
-                    composable<CollectionRoute> { CollectionScreen(onBack = goBack, onOpenCollection = openCollection) }
-                    composable<SettingsRoute> { SettingsScreen(onBack = goBack, onOpenErrorLog = openErrorLog, onOpenLicenses = openLicenses) }
-                    composable<ErrorLogRoute> { ErrorLogScreen(onBack = goBack) }
-                    composable<LicensesRoute> { LicensesScreen(onBack = goBack) }
+                    screen<SettingsRoute> { SettingsScreen(onBack = goBack, onOpenErrorLog = openErrorLog, onOpenLicenses = openLicenses, onOpenBackdrop = openBackdrop) }
+                    screen<BackdropRoute> { BackdropEditorScreen(onBack = goBack) }
+                    screen<ErrorLogRoute> { ErrorLogScreen(onBack = goBack) }
+                    screen<LicensesRoute> { LicensesScreen(onBack = goBack) }
                 }
                 AnimatedVisibility(
                     visible = miniVisible,
@@ -264,45 +276,37 @@ fun MainScaffold(
                 }
             }
             PlayerOverlay(launcher, playerViewModel)
-            TrackActionsHost(trackActions, onOpenCollection = openCollection)
-            SnackbarHost(
+            CoverFlightLayer(launcher.flight, open = playerVisible, artwork = badge?.artwork, miniVisible = miniVisible)
+            TrackActionsHost(trackActions)
+            com.playly.player.ui.importing.TrackImportHost()
+            com.playly.player.ui.transfer.PackExportHost()
+            com.playly.player.ui.transfer.PackImportHost()
+            PlaylySnackbarHost(
                 hostState = LocalSnackbarHostState.current,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(bottom = if (playerVisible) 0.dp else snackbarLift(onTopLevel, miniVisible)),
-            ) { data -> PlaylySnackbar(data.visuals.message, data.visuals.actionLabel, data::performAction) }
+            )
         }
     }
 }
 
 private const val PLAYER_REQUEST_TIMEOUT_MS = 5_000L
 
+/** A destination whose first rows show up one after another the first time it opens. */
+private inline fun <reified T : Any> NavGraphBuilder.screen(noinline content: @Composable () -> Unit) {
+    composable<T> {
+        val entrance = rememberSaveable(saver = ListEntrance.Saver) { ListEntrance() }
+        CompositionLocalProvider(LocalListEntrance provides entrance, content = content)
+    }
+}
+
 /** Snackbars show above the bottom bar and the mini-player (spec §9). */
 @Composable
 private fun snackbarLift(onTopLevel: Boolean, miniVisible: Boolean) =
     (if (onTopLevel) PlaylyTheme.spacing.bottomBarHeight else 0.dp) +
         (if (miniVisible) MiniPlayerRules.TOTAL_HEIGHT else 0.dp)
-
-@Composable
-fun PlaylySnackbar(message: String, actionLabel: String? = null, onAction: () -> Unit = {}) {
-    Snackbar(
-        modifier = Modifier
-            .padding(PlaylyTheme.spacing.md)
-            .shadow(12.dp, PlaylyTheme.shapes.medium, ambientColor = PlaylyTheme.colors.shadow, spotColor = PlaylyTheme.colors.shadow)
-            .border(1.dp, PlaylyTheme.colors.border, PlaylyTheme.shapes.medium),
-        containerColor = PlaylyTheme.colors.surfaceOverlay,
-        contentColor = PlaylyTheme.colors.textPrimary,
-        shape = PlaylyTheme.shapes.medium,
-        action = actionLabel?.let { label ->
-            {
-                TextButton(onClick = onAction) {
-                    Text(label, style = PlaylyTheme.typography.button, color = PlaylyTheme.colors.textPrimary)
-                }
-            }
-        },
-    ) { Text(message, style = PlaylyTheme.typography.subtitle) }
-}
 
 @Composable
 private fun PlaylyBottomBar(current: NavDestination?, onSelect: (TopLevelDestination) -> Unit) {
@@ -321,7 +325,7 @@ private fun PlaylyBottomBar(current: NavDestination?, onSelect: (TopLevelDestina
                 val selected = current.isIn(destination)
                 val tint by animateColorAsState(
                     targetValue = if (selected) colors.textPrimary else colors.textFaint,
-                    animationSpec = motion.standard(),
+                    animationSpec = motion.tint(),
                     label = "navTint",
                 )
                 // Desktop active nav item: a soft pill behind the icon that widens in. No
@@ -361,6 +365,7 @@ private fun PlaylyBottomBar(current: NavDestination?, onSelect: (TopLevelDestina
                             contentDescription = null,
                             tint = tint,
                             size = 22.dp,
+                            playOn = riseCount(selected),
                             modifier = Modifier.graphicsLayer {
                                 scaleX = iconScale
                                 scaleY = iconScale

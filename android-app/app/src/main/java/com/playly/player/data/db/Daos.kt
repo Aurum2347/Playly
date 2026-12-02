@@ -20,6 +20,18 @@ const val TRACK_LIST_COLUMNS = "id, uri, media_store_id, album_id, title, artist
 
 @Dao
 interface TrackDao {
+    @Query("UPDATE playlist_entries SET track_id = :replacement WHERE track_id = :missing")
+    suspend fun relinkPlaylists(missing: Long, replacement: Long)
+
+    @Query("UPDATE play_history SET track_id = :replacement WHERE track_id = :missing")
+    suspend fun relinkHistory(missing: Long, replacement: Long)
+
+    @Query("INSERT OR IGNORE INTO favorites(track_id, added_at) SELECT :replacement, added_at FROM favorites WHERE track_id = :missing")
+    suspend fun relinkFavorite(missing: Long, replacement: Long)
+
+    @Query("SELECT * FROM tracks WHERE is_available = 0 ORDER BY title")
+    fun missingTracks(): Flow<List<TrackEntity>>
+
     @Query(
         "SELECT COUNT(*) AS track_count, COALESCE(SUM(duration_ms), 0) AS total_duration_ms " +
             "FROM tracks WHERE is_available = 1",
@@ -50,6 +62,9 @@ interface TrackDao {
     @Query("SELECT * FROM tracks WHERE id IN (:ids)")
     suspend fun byIds(ids: List<Long>): List<TrackEntity>
 
+    @Query("SELECT id FROM tracks WHERE uri = :uri")
+    suspend fun idForUri(uri: String): Long?
+
     @Query("SELECT COUNT(*) FROM tracks WHERE is_available = 0")
     fun observeUnavailableCount(): Flow<Int>
 
@@ -59,6 +74,10 @@ interface TrackDao {
     /** Rows a folder scan may claim: its own plus folder rows orphaned by a removed source. */
     @Query("SELECT * FROM tracks WHERE media_store_id IS NULL AND (source_id = :sourceId OR source_id IS NULL)")
     suspend fun folderTracks(sourceId: Long): List<TrackEntity>
+
+    /** Every row of one source, available or not (2.1 fix stage 2: the separately added files). */
+    @Query("SELECT * FROM tracks WHERE source_id = :sourceId")
+    suspend fun sourceTracks(sourceId: Long): List<TrackEntity>
 
     @Query("SELECT id, media_store_id, source_id, folder_path, file_name, size_bytes FROM tracks WHERE is_available = 1")
     suspend fun availableLocations(): List<TrackLocation>
@@ -209,6 +228,16 @@ interface PlaylistDao {
     @Query("UPDATE playlists SET cover_uri = :coverUri, updated_at = :now WHERE id = :id")
     suspend fun updateCover(id: Long, coverUri: String?, now: Long)
 
+    @Query("SELECT id, position FROM playlists ORDER BY position, id DESC")
+    suspend fun playlistPositions(): List<PlaylistPosition>
+
+    @Query("UPDATE playlists SET position = :position WHERE id = :id")
+    suspend fun setPlaylistPosition(id: Long, position: Int)
+
+    /** Where a new playlist goes: above the first one. */
+    @Query("SELECT COALESCE(MIN(position), 0) - 1 FROM playlists")
+    suspend fun topPlaylistPosition(): Int
+
     @Query("UPDATE playlists SET sort_order = :sortOrder WHERE id = :id")
     suspend fun updateSort(id: Long, sortOrder: Int)
 
@@ -248,6 +277,65 @@ interface PlaylistDao {
 
 @Dao
 interface PlayHistoryDao {
+    @Query("SELECT * FROM listening_days WHERE trackId = :id")
+    suspend fun daysFor(id: Long): List<ListeningDay>
+
+    @Query("DELETE FROM listening_days WHERE trackId = :id")
+    suspend fun removeDays(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertDay(row: ListeningDay): Long
+
+    @Query("UPDATE listening_days SET millis = millis + :elapsed, plays = plays + :plays WHERE day = :day AND trackId = :id")
+    suspend fun incrementDay(day: Long, id: Long, elapsed: Long, plays: Int)
+
+    @Transaction
+    suspend fun addListening(row: ListeningDay) {
+        if (insertDay(row) == -1L) incrementDay(row.day, row.trackId, row.millis, row.plays)
+    }
+
+    /** The most listened tracks since [since] (epoch day), by time. */
+    @Query(
+        "SELECT t.id, t.uri, t.media_store_id, t.album_id, t.title, t.artist, t.album, t.duration_ms, t.size_bytes, " +
+            "t.date_modified, t.date_added, t.track_number, t.disc_number, SUM(d.millis) AS millis, SUM(d.plays) AS plays " +
+            "FROM listening_days d JOIN tracks t ON t.id = d.trackId WHERE d.day >= :since " +
+            "GROUP BY d.trackId ORDER BY millis DESC, plays DESC LIMIT :limit",
+    )
+    fun listeningTop(since: Long, limit: Int): Flow<List<ListeningTop>>
+
+    @Query(
+        "SELECT COALESCE(SUM(millis), 0) AS millis, COALESCE(SUM(plays), 0) AS plays, COUNT(DISTINCT trackId) AS tracks " +
+            "FROM listening_days WHERE day >= :since",
+    )
+    fun listeningSummary(since: Long): Flow<ListeningSummary>
+
+    @Query("SELECT day, SUM(millis) AS millis FROM listening_days WHERE day >= :since GROUP BY day ORDER BY day")
+    fun listeningDays(since: Long): Flow<List<ListeningDayTotal>>
+
+    @Query(
+        "SELECT COALESCE(SUM(millis), 0) AS millis, COALESCE(SUM(plays), 0) AS plays, MAX(day) AS lastDay " +
+            "FROM listening_days WHERE trackId = :id",
+    )
+    suspend fun trackStats(id: Long): TrackListening
+
+    @Query(
+        "SELECT trackId, SUM(plays) AS plays, SUM(CASE WHEN day >= :since THEN plays ELSE 0 END) AS recentPlays, " +
+            "SUM(millis) AS millis, MAX(day) AS lastDay FROM listening_days GROUP BY trackId",
+    )
+    fun trackTotals(since: Long): Flow<List<TrackPlayTotals>>
+
+    /** 2.3 S3, the dice: every track with plays or a recent start, with both. */
+    @Query(
+        "SELECT ids.trackId AS trackId, COALESCE(d.plays, 0) AS plays, h.lastPlayedAt AS lastPlayedAt FROM " +
+            "(SELECT trackId FROM listening_days UNION SELECT track_id AS trackId FROM play_history) ids " +
+            "LEFT JOIN (SELECT trackId, SUM(plays) AS plays FROM listening_days GROUP BY trackId) d ON d.trackId = ids.trackId " +
+            "LEFT JOIN (SELECT track_id, MAX(played_at) AS lastPlayedAt FROM play_history GROUP BY track_id) h ON h.track_id = ids.trackId",
+    )
+    suspend fun luckStats(): List<TrackLuckStats>
+
+    @Query("SELECT MIN(day) FROM listening_days")
+    fun firstListeningDay(): Flow<Long?>
+
     @Insert
     suspend fun insert(entry: PlayHistoryEntity)
 
@@ -324,4 +412,25 @@ interface FavoriteDao {
     /** Stage 9.2: every favourite, available or not (backups). */
     @Query("SELECT * FROM favorites ORDER BY added_at, track_id")
     suspend fun all(): List<FavoriteEntity>
+}
+
+@Dao
+interface TrackOverrideDao {
+    @Query("SELECT * FROM track_overrides")
+    suspend fun all(): List<TrackOverrideEntity>
+
+    @Query("SELECT * FROM track_overrides WHERE track_id = :trackId")
+    suspend fun get(trackId: Long): TrackOverrideEntity?
+
+    @Query("SELECT * FROM track_overrides WHERE track_id = :trackId")
+    fun observe(trackId: Long): Flow<TrackOverrideEntity?>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(override: TrackOverrideEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(overrides: List<TrackOverrideEntity>)
+
+    @Query("DELETE FROM track_overrides WHERE track_id = :trackId")
+    suspend fun delete(trackId: Long)
 }

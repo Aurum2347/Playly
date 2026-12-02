@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,27 +27,34 @@ import com.playly.player.designsystem.components.PlaylistCover
 import com.playly.player.designsystem.components.PlaylyButton
 import com.playly.player.designsystem.components.PlaylyButtonStyle
 import com.playly.player.ui.screens.library.SortButton
+import com.playly.player.designsystem.components.HeaderAction
+import com.playly.player.designsystem.components.HeaderActions
 import com.playly.player.ui.tracksSummaryLabel
 
 /**
  * Big cover on the cover's colour, name, "N tracks · length · unavailable: K", description, then
- * shuffle / add tracks and a round "Play"; the sort sits on its own line above the tracks.
+ * shuffle / add tracks / the sort and a round "Play".
  */
 @Composable
 internal fun PlaylistHeader(
     page: PlaylistPage,
+    banner: Pair<com.playly.player.data.playlists.PlaylistBanner, java.io.File>? = null,
     onPlay: (shuffle: Boolean) -> Unit,
     onAddTracks: () -> Unit,
     onSort: (PlaylistSort) -> Unit,
     modifier: Modifier = Modifier,
+    listState: LazyListState? = null,
 ) {
     val colors = PlaylyTheme.colors
     val summary = page.card.summary
     val playable = page.rows.size > page.unavailable
     val count = tracksSummaryLabel(summary.trackCount, summary.totalDurationMs)
-    Column(modifier.fillMaxWidth()) {
+    androidx.compose.foundation.layout.Box(modifier.fillMaxWidth()) {
+    if (banner != null) PlaylistBannerBackground(banner.first, banner.second)
+    Column(Modifier.fillMaxWidth()) {
         HeroHeader(
             title = page.card.name,
+            listState = listState,
             tintFrom = page.card.covers.firstOrNull(),
             art = { size -> PlaylistCover(page.card.covers, page.card.coverUri, size = size, shape = PlaylyTheme.shapes.medium) },
             onPlay = if (playable) ({ onPlay(false) }) else null,
@@ -58,24 +66,26 @@ internal fun PlaylistHeader(
             },
             description = summary.playlist.description,
             actions = {
-                if (playable) {
-                    PlaylyIconButton(R.drawable.ic_shuffle, stringResource(R.string.action_shuffle_all), { onPlay(true) }, tint = colors.textSecondary)
+                val shuffle = stringResource(R.string.action_shuffle_all)
+                val add = stringResource(R.string.action_add_short)
+                HeaderActions(
+                    listOfNotNull(
+                        if (playable) HeaderAction(R.drawable.ic_shuffle, shuffle) { onPlay(true) } else null,
+                        HeaderAction(R.drawable.ic_add, add, onAddTracks),
+                    ),
+                ) {
+                    // The order sits in the action row, not on a line of its own.
+                    if (page.rows.size > 1) SortButton(PlaylistSort.entries, page.sort, { it.label }, onSort)
                 }
-                PlaylyIconButton(R.drawable.ic_add, stringResource(R.string.action_add_tracks), onAddTracks, tint = colors.textSecondary)
             },
         )
-        if (page.rows.size > 1) {
-            Row(Modifier.fillMaxWidth().padding(end = PlaylyTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                SortButton(PlaylistSort.entries, page.sort, { it.label }, onSort)
-            }
-        }
+    }
     }
 }
 
-/** Shown under the header while the playlist has no tracks. */
+/** Shown under the header while the playlist has no tracks, with the way to fill it. */
 @Composable
-internal fun PlaylistEmptyNote() {
+internal fun PlaylistEmptyNote(onAddTracks: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = PlaylyTheme.spacing.xxl, vertical = PlaylyTheme.spacing.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -93,6 +103,8 @@ internal fun PlaylistEmptyNote() {
             color = PlaylyTheme.colors.textMuted,
             textAlign = TextAlign.Center,
         )
+        Spacer(Modifier.height(PlaylyTheme.spacing.lg))
+        PlaylyButton(stringResource(R.string.action_add_tracks), onAddTracks, icon = R.drawable.ic_add)
     }
 }
 

@@ -26,6 +26,26 @@ enum class PlaylistSort(val code: Int) {
     }
 }
 
+/** Order of the Playlists tab (Favourites always stay on top). */
+enum class PlaylistsOrder {
+    /** Last changed first, as before 2.1. */
+    Recent,
+    /** The user's own order, set by dragging. */
+    Manual,
+    Name;
+
+    companion object {
+        fun fromName(name: String?): PlaylistsOrder = entries.firstOrNull { it.name == name } ?: Recent
+
+        /** [cards] come last changed first (the query's order). */
+        fun apply(cards: List<PlaylistCard>, order: PlaylistsOrder): List<PlaylistCard> = when (order) {
+            Recent -> cards
+            Manual -> cards.sortedWith(compareBy<PlaylistCard> { it.summary.playlist.position }.thenByDescending { it.id })
+            Name -> cards.sortedBy { SearchText.normalize(it.name) }
+        }
+    }
+}
+
 /** A playlist for lists and cards: summary plus up to four covers for its automatic artwork. */
 data class PlaylistCard(val summary: PlaylistSummary, val covers: List<Artwork>) {
     val id: Long get() = summary.playlist.id
@@ -82,6 +102,19 @@ object PlaylistRules {
             .sortedWith(byText(Key::primary).then(byText(Key::secondary)).then(inAlbumOrder)).map { it.row }
         PlaylistSort.Album -> rows.map { Key(it, SearchText.normalize(it.track.album.orEmpty()), "") }
             .sortedWith(byText(Key::primary).then(inAlbumOrder)).map { it.row }
+    }
+
+    /**
+     * The Playlists tab's own order after a restore: the backup's playlists ([restored], db id to
+     * saved position) first in their saved order, then the others as they were in [current].
+     * Null when the backup had no order (older backups), so nothing is renumbered.
+     */
+    fun restoredOrder(current: List<Long>, restored: List<Pair<Long, Int>>): List<Long>? {
+        if (restored.isEmpty()) return null
+        val first = restored.withIndex().sortedWith(compareBy({ it.value.second }, { it.index }))
+            .map { it.value.first }.filter { it in current }.distinct()
+        val taken = first.toHashSet()
+        return first + current.filter { it !in taken }
     }
 
     /** Moves the item at [from] to [to] (indices of the list before the move). */

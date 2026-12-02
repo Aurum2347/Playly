@@ -50,6 +50,8 @@ fun MediaCard(
     width: Dp = CARD_WIDTH,
     onLongClick: (() -> Unit)? = null,
     longClickLabel: String? = null,
+    /** Draws the square picture instead of [artwork] (a playlist's cover); gets its size. */
+    cover: (@Composable (Dp) -> Unit)? = null,
 ) {
     val colors = PlaylyTheme.colors
     val interaction = remember { MutableInteractionSource() }
@@ -70,13 +72,17 @@ fun MediaCard(
             }
             .padding(PADDING),
     ) {
-        TrackArtwork(
-            artwork = artwork,
-            size = width,
-            placeholderIcon = placeholderIcon,
-            shape = PlaylyTheme.shapes.small,
-            iconSize = 40.dp,
-        )
+        if (cover != null) {
+            cover(width)
+        } else {
+            TrackArtwork(
+                artwork = artwork,
+                size = width,
+                placeholderIcon = placeholderIcon,
+                shape = PlaylyTheme.shapes.small,
+                iconSize = 40.dp,
+            )
+        }
         Spacer(Modifier.height(PlaylyTheme.spacing.xs))
         Text(
             title,

@@ -232,21 +232,30 @@ class PlaybackServiceTest {
 
     @Test
     fun queuePositionAndModesAreSaved() = runBlocking<Unit> {
-        onMain {
-            play(listOf(a, b, c), startIndex = 2)
-            waitUntil { controller.isPlaying }
-            controller.seekTo(2_500)
-            controller.sendCustomCommand(PlaybackCommands.CYCLE_REPEAT, Bundle.EMPTY).await()
-            controller.pause()
-            waitUntil { !controller.isPlaying }
-            delay(SAVE_SETTLE_MS)
+        val settings = container.settings
+        val previous = settings.settings.first().resumePosition
+        settings.setResumePosition(true)
+        try {
+            onMain {
+                play(listOf(a, b, c), startIndex = 2)
+                waitUntil { controller.isPlaying }
+                controller.seekTo(2_500)
+                controller.sendCustomCommand(PlaybackCommands.CYCLE_REPEAT, Bundle.EMPTY).await()
+                controller.pause()
+                waitUntil { !controller.isPlaying }
+
+            }
+            waitUntil { container.playbackStore.read()?.let { it.positionMs >= 2400 && it.repeatMode == Player.REPEAT_MODE_ALL } == true }
+            val saved = withContext(Dispatchers.IO) { container.playbackStore.read() }
+            assertNotNull(saved)
+            assertEquals(listOf(a, b, c), saved!!.trackIds)
+            assertEquals(2, saved.index)
+            assertTrue("position ${saved.positionMs}", saved.positionMs in 2_400..4_000)
+            assertEquals(Player.REPEAT_MODE_ALL, saved.repeatMode)
+        } finally {
+            settings.setResumePosition(previous)
         }
-        val saved = withContext(Dispatchers.IO) { container.playbackStore.read() }
-        assertNotNull(saved)
-        assertEquals(listOf(a, b, c), saved!!.trackIds)
-        assertEquals(2, saved.index)
-        assertTrue("position ${saved.positionMs}", saved.positionMs in 2_400..4_000)
-        assertEquals(Player.REPEAT_MODE_ALL, saved.repeatMode)
+        Unit
     }
 
     @Test

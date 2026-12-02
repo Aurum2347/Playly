@@ -1,5 +1,6 @@
 package com.playly.player.ui.actions
 
+import android.net.Uri
 import com.playly.player.data.artwork.CoverStore
 import com.playly.player.core.ErrorLog
 import androidx.lifecycle.ViewModel
@@ -7,19 +8,18 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.playly.player.R
+import com.playly.player.data.library.TrackFacts
+import com.playly.player.data.library.TrackInspector
 import com.playly.player.data.artwork.Artwork
 import com.playly.player.data.db.TrackEntity
+import com.playly.player.data.db.TrackOverrideEntity
+import com.playly.player.data.library.TrackInfo
 import com.playly.player.data.favorites.FavoriteChange
 import com.playly.player.data.favorites.FavoritesRepository
 import com.playly.player.data.library.LibraryRepository
 import com.playly.player.data.playlists.PlaylistCard
 import com.playly.player.data.playlists.PlaylistRepository
-import com.playly.player.data.library.browse.CollectionKind
-import com.playly.player.data.settings.SettingsRepository
 import com.playly.player.playback.PlaybackController
-import com.playly.player.playback.PlaybackSource
-import kotlin.random.Random
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.playly.player.data.library.DeleteResult
 import com.playly.player.data.library.TrackFiles
@@ -57,31 +57,26 @@ data class TrackTarget(
 
 data class PlaylistEntryRef(val playlistId: Long, val playlistName: String, val entryId: Long)
 
-/** An album, artist, genre or folder whose "⋮" menu is open (stage 7). [trackIds] in play order. */
-data class CollectionTarget(
-    val kind: CollectionKind,
-    val title: String,
-    val subtitle: String?,
-    val artwork: Artwork?,
-    val trackIds: List<Long>,
-    @DrawableRes val placeholderIcon: Int,
-    /** Stage 9.1: set for folders, which the menu can hide from the library. */
-    val folderPath: String? = null,
-)
-
 /** The one sheet that may be open (spec §12: reopening never stacks duplicates). */
 sealed interface TrackSheet {
     data class Menu(val target: TrackTarget) : TrackSheet
     data class Details(val trackId: Long) : TrackSheet
     /** [single]: the one track being added, to mark playlists that already hold it. */
     data class AddToPlaylist(val trackIds: List<Long>, val single: TrackTarget?) : TrackSheet
-    data class Collection(val target: CollectionTarget) : TrackSheet
     /** Tag editor (stage 8.4). [error]: why the last save failed; the sheet stays open. */
     data class EditTags(val trackId: Long, val saving: Boolean = false, @StringRes val error: Int? = null) : TrackSheet
+    /** Tags changed in the app only (stage 8 batch C); the file is not touched. */
+    data class EditInfo(val trackId: Long, val saving: Boolean = false) : TrackSheet
     /** "Delete file?" (stage 8.4). */
     data class ConfirmDelete(val trackId: Long, val title: String) : TrackSheet
+    /** "Cover…" of the track menu: a picture file, another track's cover, or back to the file's own. */
+    data class Cover(val target: TrackTarget, val trackUri: String, val hasCustom: Boolean) : TrackSheet
     /** Picking another track's cover for this one (shown in Playly only, the file stays). */
     data class PickCover(val trackUri: String) : TrackSheet
+    /** "Edit…" of the track menu: in Playly only, or the file's own tags (when it may be written). */
+    data class Edit(val target: TrackTarget) : TrackSheet
+    /** "Copy" of the track menu: title, artist or both to the clipboard. */
+    data class Copy(val target: TrackTarget, val title: String, val artist: String?) : TrackSheet
 }
 
 /**
@@ -96,8 +91,8 @@ class TrackActionsViewModel(
     private val favorites: FavoritesRepository,
     private val tags: TagRepository,
     private val files: TrackFiles,
-    private val settings: SettingsRepository,
     private val covers: CoverStore,
+    private val inspector: TrackInspector,
 ) : ViewModel() {
     private val _sheet = MutableStateFlow<TrackSheet?>(null)
     val sheet: StateFlow<TrackSheet?> = _sheet.asStateFlow()
@@ -113,18 +108,6 @@ class TrackActionsViewModel(
         _sheet.value = TrackSheet.Menu(target)
     }
 
-    fun openCollection(target: CollectionTarget) {
-        if (target.trackIds.isNotEmpty()) _sheet.value = TrackSheet.Collection(target)
-    }
-
-    /** "Play" / "Shuffle" of a collection: its tracks become the queue. */
-    fun playCollection(target: CollectionTarget, shuffle: Boolean) {
-        val ids = target.trackIds
-        if (ids.isEmpty()) return
-        val start = if (shuffle) Random.nextInt(ids.size) else 0
-        playback.playTracks(ids, start, shuffle = shuffle, source = PlaybackSource(target.kind.playbackKind, target.title))
-    }
-
     fun openDetails(trackId: Long) {
         _sheet.value = TrackSheet.Details(trackId)
     }
@@ -138,7 +121,14 @@ class TrackActionsViewModel(
         _sheet.value = null
     }
 
+    fun openCopy(target: TrackTarget, title: String, artist: String?) {
+        _sheet.value = TrackSheet.Copy(target, title, artist)
+    }
+
     suspend fun track(id: Long): TrackEntity? = library.track(id)
+
+    /** Format facts and listening numbers for the details sheet (read off the main thread). */
+    suspend fun facts(track: TrackEntity): TrackFacts? = inspector.facts(track)
 
     fun containing(trackId: Long): Flow<Set<Long>> = playlists.containing(trackId)
 
@@ -239,39 +229,87 @@ class TrackActionsViewModel(
         }
     }
 
-    /** A collection or a selection into favorites; ones already there are left as they are. */
-    fun addToFavorites(trackIds: List<Long>) {
-        viewModelScope.launch {
-            val change = favorites.add(trackIds)
-            val added = change.added.size
-            val message = when (added) {
-                0 -> UiMessage(R.string.favorite_message_already)
-                else -> UiMessage(R.plurals.favorite_message_added_many, listOf(added), quantity = added, action = undoFavorite(change))
-            }
-            _messages.send(message)
-        }
-    }
-
     fun canEditTags(track: TrackEntity): Boolean = tags.canEdit(track)
 
     fun canDelete(track: TrackEntity): Boolean = files.canDelete(track)
+
+    fun relink(id: Long, uri: Uri) {
+        viewModelScope.launch {
+            if (library.relink(id, uri)) {
+                dismiss()
+                notify(UiMessage(R.string.relink_done))
+            } else {
+                notify(UiMessage(R.string.relink_failed))
+            }
+        }
+    }
+
+    fun openCoverMenu(target: TrackTarget, trackUri: String, hasCustom: Boolean) {
+        _sheet.value = TrackSheet.Cover(target, trackUri, hasCustom)
+    }
 
     fun openPickCover(trackUri: String) {
         _sheet.value = TrackSheet.PickCover(trackUri)
     }
 
-    fun setCover(trackUri: String, from: Artwork) {
+    fun setCover(trackUri: String, from: Any) {
         viewModelScope.launch {
-            if (!covers.setTrackCover(trackUri, from)) _messages.send(UiMessage(R.string.cover_message_failed))
+            if (covers.setTrackCover(trackUri, from)) {
+                library.idForUri(trackUri)?.let { playback.refreshTracks(listOf(it)) }
+            } else _messages.send(UiMessage(R.string.cover_message_failed))
         }
     }
 
     fun resetCover(trackUri: String) {
-        viewModelScope.launch { covers.resetTrackCover(trackUri) }
+        viewModelScope.launch {
+            covers.resetTrackCover(trackUri)
+            library.idForUri(trackUri)?.let { playback.refreshTracks(listOf(it)) }
+        }
+    }
+
+    fun openEditMenu(target: TrackTarget) {
+        _sheet.value = TrackSheet.Edit(target)
     }
 
     fun openEditTags(trackId: Long) {
         _sheet.value = TrackSheet.EditTags(trackId)
+    }
+
+    fun openEditInfo(trackId: Long) {
+        _sheet.value = TrackSheet.EditInfo(trackId)
+    }
+
+    /** The file's own tags, for the in-app editor's hint and "reset". */
+    suspend fun fileInfo(trackId: Long): TrackInfo? = library.fileInfo(trackId)
+
+    fun observeOverride(trackId: Long): Flow<TrackOverrideEntity?> = library.observeOverride(trackId)
+
+    /** Saves [edited] in the app (stage 8 batch C) and closes the sheet. */
+    fun saveInfo(trackId: Long, edited: TrackInfo) {
+        val open = _sheet.value as? TrackSheet.EditInfo ?: return
+        if (open.trackId != trackId || open.saving || !edited.isValid) return
+        _sheet.value = open.copy(saving = true)
+        viewModelScope.launch {
+            val saved = library.saveOverride(trackId, edited)
+            if ((_sheet.value as? TrackSheet.EditInfo)?.trackId == trackId) _sheet.value = null
+            if (saved) playback.refreshTracks(listOf(trackId))
+            _messages.send(UiMessage(if (saved) R.string.info_saved else R.string.info_failed))
+        }
+    }
+
+    /** Back to the file's tags; the sheet closes. */
+    fun resetInfo(trackId: Long) {
+        val open = _sheet.value as? TrackSheet.EditInfo ?: return
+        if (open.trackId != trackId || open.saving) return
+        _sheet.value = open.copy(saving = true)
+        viewModelScope.launch {
+            val reset = library.resetOverride(trackId)
+            if ((_sheet.value as? TrackSheet.EditInfo)?.trackId == trackId) _sheet.value = null
+            if (reset) {
+                playback.refreshTracks(listOf(trackId))
+                _messages.send(UiMessage(R.string.info_reset_done))
+            }
+        }
     }
 
     fun openDelete(trackId: Long, title: String) {
@@ -335,24 +373,6 @@ class TrackActionsViewModel(
     private fun undoFavorite(change: FavoriteChange) =
         UiAction(R.string.action_undo) { viewModelScope.launch { favorites.undo(change) } }
 
-    /**
-     * Stage 9.1: keeps a folder (and its subfolders) out of the library; the scanner applies it
-     * at once. Settings → Library lists hidden folders to show them again.
-     */
-    fun hideFolder(path: String) {
-        viewModelScope.launch {
-            val name = path.trim('/').substringAfterLast('/')
-            if (!settings.excludeFolder(path)) return@launch
-            _messages.send(
-                UiMessage(
-                    R.string.message_folder_hidden,
-                    listOf(name),
-                    action = UiAction(R.string.action_undo) { viewModelScope.launch { settings.includeFolder(path.trim('/')) } },
-                ),
-            )
-        }
-    }
-
     companion object {
         private const val TAG = "PlaylyActions"
 
@@ -368,18 +388,9 @@ class TrackActionsViewModel(
             initializer {
                 TrackActionsViewModel(
                     container.playback, container.library, container.playlists, container.favorites,
-                    container.tags, container.trackFiles, container.settings, container.covers,
+                    container.tags, container.trackFiles, container.covers, container.inspector,
                 )
             }
         }
     }
 }
-
-/** How a collection's queue is labelled in the player ("Album “…”"). */
-val CollectionKind.playbackKind: PlaybackSource.Kind
-    get() = when (this) {
-        CollectionKind.Album -> PlaybackSource.Kind.Album
-        CollectionKind.Artist -> PlaybackSource.Kind.Artist
-        CollectionKind.Genre -> PlaybackSource.Kind.Genre
-        CollectionKind.Folder -> PlaybackSource.Kind.Folder
-    }

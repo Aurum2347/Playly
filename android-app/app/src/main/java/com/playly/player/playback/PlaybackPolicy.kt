@@ -84,6 +84,11 @@ object PlaybackPolicy {
     fun shouldSkipAfterError(consecutiveErrors: Int, queueSize: Int, hasNext: Boolean): Boolean =
         hasNext && consecutiveErrors < queueSize
 
+    /** The audio output failed (often Bluetooth or a device switch), not the file itself. */
+    fun isOutputError(errorCode: Int): Boolean =
+        errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED ||
+            errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
+
     fun errorKind(errorCode: Int): PlaybackErrorKind = when (errorCode) {
         PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
         PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE,

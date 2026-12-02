@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 
 /**
- * One shared [LibraryIndex] for the library tabs, collection pages, search and track menus.
+ * One shared [LibraryIndex] for the Library list and the cover picker.
  * It is rebuilt off the main thread when the library changes, and only while someone looks.
  */
 class LibraryBrowser(tracks: TrackDao, scope: CoroutineScope) {
