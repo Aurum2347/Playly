@@ -80,7 +80,7 @@ export default function ChangelogPage({ onBack }: ChangelogPageProps) {
     <div ref={rootRef} className="about2 changelog">
       <div className="changelog-top">
         <button className="btn btn-ghost changelog-back" onClick={onBack}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg data-ic="chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="15 18 9 12 15 6" />
           </svg>
           {t('changelog.back')}
@@ -115,7 +115,7 @@ export default function ChangelogPage({ onBack }: ChangelogPageProps) {
                 </span>
                 <span className="changelog-count">{countItems(e)}</span>
                 <span className="changelog-chevron" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <svg data-ic="chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="6 9 12 15 18 9" />
                   </svg>
                 </span>

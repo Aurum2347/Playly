@@ -77,7 +77,7 @@ export default function MiniSettings() {
 
           <div className="mini-open-action">
             <button className="btn" onClick={() => invoke('toggle_mini_player').catch(() => {})}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="2" /><rect x="12" y="11" width="7" height="7" rx="1" /></svg>
+              <svg data-ic="miniplayer" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="2" /><rect x="12" y="11" width="7" height="7" rx="1" /></svg>
               {t('miniSettings.toggle')}
             </button>
           </div>

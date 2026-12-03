@@ -47,7 +47,7 @@ export function ZoomControl({ frame, onChange }: { frame: ImageFrame; onChange: 
   return (
     <div className="zoom-control">
       <button className="icon-btn" onClick={() => step(-1)} disabled={frame.zoom <= FRAME_MIN_ZOOM} title={t('frame.zoomOut')}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /><line x1="8" y1="11" x2="14" y2="11" /></svg>
+        <svg data-ic="zoom-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /><line x1="8" y1="11" x2="14" y2="11" /></svg>
       </button>
       <input
         type="range"
@@ -59,7 +59,7 @@ export function ZoomControl({ frame, onChange }: { frame: ImageFrame; onChange: 
         onChange={(e) => onChange({ ...frame, zoom: Number(e.target.value) })}
       />
       <button className="icon-btn" onClick={() => step(1)} disabled={frame.zoom >= FRAME_MAX_ZOOM} title={t('frame.zoomIn')}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /><line x1="8" y1="11" x2="14" y2="11" /><line x1="11" y1="8" x2="11" y2="14" /></svg>
+        <svg data-ic="zoom-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /><line x1="8" y1="11" x2="14" y2="11" /><line x1="11" y1="8" x2="11" y2="14" /></svg>
       </button>
       <span className="zoom-control-value">{Math.round(frame.zoom * 100)}%</span>
       <button className="btn btn-ghost zoom-control-reset" onClick={() => onChange(DEFAULT_FRAME)} disabled={isDefault}>

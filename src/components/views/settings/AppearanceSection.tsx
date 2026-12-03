@@ -282,7 +282,7 @@ export default function AppearanceSection({
                 onClick={() => setIsThemeOpen((v) => !v)}
               >
                 <span className="btn-label">{themeLabel(currentTheme)}</span>
-                <svg className="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg data-ic="chevron-down" className="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <polyline points="6 9 12 15 18 9" />
                 </svg>
               </button>
@@ -299,7 +299,7 @@ export default function AppearanceSection({
                       }}
                     >
                       <span>{themeLabel(val)}</span>
-                      <svg
+                      <svg data-ic="check"
                         className="check"
                         viewBox="0 0 24 24"
                         fill="none"
@@ -334,7 +334,7 @@ export default function AppearanceSection({
                 disabled={isFontLoading}
                 style={isFontLoading ? { opacity: 0.6, cursor: 'not-allowed' } : undefined}
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg data-ic="upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
                   <polyline points="17 8 12 3 7 8" />
                   <line x1="12" y1="3" x2="12" y2="15" />
@@ -378,7 +378,7 @@ export default function AppearanceSection({
                 disabled={shownScale === UI_SCALE_DEFAULT}
                 title={t('settings.appearance.scaleReset')}
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg data-ic="reset" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 12a9 9 0 1 0 3-6.7" />
                   <polyline points="3 3 3 9 9 9" />
                 </svg>
@@ -411,7 +411,7 @@ export default function AppearanceSection({
           </div>
           <div className="setting-control">
             <button className="btn btn-danger" onClick={() => setIsResetOpen(true)}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg data-ic="reset" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M3 12a9 9 0 1 0 3-6.7" />
                 <polyline points="3 3 3 9 9 9" />
               </svg>

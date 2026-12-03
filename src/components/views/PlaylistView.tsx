@@ -9,6 +9,7 @@ import TrackEditModal from './TrackEditModal'
 import TrackDetailsModal from './TrackDetailsModal'
 import type { TrackUpdates } from './TrackEditModal'
 import { useI18n } from '../../i18n'
+import { requestPackExport } from '../../lib/pack'
 import SortSelect from '../SortSelect'
 import { sortIcons } from '../sortIcons'
 import { cx, inlineButton, inlineInput, inlineRow, parseDuration, selectionRange, useContextMenu } from './shared'
@@ -187,13 +188,13 @@ export default function PlaylistView({
   }, [isPlaylistModalOpen, isContextMenuOpen, selectionMode, selectedCount, closeContextMenu, contextMenuRef])
 
   const heartSVG = (filled: boolean) => filled ? (
-    <svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" /></svg>
+    <svg data-ic="heart" data-ic-on="true" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" /></svg>
   ) : (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" /></svg>
+    <svg data-ic="heart" data-ic-on="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" /></svg>
   )
 
   const musicIconSVG = (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" > <path d="M9 18V5l12-2v13" /> <circle cx="6" cy="18" r="3" /> <circle cx="18" cy="16" r="3" /> </svg>
+    <svg data-ic="note" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" > <path d="M9 18V5l12-2v13" /> <circle cx="6" cy="18" r="3" /> <circle cx="18" cy="16" r="3" /> </svg>
   )
 
   if (!playlist) {
@@ -221,12 +222,12 @@ export default function PlaylistView({
             <h1 className="hero-title">{playlist.name}</h1>
             <div className="hero-meta">
               <div className="hero-meta-item">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
+                <svg data-ic="note" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
                 <span>{t('views.tracks.totalTracks', { n: items.length })}</span>
               </div>
               <div className="hero-meta-dot"></div>
               <div className="hero-meta-item">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+                <svg data-ic="clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
                 <span>{formatTotal(totalSec)}</span>
               </div>
             </div>
@@ -234,23 +235,27 @@ export default function PlaylistView({
         </div>
         <div className="hero-actions">
           <button className="btn-play-all" onClick={() => items.length > 0 && onSelectTrack(items[0], items)}>
-            <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6,3 20,12 6,21" /></svg>
+            <svg data-ic="play" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,3 20,12 6,21" /></svg>
             {t('views.playlist.playAll')}
           </button>
           <div className="hero-right">
           <div className={`selection-actions ${selectedTrackIds.size > 0 ? 'visible' : ''}`}>
             <button className="btn btn-danger" onClick={() => { if (playlist) { onRemoveFromPlaylist?.(playlist.id, Array.from(selectedTrackIds)); exitSelectionMode() } }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
+              <svg data-ic="trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
               {t('views.tracks.deleteSelected', { n: selectedTrackIds.size })}
             </button>
             <button className="btn" onClick={() => { openPlaylistModal(Array.from(selectedTrackIds)); exitSelectionMode() }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" /></svg>
+              <svg data-ic="folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" /></svg>
               {t('views.tracks.addToPlaylist')}
             </button>
             {onAddToQueue && (
               <button className="btn" onClick={() => { onAddToQueue(items.map((tr) => tr.id).filter((id) => selectedTrackIds.has(id))); exitSelectionMode() }}>
                 <QueueIcon />
                 {t('queue.addSelected')}
+            <button className="btn" onClick={() => { requestPackExport(items.map((tr) => tr.id).filter((id) => selectedTrackIds.has(id)), playlist?.name); exitSelectionMode() }}>
+              <svg data-ic="share" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" /></svg>
+              {t('pack.share')}
+            </button>
               </button>
             )}
             {onSetCovers && (
@@ -276,7 +281,7 @@ export default function PlaylistView({
             />
             {onAddToPlaylist && (
               <button className="btn btn-primary hero-add-tracks" onClick={() => setIsAddTracksOpen(true)}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                <svg data-ic="plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
                   <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
                 </svg>
                 {t('views.playlist.addTracks')}
@@ -306,7 +311,7 @@ export default function PlaylistView({
                 <span className={`tr-playing-bar ${playingTrackId === track.id ? 'active' : ''}`} aria-hidden="true" />
                 <span className="tr-num">{idx + 1}</span>
                 <div className={`tr-checkbox ${selectedTrackIds.has(track.id) ? 'checked' : ''}`} onClick={(e) => { e.stopPropagation(); toggleSelection(track.id, e.shiftKey) }}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                  <svg data-ic="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                 </div>
                 <div className="tr-info">
                   <div className="tr-cover">{track.cover ? <SafeImage src={track.cover} alt="" /> : musicIconSVG}</div>
@@ -328,7 +333,7 @@ export default function PlaylistView({
                   {heartSVG(!!track.liked)}
                 </button>
                 <button className="tr-menu-btn" onClick={(e) => openContextMenu(e, track.id)} title={t('common.more')}>
-                  <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="12" cy="19" r="1.5" /></svg>
+                  <svg data-ic="more-v" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="12" cy="19" r="1.5" /></svg>
                 </button>
               </div>
             )
@@ -338,15 +343,15 @@ export default function PlaylistView({
       {createPortal(
         <div ref={contextMenuRef} className={cx('context-menu', isContextMenuOpen && 'open', contextMenu.isMeasuring && 'measuring')} style={{ left: contextMenu.pos.x, top: contextMenu.pos.y }}>
           <button className="context-item" onClick={() => runContextAction(enterSelectionMode)}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" /></svg>
+            <svg data-ic="check-square" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" /></svg>
             {t('views.tracks.ctxSelect')}
           </button>
           <button className="context-item" onClick={() => runContextAction((id) => setEditingTrack(tracks.find((x) => x.id === id) ?? null))}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
+            <svg data-ic="edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
             {t('common.edit')}
           </button>
           <button className="context-item" onClick={() => runContextAction((id) => openPlaylistModal([id]))}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" /></svg>
+            <svg data-ic="folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" /></svg>
             {t('views.tracks.addToPlaylist')}
           </button>
           {onAddToQueue && (
@@ -359,7 +364,7 @@ export default function PlaylistView({
           
           {/* ЕДИНСТВЕННАЯ КНОПКА "ПОДРОБНЕЕ" */}
           <button className="context-item" onClick={() => runContextAction(setDetailsTrackId)}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
+            <svg data-ic="info" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
             {t('common.details')}
           </button>
           
@@ -370,7 +375,7 @@ export default function PlaylistView({
           </button>
           <div className="dropdown-divider"></div>
           <button className="context-item danger" onClick={() => runContextAction((id) => onRemoveFromPlaylist?.(playlist.id, [id]))}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" /></svg>
+            <svg data-ic="trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" /></svg>
             {t('views.playlist.remove')}
           </button>
         </div>,

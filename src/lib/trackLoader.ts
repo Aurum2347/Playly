@@ -61,7 +61,7 @@ async function ensureConfigDir(): Promise<string> {
   return await join(appDir, 'playly')
 }
 
-async function ensureCoversDir(): Promise<string> {
+export async function ensureCoversDir(): Promise<string> {
   const dir = await ensureConfigDir()
   const covers = await join(dir, 'covers')
   await mkdir(covers, { recursive: true }).catch(() => {})

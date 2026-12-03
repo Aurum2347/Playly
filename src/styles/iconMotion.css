@@ -1,0 +1,158 @@
+/* ===== Анимированные иконки интерфейса =====
+ * Каждая иконка-SVG помечена data-ic="имя". Здесь у имени задаётся анимация:
+ *   --ic-hover  — один раз при наведении (или фокусе с клавиатуры) на кнопку или саму иконку;
+ *   --ic-on / --ic-off — при смене состояния (data-ic-on: лайк, перемешивание, повтор, стример…);
+ *   смена рисунка (data-ic: play → pause, громкость → без звука) — общий «ic-swap».
+ * Состояние data-ic-pop ставит lib/iconMotion.ts только при настоящей смене, поэтому при открытии
+ * списка ничего не «пульсирует».
+ * Анимации меняют только rotate / translate / scale / opacity, раскладку не трогают и складываются
+ * с уже заданными transform. Каждая начинается и заканчивается в исходном виде.
+ * Экономия ресурсов (html.power-save) и prefers-reduced-motion: анимаций нет.
+ */
+:root {
+  --ic-fast: 160ms;
+  --ic-dur: 280ms;
+  --ic-slow: 480ms;
+  --ic-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ic-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+svg[data-ic] {
+  transform-box: fill-box;
+  transform-origin: center;
+  --ic-hover: ic-bounce;
+  --ic-t: var(--ic-dur);
+  --ic-on: ic-pop;
+  --ic-off: ic-pop-off;
+}
+
+/* ===== Какая иконка как двигается ===== */
+svg:is([data-ic='next'], [data-ic='play'], [data-ic='chevron-right'], [data-ic='speed'], [data-ic='queue-add'], [data-ic='nav-playback']) { --ic-hover: ic-nudge-r; }
+svg:is([data-ic='prev'], [data-ic='chevron-left']) { --ic-hover: ic-nudge-l; }
+svg:is([data-ic='chevron-down'], [data-ic='arrow-down'], [data-ic='download'], [data-ic='minus']) { --ic-hover: ic-nudge-d; }
+svg:is([data-ic='chevron-up'], [data-ic='upload']) { --ic-hover: ic-nudge-u; }
+svg[data-ic='arrow-up-right'] { --ic-hover: ic-nudge-ur; }
+svg:is([data-ic='close'], [data-ic='plus'], [data-ic='gear'], [data-ic='ban']) { --ic-hover: ic-turn90; }
+svg:is([data-ic='sun'], [data-ic='nav-appearance']) { --ic-hover: ic-turn45; --ic-t: var(--ic-slow); }
+svg:is([data-ic='refresh'], [data-ic='rotate']) { --ic-hover: ic-spin; --ic-t: var(--ic-slow); }
+svg[data-ic='reset'] { --ic-hover: ic-spin-back; --ic-t: var(--ic-slow); }
+svg[data-ic='repeat'] { --ic-hover: ic-half; --ic-t: var(--ic-slow); --ic-on: ic-half; --ic-off: ic-half; }
+svg[data-ic='shuffle'] { --ic-hover: ic-shuffle; --ic-t: var(--ic-slow); --ic-on: ic-shuffle; --ic-off: ic-shuffle; }
+svg:is([data-ic='search'], [data-ic='edit'], [data-ic='pencil'], [data-ic='info'], [data-ic='help'], [data-ic='mic'], [data-ic='pin'], [data-ic='link'], [data-ic='lock'], [data-ic='nav-about'], [data-ic='volume-x'], [data-ic='gauge']) { --ic-hover: ic-wiggle; --ic-t: var(--ic-slow); }
+svg:is([data-ic='warning'], [data-ic='alert']) { --ic-hover: ic-shake; --ic-t: var(--ic-slow); }
+svg:is([data-ic='folder'], [data-ic='folder-plus'], [data-ic='image'], [data-ic='copy'], [data-ic='clipboard'], [data-ic='home'], [data-ic='calendar'], [data-ic='video'], [data-ic='miniplayer'], [data-ic='window'], [data-ic='check-square'], [data-ic='list'], [data-ic='sort-asc'], [data-ic='sort-desc'], [data-ic='bookmark'], [data-ic='nav-library'], [data-ic='chart']) { --ic-hover: ic-lift; }
+svg[data-ic='trash'] { --ic-hover: ic-tip; --ic-t: var(--ic-slow); }
+svg:is([data-ic='note'], [data-ic='lyrics']) { --ic-hover: ic-sway; --ic-t: var(--ic-slow); }
+svg:is([data-ic='dice'], [data-ic='shape']) { --ic-hover: ic-roll; --ic-t: var(--ic-slow); }
+svg:is([data-ic='sparkles'], [data-ic='power'], [data-ic='flame']) { --ic-hover: ic-flicker; --ic-t: var(--ic-slow); }
+svg:is([data-ic='heart'], [data-ic='target'], [data-ic='opacity'], [data-ic='zoom-in'], [data-ic='maximize'], [data-ic='win-max'], [data-ic='crop'], [data-ic='size']) { --ic-hover: ic-grow; }
+svg:is([data-ic='zoom-out'], [data-ic='minimize'], [data-ic='pause']) { --ic-hover: ic-squeeze; }
+svg:is([data-ic='telegram'], [data-ic='github'], [data-ic='nav-system'], [data-ic='crown']) { --ic-hover: ic-tilt; }
+svg[data-ic='heart'] { --ic-on: ic-beat; --ic-t-on: var(--ic-slow); }
+/* Анимация по частям — у иконки целиком только лёгкий отклик */
+svg:is([data-ic='more-v'], [data-ic='more-h'], [data-ic='dots'], [data-ic='volume'], [data-ic='sliders'], [data-ic='equalizer'], [data-ic='clock'], [data-ic='history'], [data-ic='timer']) { --ic-hover: none; }
+/* Уже крутится сама по себе (диск в профиле) — не перебиваем */
+svg[data-ic='disc'] { --ic-hover: none; }
+
+/* Стрелки часов вращаются вокруг центра рисунка */
+svg:is([data-ic='clock'], [data-ic='history'], [data-ic='timer']) > :is(polyline, path:last-of-type) {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+}
+svg[data-ic='timer'] > path { transform-origin: 12px 13px; }
+svg:is([data-ic='more-v'], [data-ic='more-h'], [data-ic='dots'], [data-ic='sliders'], [data-ic='equalizer'], [data-ic='dice']) > circle,
+svg[data-ic='volume'] > path {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Нажатие: иконка чуть вдавливается */
+  html:not(.power-save) :where(svg[data-ic]) {
+    transition: scale var(--ic-fast) var(--ic-ease);
+  }
+  html:not(.power-save) :is(button, a, label, [role='button'], [role='menuitem'], [role='option'], [role='tab']):not(:disabled):active svg[data-ic] {
+    scale: 0.88;
+  }
+
+  /* Наведение / фокус с клавиатуры */
+  html:not(.power-save) :is(button, a, label, [role='button'], [role='menuitem'], [role='option'], [role='tab']):not(:disabled):is(:hover, :focus-visible) svg[data-ic]:not([data-ic-pop]),
+  html:not(.power-save) svg[data-ic]:hover:not([data-ic-pop]) {
+    animation: var(--ic-hover) var(--ic-t) var(--ic-spring);
+  }
+
+  /* Части иконок: точки «⋮/⋯», волны громкости, ползунки, кубик, стрелки часов */
+  html:not(.power-save) :is(button, a, label, [role='button'], [role='menuitem'], [role='option'], [role='tab']):not(:disabled):is(:hover, :focus-visible) svg:is([data-ic='more-v'], [data-ic='more-h'], [data-ic='dots']) > circle,
+  html:not(.power-save) svg:is([data-ic='more-v'], [data-ic='more-h'], [data-ic='dots']):hover > circle {
+    animation: ic-hop var(--ic-dur) var(--ic-spring) var(--ic-d) backwards;
+  }
+  html:not(.power-save) :is(button, a, label, [role='button'], [role='menuitem'], [role='option'], [role='tab']):not(:disabled):is(:hover, :focus-visible) svg[data-ic='volume'] > path,
+  html:not(.power-save) svg[data-ic='volume']:hover > path {
+    animation: ic-wave var(--ic-slow) var(--ic-ease) var(--ic-d) backwards;
+  }
+  html:not(.power-save) :is(button, a, label, [role='button'], [role='menuitem'], [role='option'], [role='tab']):not(:disabled):is(:hover, :focus-visible) svg:is([data-ic='sliders'], [data-ic='equalizer']) > :is(circle, line:nth-child(2n)),
+  html:not(.power-save) svg:is([data-ic='sliders'], [data-ic='equalizer']):hover > :is(circle, line:nth-child(2n)) {
+    animation: ic-slide var(--ic-slow) var(--ic-spring) var(--ic-d) backwards;
+  }
+  html:not(.power-save) :is(button, a, label, [role='button'], [role='menuitem'], [role='option'], [role='tab']):not(:disabled):is(:hover, :focus-visible) svg[data-ic='dice'] > circle,
+  html:not(.power-save) svg[data-ic='dice']:hover > circle {
+    animation: ic-blink var(--ic-slow) var(--ic-ease) var(--ic-d) backwards;
+  }
+  html:not(.power-save) :is(button, a, label, [role='button'], [role='menuitem'], [role='option'], [role='tab']):not(:disabled):is(:hover, :focus-visible) svg:is([data-ic='clock'], [data-ic='timer']) > :is(polyline, path:last-of-type),
+  html:not(.power-save) svg:is([data-ic='clock'], [data-ic='timer']):hover > :is(polyline, path:last-of-type) {
+    animation: ic-spin var(--ic-slow) var(--ic-ease);
+  }
+  html:not(.power-save) :is(button, a, label, [role='button'], [role='menuitem'], [role='option'], [role='tab']):not(:disabled):is(:hover, :focus-visible) svg[data-ic='history'] > :is(polyline, path:last-of-type),
+  html:not(.power-save) svg[data-ic='history']:hover > :is(polyline, path:last-of-type) {
+    animation: ic-spin-back var(--ic-slow) var(--ic-ease);
+  }
+  svg[data-ic] > :nth-child(2) { --ic-d: 50ms; }
+  svg[data-ic] > :nth-child(3) { --ic-d: 100ms; }
+  svg[data-ic] > :nth-child(4) { --ic-d: 150ms; }
+  svg[data-ic] > :nth-child(5) { --ic-d: 200ms; }
+  svg[data-ic] > :nth-child(6) { --ic-d: 250ms; }
+  svg[data-ic] > * { --ic-d: 0ms; }
+
+  /* Смена состояния и рисунка */
+  html:not(.power-save) svg[data-ic][data-ic-pop='on'] { animation: var(--ic-on) var(--ic-t-on, var(--ic-slow)) var(--ic-spring); }
+  html:not(.power-save) svg[data-ic][data-ic-pop='off'] { animation: var(--ic-off) var(--ic-slow) var(--ic-spring); }
+  html:not(.power-save) svg[data-ic][data-ic-pop='swap'] { animation: ic-swap var(--ic-dur) var(--ic-spring); }
+
+  /* Галочка выбора появляется пружиной */
+  html:not(.power-save) .checked svg[data-ic='check'],
+  html:not(.power-save) .active svg[data-ic='check'],
+  html:not(.power-save) .selected svg[data-ic='check'] {
+    animation: ic-pop var(--ic-dur) var(--ic-spring);
+  }
+}
+
+@keyframes ic-bounce { 40% { translate: 0 -2px; } 70% { translate: 0 0.5px; } }
+@keyframes ic-nudge-r { 45% { translate: 2.5px 0; } }
+@keyframes ic-nudge-l { 45% { translate: -2.5px 0; } }
+@keyframes ic-nudge-d { 45% { translate: 0 2.5px; } }
+@keyframes ic-nudge-u { 45% { translate: 0 -2.5px; } }
+@keyframes ic-nudge-ur { 45% { translate: 2px -2px; } }
+@keyframes ic-turn90 { from { rotate: 0deg; } to { rotate: 90deg; } }
+@keyframes ic-turn45 { from { rotate: 0deg; } to { rotate: 45deg; } }
+@keyframes ic-half { from { rotate: 0deg; } to { rotate: 180deg; } }
+@keyframes ic-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
+@keyframes ic-spin-back { from { rotate: 0deg; } to { rotate: -360deg; } }
+@keyframes ic-wiggle { 20% { rotate: -12deg; } 45% { rotate: 10deg; } 70% { rotate: -5deg; } 90% { rotate: 2deg; } }
+@keyframes ic-shake { 20% { translate: -1.5px 0; } 40% { translate: 1.5px 0; } 60% { translate: -1px 0; } 80% { translate: 1px 0; } }
+@keyframes ic-lift { 45% { translate: 0 -2px; scale: 1.06; } }
+@keyframes ic-tip { 35% { translate: 0 -1.5px; rotate: -10deg; } 65% { rotate: 6deg; } }
+@keyframes ic-sway { 25% { rotate: -10deg; translate: 0 -1px; } 60% { rotate: 8deg; } 85% { rotate: -2deg; } }
+@keyframes ic-roll { 50% { rotate: 200deg; scale: 0.82; } to { rotate: 360deg; } }
+@keyframes ic-flicker { 20% { opacity: 0.45; scale: 0.92; } 45% { opacity: 1; scale: 1.12; } 70% { opacity: 0.75; } }
+@keyframes ic-grow { 45% { scale: 1.16; } }
+@keyframes ic-squeeze { 45% { scale: 0.84; } }
+@keyframes ic-tilt { 40% { rotate: -10deg; scale: 1.06; } 75% { rotate: 4deg; } }
+@keyframes ic-shuffle { 25% { rotate: -14deg; translate: -1.5px 0; } 55% { rotate: 12deg; translate: 1.5px 0; } 80% { rotate: -4deg; } }
+@keyframes ic-beat { 0% { scale: 1; } 25% { scale: 1.32; } 45% { scale: 0.9; } 65% { scale: 1.1; } 100% { scale: 1; } }
+@keyframes ic-pop { 0% { scale: 0.55; opacity: 0.4; } 60% { scale: 1.15; opacity: 1; } 100% { scale: 1; } }
+@keyframes ic-pop-off { 40% { scale: 0.78; } }
+@keyframes ic-swap { 0% { scale: 0.5; rotate: -40deg; opacity: 0.3; } 100% { scale: 1; rotate: 0deg; opacity: 1; } }
+@keyframes ic-hop { 45% { translate: 0 -2px; } }
+@keyframes ic-wave { 0% { opacity: 1; } 35% { opacity: 0.15; translate: -1px 0; } 100% { opacity: 1; } }
+@keyframes ic-slide { 45% { translate: 0 -3px; } }
+@keyframes ic-blink { 40% { opacity: 0.15; scale: 0.5; } }

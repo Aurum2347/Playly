@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useI18n } from '../../../i18n'
+import { open as openDialog } from '@tauri-apps/plugin-dialog'
+import { PACK_EXT, PACK_UNDO_EVENT, loadLastImport, requestPackOpen } from '../../../lib/pack'
 
 type SyncMode = 'auto' | 'manual'
 
@@ -28,6 +30,12 @@ export default function LibrarySection({
 }: LibrarySectionProps) {
   const { t } = useI18n()
   const [relinking, setRelinking] = useState(false)
+  const [hasLastImport, setHasLastImport] = useState(() => loadLastImport() !== null)
+  useEffect(() => {
+    const on = () => setHasLastImport(loadLastImport() !== null)
+    window.addEventListener('playly-pack-last', on)
+    return () => window.removeEventListener('playly-pack-last', on)
+  }, [])
   const [isClearModalOpen, setIsClearModalOpen] = useState(false)
   const [clearTimer, setClearTimer] = useState(5)
   const [isClearBtnDisabled, setIsClearBtnDisabled] = useState(true)
@@ -71,7 +79,7 @@ export default function LibrarySection({
           </div>
           <div className="setting-control">
             <button className="btn" onClick={onSelectFolder} disabled={isScanning}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg data-ic="folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" />
               </svg>
               {isScanning ? t('settings.library.scanning') : t('settings.library.chooseFolder')}
@@ -126,7 +134,7 @@ export default function LibrarySection({
             </div>
             <div className="setting-control">
               <button className="btn" onClick={onRescan} disabled={isScanning}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg data-ic="refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <polyline points="23 4 23 10 17 10" />
                   <polyline points="1 20 1 14 7 14" />
                   <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" />
@@ -162,6 +170,33 @@ export default function LibrarySection({
         </div>
       )}
 
+      {/* ===== Наборы треков .playly ===== */}
+      <div className="settings-section">
+        <div className="setting-row">
+          <div className="setting-info">
+            <div className="setting-name">{t('pack.setting')}</div>
+            <div className="setting-desc">{t('pack.settingDesc')}</div>
+          </div>
+          <div className="setting-control" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              className="btn"
+              onClick={() => {
+                void openDialog({ multiple: false, filters: [{ name: t('pack.filter'), extensions: [PACK_EXT] }] }).then((p) => {
+                  if (typeof p === 'string') requestPackOpen(p)
+                })
+              }}
+            >
+              {t('pack.openBtn')}
+            </button>
+            {hasLastImport && (
+              <button className="btn" onClick={() => window.dispatchEvent(new Event(PACK_UNDO_EVENT))}>
+                {t('pack.undoLast')}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* ===== Опасная зона ===== */}
       <div className="settings-section">
         <div className="section-title" style={{ color: '#ff6b6b' }}>
@@ -181,7 +216,7 @@ export default function LibrarySection({
                 setIsClearBtnDisabled(true)
               }}
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg data-ic="trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <polyline points="3 6 5 6 21 6" />
                 <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
               </svg>
@@ -201,7 +236,7 @@ export default function LibrarySection({
             <div className="modal" onClick={(e) => e.stopPropagation()}>
               <div className="danger-modal-header">
                 <div className="danger-icon-wrap">
-                  <svg
+                  <svg data-ic="warning"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -224,7 +259,7 @@ export default function LibrarySection({
                   {t('settings.library.warnText2')}
                 </div>
                 <div className="danger-warning-box">
-                  <svg
+                  <svg data-ic="alert"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"

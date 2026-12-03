@@ -142,7 +142,7 @@ export default function LyricsEditor({ path, onClose }: { path: string | null; o
         </span>
         {position !== null && (
           <button type="button" className="btn lyrics-stamp" disabled={!ready || busy} title={t('lyricsEditor.stampHint')} onClick={insertStamp}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2 2M10 2h4" /></svg>
+            <svg data-ic="timer" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2 2M10 2h4" /></svg>
             {t('lyricsEditor.stamp', { time: stamp(position).slice(1, -1) })}
           </button>
         )}

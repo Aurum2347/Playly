@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "2.0.7"
+version = "2.0.8"
 description = "Playly — offline music player"
 authors = ["Aurum2347"]
 license = ""
@@ -34,6 +34,10 @@ tauri-plugin-shell = "2.3.5"
 tauri-plugin-process = "2"
 # Слежение за папкой библиотеки (режим «Автоматическая»)
 notify = "8"
+# Пакет треков .playly (обычный ZIP): аудио без сжатия, контрольные суммы SHA-256
+zip = { version = "4.6", default-features = false, features = ["deflate-flate2"] }
+flate2 = "1"
+sha2 = "0.10"
 
 # Только для настольных систем: на телефонах этих плагинов нет
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]

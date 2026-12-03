@@ -4,6 +4,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import './index.css'
 import '@fontsource/noto-color-emoji'
 import { installTooltips } from './lib/tooltips'
+import { installIconMotion } from './lib/iconMotion'
 
 /* Одна сборка на четыре окна: главное, мини-плеер у трея («mini»), меню трея («traymenu») и уведомление («notice») */
 const label = (() => {
@@ -25,6 +26,9 @@ if (isMini || isTrayMenu || isNotice) {
 
 /* Подсказки при наведении в стиле Playly (вместо системных) - в главном окне и мини-плеере */
 if (!isTrayMenu && !isNotice) installTooltips()
+
+/* Анимированные иконки — во всех окнах */
+installIconMotion()
 
 /* Мини-плееру и меню трея не нужен код всего приложения — грузим только своё.
    Отдельные import(), а не один с «?:» внутри: сборщик склеивал такой вызов в один и подгружал

@@ -34,7 +34,7 @@ const KIND_EMOJI: Record<BuiltinParticle, string> = {
 const PICKER_LIMIT = 200
 
 const NoneIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+  <svg data-ic="ban" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
     <circle cx="12" cy="12" r="9" />
     <line x1="5.6" y1="18.4" x2="18.4" y2="5.6" />
   </svg>
@@ -117,8 +117,8 @@ function Slider({ name, value, min, max, step, display, icon, onChange }: Slider
   )
 }
 
-const svg = (d: React.ReactNode) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{d}</svg>
+const svg = (d: React.ReactNode, ic = 'glyph') => (
+  <svg data-ic={ic} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{d}</svg>
 )
 
 /** «Эффекты на фоне»: выбор частиц (своих тоже), параметры и правила для треков. Результат сразу виден на фоне приложения */
@@ -199,24 +199,24 @@ export default function ParticleSettingsSection({ value, onChange, tracks }: Par
                     if (c) setEditingCustom({ particle: c, isNew: false })
                   }}
                 >
-                  {svg(<><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></>)}
+                  {svg(<><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></>, 'edit')}
                 </span>
               )}
             </button>
           )
         })}
         <button className="particle-kind add" onClick={() => setEditingCustom({ particle: newCustomParticle(t('particles.customDefault')), isNew: true })}>
-          <span className="particle-kind-icon">{svg(<><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></>)}</span>
+          <span className="particle-kind-icon">{svg(<><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></>, 'plus')}</span>
           <span className="particle-kind-name">{t('particles.addCustom')}</span>
         </button>
       </div>
 
       <div className="pt-sliders">
-        <Slider name={t('particles.density')} icon={svg(<><circle cx="6" cy="7" r="1.5" /><circle cx="14" cy="5" r="1.5" /><circle cx="18" cy="13" r="1.5" /><circle cx="9" cy="15" r="1.5" /><circle cx="15" cy="19" r="1.5" /></>)} value={value.density} min={0.25} max={3} step={0.05} display={pct(value.density)} onChange={(density) => patch({ density })} />
-        <Slider name={t('particles.speed')} icon={svg(<><path d="M5 12h10" /><path d="M3 7h8" /><path d="M7 17h8" /><path d="M17 8l4 4-4 4" /></>)} value={value.speed} min={0.25} max={3} step={0.05} display={pct(value.speed)} onChange={(speed) => patch({ speed })} />
-        <Slider name={t('particles.size')} icon={svg(<><circle cx="8" cy="15" r="3" /><circle cx="16" cy="9" r="5" /></>)} value={value.size} min={0.5} max={2} step={0.05} display={pct(value.size)} onChange={(size) => patch({ size })} />
-        <Slider name={t('particles.opacity')} icon={svg(<><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" /></>)} value={value.opacity} min={0.1} max={1} step={0.05} display={pct(value.opacity)} onChange={(opacity) => patch({ opacity })} />
-        <Slider name={t('particles.blur')} icon={svg(<><circle cx="12" cy="12" r="3" /><circle cx="12" cy="12" r="6.5" opacity="0.5" /><circle cx="12" cy="12" r="10" opacity="0.25" /></>)} value={value.blur} min={0} max={12} step={0.5} display={`${value.blur}px`} onChange={(blur) => patch({ blur })} />
+        <Slider name={t('particles.density')} icon={svg(<><circle cx="6" cy="7" r="1.5" /><circle cx="14" cy="5" r="1.5" /><circle cx="18" cy="13" r="1.5" /><circle cx="9" cy="15" r="1.5" /><circle cx="15" cy="19" r="1.5" /></>, 'dots')} value={value.density} min={0.25} max={3} step={0.05} display={pct(value.density)} onChange={(density) => patch({ density })} />
+        <Slider name={t('particles.speed')} icon={svg(<><path d="M5 12h10" /><path d="M3 7h8" /><path d="M7 17h8" /><path d="M17 8l4 4-4 4" /></>, 'speed')} value={value.speed} min={0.25} max={3} step={0.05} display={pct(value.speed)} onChange={(speed) => patch({ speed })} />
+        <Slider name={t('particles.size')} icon={svg(<><circle cx="8" cy="15" r="3" /><circle cx="16" cy="9" r="5" /></>, 'size')} value={value.size} min={0.5} max={2} step={0.05} display={pct(value.size)} onChange={(size) => patch({ size })} />
+        <Slider name={t('particles.opacity')} icon={svg(<><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" /></>, 'opacity')} value={value.opacity} min={0.1} max={1} step={0.05} display={pct(value.opacity)} onChange={(opacity) => patch({ opacity })} />
+        <Slider name={t('particles.blur')} icon={svg(<><circle cx="12" cy="12" r="3" /><circle cx="12" cy="12" r="6.5" opacity="0.5" /><circle cx="12" cy="12" r="10" opacity="0.25" /></>, 'target')} value={value.blur} min={0} max={12} step={0.5} display={`${value.blur}px`} onChange={(blur) => patch({ blur })} />
       </div>
 
       <div className="setting-row">
@@ -268,7 +268,7 @@ export default function ParticleSettingsSection({ value, onChange, tracks }: Par
                   </span>
                   <button className="btn btn-ghost" onClick={() => setEditingRule(rule)}>{t('common.edit')}</button>
                   <button className="icon-btn" title={t('common.delete')} onClick={() => patch({ rules: value.rules.filter((r) => r.id !== rule.id) })}>
-                    {svg(<><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /></>)}
+                    {svg(<><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /></>, 'trash')}
                   </button>
                 </div>
               )
@@ -373,7 +373,7 @@ function RuleEditor({ rule, kinds, kindName, custom, tracks, onClose, onSave }: 
               <label key={tr.id} className={`rule-track ${selected.has(tr.id) ? 'on' : ''}`}>
                 <input type="checkbox" checked={selected.has(tr.id)} onChange={() => toggle(tr.id)} />
                 <span className="rpc-chip-check" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                  <svg data-ic="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                 </span>
                 <span className="rule-track-cover">{tr.cover ? <SafeImage src={tr.cover} alt="" loading="lazy" /> : null}</span>
                 <span className="rule-track-text">

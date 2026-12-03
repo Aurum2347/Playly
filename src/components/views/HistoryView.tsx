@@ -32,11 +32,11 @@ interface DayGroup {
 }
 
 const MusicIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
+  <svg data-ic="note" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
 )
 
 const HistoryIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7M3 3v6h6" /><path d="M12 7v5l3 2" /></svg>
+  <svg data-ic="history" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7M3 3v6h6" /><path d="M12 7v5l3 2" /></svg>
 )
 
 /** «3:45» / «1:02:03» → секунды */
@@ -161,7 +161,7 @@ export default function HistoryView({ tracks, onSelectTrack, playingTrackId, isP
         </div>
         {events.length > 0 && (
           <button className="btn history-clear" onClick={() => setConfirmClear(true)}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>
+            <svg data-ic="trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>
             {t('history.clear')}
           </button>
         )}
@@ -190,7 +190,7 @@ export default function HistoryView({ tracks, onSelectTrack, playingTrackId, isP
 
       {events.length > 0 && (
         <div className={styles.searchWrap}>
-          <svg className={styles.searchIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><path d="m16 16 5 5" /></svg>
+          <svg data-ic="search" className={styles.searchIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><path d="m16 16 5 5" /></svg>
           <input
             className={styles.searchInput}
             type="search"
@@ -243,7 +243,7 @@ export default function HistoryView({ tracks, onSelectTrack, playingTrackId, isP
                         {isCurrent && isPlaying ? (
                           <span className="history-bars"><i /><i /><i /></span>
                         ) : (
-                          <svg viewBox="0 0 24 24" fill="currentColor">{sameTrack && isPlaying ? <path d="M7 5h4v14H7zm6 0h4v14h-4z" /> : <path d="m8 5 12 7-12 7z" />}</svg>
+                          <svg data-ic={sameTrack && isPlaying ? 'pause' : 'play'} viewBox="0 0 24 24" fill="currentColor">{sameTrack && isPlaying ? <path d="M7 5h4v14H7zm6 0h4v14h-4z" /> : <path d="m8 5 12 7-12 7z" />}</svg>
                         )}
                       </span>
                     </span>
@@ -272,13 +272,13 @@ export default function HistoryView({ tracks, onSelectTrack, playingTrackId, isP
       {pages > 1 && (
         <nav className="history-pagination" aria-label={t('history.pages')}>
           <button className="btn" disabled={current === 1} onClick={() => changePage(current - 1)}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m15 6-6 6 6 6" /></svg>
+            <svg data-ic="chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m15 6-6 6 6 6" /></svg>
             {t('history.prev')}
           </button>
           <span className="history-page">{t('history.page', { n: current, total: pages })}</span>
           <button className="btn" disabled={current === pages} onClick={() => changePage(current + 1)}>
             {t('history.next')}
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 6 6 6-6 6" /></svg>
+            <svg data-ic="chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 6 6 6-6 6" /></svg>
           </button>
         </nav>
       )}

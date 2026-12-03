@@ -1,6 +1,6 @@
 {
   "productName": "Playly",
-  "version": "2.0.7",
+  "version": "2.0.8",
   "identifier": "com.playly.player",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -40,6 +40,15 @@
     "targets": "all",
     "homepage": "https://github.com/Aurum2347/Playly",
     "category": "Music",
+    "fileAssociations": [
+      {
+        "ext": ["playly"],
+        "name": "Playly track pack",
+        "description": "Playly track pack",
+        "mimeType": "application/x-playly-pack",
+        "role": "Viewer"
+      }
+    ],
     "shortDescription": "Offline music player",
     "longDescription": "Playly - a fast offline music player: library, playlists, crossfade, equalizer, mini player and Discord Rich Presence.",
     "icon": [

@@ -237,7 +237,7 @@ export default function CustomParticleEditor({ initial, isNew, onClose, onSave, 
                     onClick={() => setDraft((d) => ({ ...d, source: { ...shape, shape: s } }))}
                     title={t(`particles.shape_${s}`)}
                   >
-                    <svg viewBox="0 0 24 24" fill={shape.color} stroke="none">{SHAPE_ICONS[s]}</svg>
+                    <svg data-ic="shape" viewBox="0 0 24 24" fill={shape.color} stroke="none">{SHAPE_ICONS[s]}</svg>
                   </button>
                 ))}
                 <label className="look-editor-swatch cp-color" style={{ background: shape.color }} title={t('particles.color')}>

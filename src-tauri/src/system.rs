@@ -101,10 +101,33 @@ pub fn set_capture_hidden(app: tauri::AppHandle, hidden: bool) -> bool {
     let mut ok = true;
     for label in WINDOWS {
         if let Some(w) = app.get_webview_window(label) {
-            ok &= w.set_content_protected(hidden).is_ok();
+            ok &= w.set_content_protected(hidden).is_ok() && capture_applied(&w, hidden);
         }
     }
     ok
+}
+
+/// tao не сообщает, получилось ли: до Windows 10 2004 флаг WDA_EXCLUDEFROMCAPTURE система отвергает.
+/// Поэтому читаем, что на самом деле стоит у окна
+#[cfg(target_os = "windows")]
+fn capture_applied(w: &tauri::WebviewWindow, hidden: bool) -> bool {
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetWindowDisplayAffinity(hwnd: isize, affinity: *mut u32) -> i32;
+    }
+    const WDA_EXCLUDEFROMCAPTURE: u32 = 0x11;
+    let Ok(hwnd) = w.hwnd() else { return false };
+    let mut affinity = 0u32;
+    if unsafe { GetWindowDisplayAffinity(hwnd.0 as isize, &mut affinity) } == 0 {
+        return false;
+    }
+    (affinity == WDA_EXCLUDEFROMCAPTURE) == hidden
+}
+
+#[cfg(not(target_os = "windows"))]
+fn capture_applied(_w: &tauri::WebviewWindow, _hidden: bool) -> bool {
+    /* macOS применяет sharingType сразу; на Linux скрытие не поддерживается и кнопка выключена */
+    cfg!(target_os = "macos")
 }
 
 /// Поддерживает ли система скрытие окна от захвата

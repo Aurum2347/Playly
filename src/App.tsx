@@ -62,6 +62,8 @@ import { loadMiniPreferences, useMiniPreferences } from './lib/miniPreferences'
 import PersonalizationHost from './components/PersonalizationHost'
 import HistoryView from './components/views/HistoryView'
 import FeedbackHost from './components/FeedbackHost'
+import PackHost from './components/PackHost'
+import { isPackFile, requestPackOpen } from './lib/pack'
 import { notify, reportError } from './lib/feedback'
 import { writeSettingsRaw } from './components/views/settings/helpers'
 import './App.css'
@@ -204,9 +206,6 @@ function AppInner() {
   const [speed, setSpeed] = useState(1)
   const speedRef = useRef(1)
   const prefs = usePrefs()
-  /* Устройство, на которое сейчас должен идти звук (с учётом режима стримера), и реально применённое */
-  const effectiveDeviceRef = useRef('')
-  const appliedDeviceRef = useRef('')
   /* Поиск перемещённых файлов (из useLibrary) — нужен обработчику ошибок чтения, объявленному раньше */
   const relinkTracksRef = useRef<(ids: number[]) => Promise<unknown>>(async () => 0)
   const [isPlaying, setIsPlaying] = useState(false)
@@ -797,12 +796,7 @@ function AppInner() {
 
   const handleOutputDeviceChange = useCallback(
     async (id: string) => {
-      /* Пока звук отведён режимом стримера на своё устройство, выбор только запоминается */
-      const s = getPrefs().streamer
-      if (!(s.audio && s.device)) {
-        if (!await applyOutputDevice(id)) return
-        appliedDeviceRef.current = id
-      }
+      if (!await applyOutputDevice(id)) return
       setOutputDevice(id)
       outputDeviceRef.current = id
       scheduleSettingsSave({ outputDevice: id })
@@ -967,7 +961,7 @@ function AppInner() {
         const playlyDir = await join(appDir, 'playly')
         const userFile = await join(playlyDir, 'user.json')
         const settings = await loadSettings()
-        const appPrefs = await loadPrefs()
+        await loadPrefs()
         setVolume(settings.volume)
         setIsMuted(settings.isMuted)
         setCrossfade(settings.crossfade ?? 0)
@@ -981,11 +975,7 @@ function AppInner() {
         crossfadeRef.current = settings.crossfade ?? 0
         outputDeviceRef.current = settings.outputDevice ?? ''
         applyMasterGain()
-        /* Режим стримера со своим устройством важнее обычного выбора */
-        const s = appPrefs.streamer
-        const device = s.audio && s.device ? s.device : settings.outputDevice ?? ''
-        effectiveDeviceRef.current = device
-        if (device && (await applyOutputDevice(device))) appliedDeviceRef.current = device
+        if (settings.outputDevice) await applyOutputDevice(settings.outputDevice)
         const settingsFile = await join(playlyDir, 'settings.json')
         if (await exists(settingsFile)) {
           try {
@@ -1028,21 +1018,11 @@ function AppInner() {
     init()
   }, [applyMasterGain, applyOutputDevice, loadLibraryData, maybeAutoScan])
 
-  /* ===== Устройство вывода с учётом режима стримера ===== */
-  const effectiveDevice = prefs.streamer.audio && prefs.streamer.device ? prefs.streamer.device : outputDevice
-  useEffect(() => {
-    effectiveDeviceRef.current = effectiveDevice
-    if (appState !== 'main' || appliedDeviceRef.current === effectiveDevice) return
-    void applyOutputDevice(effectiveDevice).then((ok) => {
-      if (ok) appliedDeviceRef.current = effectiveDevice
-    })
-  }, [effectiveDevice, appState, applyOutputDevice])
-
   /* Наушники или выбранное устройство отключились — пауза; после подключения музыка сама не включится */
   useEffect(
     () =>
       watchOutputDevices({
-        device: () => effectiveDeviceRef.current,
+        device: () => outputDeviceRef.current,
         onLost: () => {
           const eng = engineRef.current
           if (!getPrefs().pauseOnDeviceLoss || !eng?.isPlaying) return
@@ -1058,8 +1038,17 @@ function AppInner() {
 
   /* Режим стримера: окна Playly не попадают в запись и демонстрацию экрана */
   useEffect(() => {
-    invoke('set_capture_hidden', { hidden: prefs.streamer.window }).catch(() => {})
-  }, [prefs.streamer.window])
+    const hidden = prefs.streamer
+    void invoke<boolean>('set_capture_hidden', { hidden })
+      .catch(() => false)
+      .then((ok) => {
+        /* Система отказалась скрывать окно: не делаем вид, что режим работает */
+        if (hidden && !ok) {
+          updatePrefs({ streamer: false })
+          notify('streamerFailed')
+        }
+      })
+  }, [prefs.streamer])
 
   /* Экономия ресурсов: анимации и тяжёлые эффекты выключаются стилями (класс на корне) */
   useEffect(() => {
@@ -1102,11 +1091,13 @@ function AppInner() {
       const p = event.payload
       if (p.type === 'enter') {
         /* Подсказку показываем, только если среди файлов есть музыка */
-        setIsDragging(p.paths.some((path) => isAudioFile(path)))
+        setIsDragging(p.paths.some((path) => isAudioFile(path) || isPackFile(path)))
       } else if (p.type === 'leave') {
         setIsDragging(false)
       } else if (p.type === 'drop') {
         setIsDragging(false)
+        const pack = p.paths.find((path) => isPackFile(path))
+        if (pack) requestPackOpen(pack)
         const paths = p.paths.filter((path) => isAudioFile(path))
         if (paths.length > 0) void addTracksFromPaths(paths)
       }
@@ -2128,6 +2119,15 @@ function AppInner() {
         versionLabel={`Playly ${versionLabel()}`}
       />
       <FeedbackHost />
+      <PackHost
+        tracks={tracks}
+        libraryFolder={libraryFolder}
+        addTracksFromPaths={addTracksFromPaths}
+        createPlaylist={(name) => handleCreatePlaylist(name)}
+        addToPlaylist={handleAddToPlaylist}
+        deleteTracks={handleDeleteTracks}
+        deletePlaylist={handleDeletePlaylist}
+      />
       <PersonalizationHost
         onOpenChanges={() => {
           requestChangelog()
@@ -2246,7 +2246,7 @@ function AppInner() {
         {!upload ? (
           <div className="drag-inner">
             <div className="drop-icon">
-              <svg
+              <svg data-ic="upload"
                 width="48"
                 height="48"
                 viewBox="0 0 24 24"
@@ -2290,7 +2290,7 @@ function AppInner() {
                         : ''
                   }`}
                 >
-                  <svg
+                  <svg data-ic="note"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"

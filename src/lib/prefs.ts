@@ -7,17 +7,6 @@ import { normalizeChannelMode, type ChannelMode } from './audioEngine'
  * Хранятся в settings.json отдельными ключами; читает и пишет их только главное окно.
  */
 
-export interface StreamerMode {
-  /* Окна Playly не попадают в запись и демонстрацию экрана */
-  window: boolean
-  /* Звук Playly уходит на отдельное устройство, которое программа захвата не слушает */
-  audio: boolean
-  /* Устройство вывода на время режима стримера ('' — не выбрано) */
-  device: string
-  /* Что было включено до выключения общей кнопкой — его же она и вернёт */
-  last: { window: boolean; audio: boolean }
-}
-
 export interface AppPrefs {
   /* Общий режим каналов; у трека может быть свой */
   channelMode: ChannelMode
@@ -27,19 +16,18 @@ export interface AppPrefs {
   powerSave: boolean
   /* Рекомендацию включить экономию уже показывали — больше не навязываем */
   powerSavePrompted: boolean
-  streamer: StreamerMode
+  /* Режим стримера: окна Playly не попадают в запись и демонстрацию экрана */
+  streamer: boolean
   /* Напоминать (раз за запуск), что после закрытия окна Playly работает в трее */
   trayNotice: boolean
 }
-
-export const DEFAULT_STREAMER: StreamerMode = { window: false, audio: false, device: '', last: { window: true, audio: false } }
 
 export const DEFAULT_PREFS: AppPrefs = {
   channelMode: 'original',
   pauseOnDeviceLoss: true,
   powerSave: false,
   powerSavePrompted: false,
-  streamer: DEFAULT_STREAMER,
+  streamer: false,
   trayNotice: true,
 }
 
@@ -53,15 +41,10 @@ const KEYS = {
   trayNotice: 'trayNotice',
 } as const satisfies Record<keyof AppPrefs, string>
 
-function normalizeStreamer(raw: unknown): StreamerMode {
-  const r = (raw ?? {}) as Partial<StreamerMode>
-  const last = (r.last ?? {}) as Partial<StreamerMode['last']>
-  return {
-    window: r.window === true,
-    audio: r.audio === true && typeof r.device === 'string' && r.device !== '',
-    device: typeof r.device === 'string' ? r.device : '',
-    last: { window: last.window !== false, audio: last.audio === true },
-  }
+/* В 2.0.7 здесь был объект { window, audio, device, last }: от него остаётся только скрытие окон */
+function normalizeStreamer(raw: unknown): boolean {
+  if (typeof raw === 'boolean') return raw
+  return typeof raw === 'object' && raw !== null && (raw as { window?: unknown }).window === true
 }
 
 export function normalizePrefs(raw: Record<string, unknown>): AppPrefs {
@@ -98,23 +81,9 @@ export function updatePrefs(patch: Partial<AppPrefs>) {
   void writeSettingsRaw(out).catch(() => {})
 }
 
-/** Режим стримера включён, если включена хотя бы одна его часть */
-export const streamerActive = (s: StreamerMode) => s.window || s.audio
-
-export function updateStreamer(patch: Partial<StreamerMode>) {
-  updatePrefs({ streamer: { ...prefs.streamer, ...patch } })
-}
-
-/** Общая кнопка в шапке: выключает всё (запомнив, что было) или возвращает прежний набор */
+/** Кнопка в шапке: включить или выключить режим стримера */
 export function toggleStreamer() {
-  const s = prefs.streamer
-  if (streamerActive(s)) {
-    updateStreamer({ window: false, audio: false, last: { window: s.window, audio: s.audio } })
-  } else {
-    const audio = s.last.audio && s.device !== ''
-    const window = s.last.window || !audio
-    updateStreamer({ window, audio })
-  }
+  updatePrefs({ streamer: !prefs.streamer })
 }
 
 const subscribe = (fn: () => void) => {

@@ -175,7 +175,7 @@ export default function BannerEditor({ playlist, onClose, onSave, onPickFile }: 
           </div>
         ) : (
           <div className="banner-editor-empty">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            <svg data-ic="image" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="8.5" cy="10" r="1.5" /><polyline points="21 16 15 11 5 19" />
             </svg>
             {t('banner.empty')}

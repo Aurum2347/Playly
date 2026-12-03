@@ -288,7 +288,7 @@ function VideoGifEditor({ path, purpose, onDone }: EditorProps) {
                     disabled={segments.length === 1}
                     title={t('common.delete')}
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+                    <svg data-ic="close" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
                   </button>
                 </div>
               ))}
@@ -478,7 +478,7 @@ function Timeline({ duration, time, segments, posterTime, onSeek, onSegment, onP
         ))}
         {posterTime !== null && (
           <span className="vg-poster-mark" data-kind="poster" style={{ left: pct(posterTime) }}>
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14l-8-4-8 4z" /></svg>
+            <svg data-ic="bookmark" viewBox="0 0 24 24" fill="currentColor"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14l-8-4-8 4z" /></svg>
           </span>
         )}
         <span className="vg-playhead" data-kind="playhead" style={{ left: pct(time) }} />

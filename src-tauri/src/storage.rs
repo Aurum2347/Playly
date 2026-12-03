@@ -20,34 +20,67 @@ fn icon_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
         .join("playly"))
 }
 
-/// Своя иконка окна и трея. Применяется сразу, а ещё сохраняется в .ico/.png для ярлыка
+/// Своя иконка окна и трея. Применяется сразу, а ещё сохраняется в .ico/.png для ярлыка.
+/// rgba — 128×128 для окон, tray_rgba — 32×32 для трея, pngs — квадратные PNG по возрастанию размера (до 256)
 #[tauri::command]
 pub fn set_application_icon(
     app: tauri::AppHandle,
     rgba: Vec<u8>,
-    png: String,
+    tray_rgba: Vec<u8>,
+    pngs: Vec<String>,
 ) -> Result<(), String> {
     use base64::Engine;
-    if rgba.len() != 128 * 128 * 4 || png.len() > 200_000 {
+    if rgba.len() != 128 * 128 * 4 || tray_rgba.len() != 32 * 32 * 4 || pngs.is_empty() || pngs.len() > 10 {
         return Err("Некорректная иконка".into());
     }
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(&png)
-        .map_err(|e| e.to_string())?;
-    if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        return Err("Некорректный PNG".into());
+    let mut images: Vec<(u32, Vec<u8>)> = Vec::with_capacity(pngs.len());
+    for png in &pngs {
+        if png.len() > 400_000 {
+            return Err("Некорректная иконка".into());
+        }
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(png)
+            .map_err(|e| e.to_string())?;
+        let size = png_square_size(&bytes).ok_or("Некорректный PNG")?;
+        images.push((size, bytes));
     }
-    let image = tauri::image::Image::new_owned(rgba, 128, 128);
-    apply_icon(&app, image)?;
+    let window = tauri::image::Image::new_owned(rgba, 128, 128);
+    let tray = tauri::image::Image::new_owned(tray_rgba, 32, 32);
+    apply_icon(&app, window, tray)?;
     let dir = icon_dir(&app)?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    /* ICO с одной PNG-картинкой 128×128: заголовок 6 байт + запись каталога 16 байт */
-    let mut ico = vec![0, 0, 1, 0, 1, 0, 128, 128, 0, 0, 1, 0, 32, 0];
-    ico.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
-    ico.extend_from_slice(&22u32.to_le_bytes());
-    ico.extend_from_slice(&bytes);
-    replace(&dir.join("custom-icon.ico"), &ico)?;
-    replace(&dir.join("custom-icon.png"), &bytes)
+    replace(&dir.join("custom-icon.ico"), &build_ico(&images))?;
+    let largest = images.iter().max_by_key(|(size, _)| *size).map(|(_, b)| b.as_slice()).unwrap_or_default();
+    replace(&dir.join("custom-icon.png"), largest)
+}
+
+/// Размер квадратной PNG из заголовка IHDR (1..=256), иначе None
+fn png_square_size(bytes: &[u8]) -> Option<u32> {
+    if bytes.len() < 24 || !bytes.starts_with(b"\x89PNG\r\n\x1a\n") || &bytes[12..16] != b"IHDR" {
+        return None;
+    }
+    let w = u32::from_be_bytes(bytes[16..20].try_into().ok()?);
+    let h = u32::from_be_bytes(bytes[20..24].try_into().ok()?);
+    (w == h && (1..=256).contains(&w)).then_some(w)
+}
+
+/// ICO из PNG-картинок: заголовок 6 байт, по 16 байт на запись каталога, затем сами PNG
+fn build_ico(images: &[(u32, Vec<u8>)]) -> Vec<u8> {
+    let mut ico = vec![0, 0, 1, 0];
+    ico.extend_from_slice(&(images.len() as u16).to_le_bytes());
+    let mut offset = 6 + 16 * images.len() as u32;
+    for (size, bytes) in images {
+        /* 256 записывается как 0 */
+        let side = if *size >= 256 { 0 } else { *size as u8 };
+        ico.extend_from_slice(&[side, side, 0, 0, 1, 0, 32, 0]);
+        ico.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+        ico.extend_from_slice(&offset.to_le_bytes());
+        offset += bytes.len() as u32;
+    }
+    for (_, bytes) in images {
+        ico.extend_from_slice(bytes);
+    }
+    ico
 }
 
 /// Вернуть стандартную иконку Playly и забыть свою
@@ -55,7 +88,7 @@ pub fn set_application_icon(
 pub fn reset_application_icon(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(icon) = app.default_window_icon() {
         let icon = tauri::image::Image::new_owned(icon.rgba().to_vec(), icon.width(), icon.height());
-        apply_icon(&app, icon)?;
+        apply_icon(&app, icon.clone(), icon)?;
     }
     let dir = icon_dir(&app)?;
     let _ = fs::remove_file(dir.join("custom-icon.ico"));
@@ -63,12 +96,16 @@ pub fn reset_application_icon(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-fn apply_icon(app: &tauri::AppHandle, image: tauri::image::Image<'static>) -> Result<(), String> {
+fn apply_icon(
+    app: &tauri::AppHandle,
+    image: tauri::image::Image<'static>,
+    tray_image: tauri::image::Image<'static>,
+) -> Result<(), String> {
     for window in app.webview_windows().values() {
         window.set_icon(image.clone()).map_err(|e| e.to_string())?;
     }
     if let Some(tray) = app.tray_by_id("playly") {
-        tray.set_icon(Some(image)).map_err(|e| e.to_string())?;
+        tray.set_icon(Some(tray_image)).map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -327,6 +364,43 @@ pub async fn write_track_tags(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Заголовок PNG с IHDR нужного размера (дальше данные не читаются)
+    fn fake_png(w: u32, h: u32, tail: usize) -> Vec<u8> {
+        let mut b = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
+        b.extend_from_slice(&w.to_be_bytes());
+        b.extend_from_slice(&h.to_be_bytes());
+        b.extend(std::iter::repeat_n(7u8, tail));
+        b
+    }
+
+    #[test]
+    fn png_size_is_read_from_ihdr() {
+        assert_eq!(png_square_size(&fake_png(48, 48, 5)), Some(48));
+        assert_eq!(png_square_size(&fake_png(256, 256, 0)), Some(256));
+        assert_eq!(png_square_size(&fake_png(512, 512, 0)), None);
+        assert_eq!(png_square_size(&fake_png(32, 16, 0)), None);
+        assert_eq!(png_square_size(b"GIF89a not a png at all"), None);
+    }
+
+    #[test]
+    fn ico_holds_every_size() {
+        let images: Vec<(u32, Vec<u8>)> = [16, 32, 256].iter().map(|&s| (s, fake_png(s, s, s as usize))).collect();
+        let ico = build_ico(&images);
+        assert_eq!(&ico[0..6], &[0, 0, 1, 0, 3, 0]);
+        let mut expected_offset = 6 + 16 * 3;
+        for (i, (size, bytes)) in images.iter().enumerate() {
+            let e = &ico[6 + 16 * i..6 + 16 * (i + 1)];
+            assert_eq!(e[0], if *size == 256 { 0 } else { *size as u8 });
+            assert_eq!(u32::from_le_bytes(e[8..12].try_into().unwrap()) as usize, bytes.len());
+            let offset = u32::from_le_bytes(e[12..16].try_into().unwrap()) as usize;
+            assert_eq!(offset, expected_offset);
+            assert_eq!(&ico[offset..offset + bytes.len()], bytes.as_slice());
+            expected_offset += bytes.len();
+        }
+        assert_eq!(ico.len(), expected_offset);
+    }
+
     #[test]
     fn replacement_keeps_last_complete_value() {
         let dir = std::env::temp_dir().join(format!("playly-storage-{}", std::process::id()));

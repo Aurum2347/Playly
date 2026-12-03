@@ -3,6 +3,7 @@
 
 mod library_fs;
 mod media_audio;
+mod pack;
 mod storage;
 mod system;
 use base64::Engine as _;
@@ -1329,8 +1330,11 @@ fn main() {
     /* Должен быть первым: повторный запуск не открывает вторую копию, а показывает уже работающую */
     #[cfg(desktop)]
     let builder = builder
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             reveal_main_window(app);
+            if let Some(p) = pack::pack_arg(&args) {
+                let _ = app.emit("pack-open", p);
+            }
         }))
         /* Отдаём любой опубликованный релиз, даже старее текущей версии: что с ним делать, решает
            src/lib/updater.ts (новее — обновление, другой — «неизвестная версия», можно поставить релиз) */
@@ -1411,6 +1415,11 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             media_audio::decode_media_audio,
+            pack::pack_export,
+            pack::pack_peek,
+            pack::pack_import,
+            pack::pack_remove_files,
+            pack::pack_launch_file,
             library_fs::scan_audio_dir,
             library_fs::file_status,
             library_fs::hash_files,

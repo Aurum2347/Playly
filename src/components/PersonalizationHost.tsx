@@ -1,9 +1,9 @@
 import { exists } from '@tauri-apps/plugin-fs'
 import { join } from '@tauri-apps/api/path'
-import { useEffect, useRef, useState } from 'react'
-import Logo from './Logo'
+import { useEffect, useState } from 'react'
 import PlayerDialog from './PlayerDialog'
-import { applyIcon, normalizeIcon } from '../lib/appIcon'
+import { applyIconSvg, normalizeAppIcon } from '../lib/appIcon'
+import { appIconSvg } from '../lib/appIconAssets'
 import {
   readSettingsRaw,
   writeSettingsRaw,
@@ -32,7 +32,6 @@ async function step(name: string, run: () => Promise<void>) {
  */
 export default function PersonalizationHost({ onOpenChanges }: { onOpenChanges: () => void }) {
   const { t } = useI18n()
-  const logo = useRef<HTMLDivElement>(null)
   const [updated, setUpdated] = useState(false)
 
   useEffect(() => {
@@ -58,8 +57,8 @@ export default function PersonalizationHost({ onOpenChanges }: { onOpenChanges: 
       })
 
       await step('icon', async () => {
-        const svg = logo.current?.querySelector('svg')
-        if (settings.appIcon && svg) await applyIcon(normalizeIcon(settings.appIcon), svg)
+        const svg = appIconSvg(normalizeAppIcon(settings.appIcon))
+        if (svg) await applyIconSvg(svg)
       })
 
       if (!alive) return
@@ -78,10 +77,6 @@ export default function PersonalizationHost({ onOpenChanges }: { onOpenChanges: 
 
   return (
     <>
-      {/* Логотип для отрисовки иконки: applyIcon перекрашивает его копию */}
-      <div ref={logo} hidden>
-        <Logo />
-      </div>
       <PlayerDialog
         open={updated}
         title={t('whatsNew.title')}
@@ -90,7 +85,7 @@ export default function PersonalizationHost({ onOpenChanges }: { onOpenChanges: 
       >
         <div className="update-welcome">
           <span className="update-welcome-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z" /><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" /></svg>
+            <svg data-ic="sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z" /><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" /></svg>
           </span>
           <p className="player-dialog-copy">{t('whatsNew.text')}</p>
         </div>

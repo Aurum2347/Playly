@@ -14,7 +14,7 @@ import DiscordPreview from './DiscordPreview'
 import MiniSettings from './MiniSettings'
 import CacheSettings from './CacheSettings'
 import { updatePrefs, usePrefs } from '../../../lib/prefs'
-import { StreamerToggles } from '../../layout/StreamerControl'
+import { StreamerSetting } from '../../layout/StreamerControl'
 
 interface SystemSectionProps {
   discordRpc?: boolean
@@ -119,7 +119,7 @@ export default function SystemSection({
               <span className="btn-label">
                 <Twemoji text={`${currentFlag} ${currentMeta.title}`} />
               </span>
-              <svg
+              <svg data-ic="chevron-down"
                 className="chevron"
                 viewBox="0 0 24 24"
                 fill="none"
@@ -163,8 +163,7 @@ export default function SystemSection({
 
       <div className="settings-section">
         <div className="section-title">{t('streamer.title')}</div>
-        <p className="setting-desc" style={{ margin: '0 0 12px' }}>{t('streamer.settingsDesc')}</p>
-        <StreamerToggles />
+        <StreamerSetting />
       </div>
 
       <div className="settings-section">
@@ -216,7 +215,7 @@ export default function SystemSection({
                       onChange={(e) => onChangeDiscordParts?.({ ...discordParts, [key]: e.target.checked })}
                     />
                     <span className="rpc-chip-check" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                      <svg data-ic="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                     </span>
                     {t(`settings.system.discordPart_${key}`)}
                   </label>
@@ -258,7 +257,7 @@ export default function SystemSection({
                   }
                 }}
               >
-                <svg
+                <svg data-ic="link"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"

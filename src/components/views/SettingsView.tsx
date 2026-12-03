@@ -168,7 +168,7 @@ export default function SettingsView({
               className={`nav-item ${activeSection === item.id ? 'active' : ''}`}
               onClick={() => setActiveSection(item.id)}
             >
-              <svg
+              <svg data-ic={`nav-${item.id}`}
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -190,7 +190,7 @@ export default function SettingsView({
               className={`nav-item ${activeSection === item.id ? 'active' : ''}`}
               onClick={() => setActiveSection(item.id)}
             >
-              <svg
+              <svg data-ic={`nav-${item.id}`}
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"

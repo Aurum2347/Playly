@@ -98,7 +98,7 @@ export default function PlayerDialog({ open, title, subtitle, children, onClose,
             {subtitle && <p className="frame-modal-sub">{subtitle}</p>}
           </div>
           <button className="player-close" aria-label={t('common.close')} disabled={busy} onClick={onClose}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            <svg data-ic="close" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg>
           </button>
         </header>
         {children}

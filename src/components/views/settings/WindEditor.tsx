@@ -116,7 +116,7 @@ export default function WindEditor({ value, onChange }: { value: ParticleSetting
           <p className="setting-desc">{t('wind.desc')}</p>
         </div>
         <button className="btn" disabled={wind.length >= WIND_MAX_PHASES} onClick={() => setWind([...wind, NEW_PHASE])}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <svg data-ic="plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M12 5v14M5 12h14" />
           </svg>
           {t('wind.add')}
@@ -132,7 +132,7 @@ export default function WindEditor({ value, onChange }: { value: ParticleSetting
               <section className={`wind-phase ${removing === i ? 'removing' : ''}`} key={i} aria-label={name}>
                 <div className="wind-phase-heading">
                   <span className="wind-direction-mark" aria-hidden="true">
-                    <svg
+                    <svg data-ic="arrow-down"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
@@ -152,7 +152,7 @@ export default function WindEditor({ value, onChange }: { value: ParticleSetting
                     title={t('wind.remove')}
                     onClick={() => remove(i)}
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+                    <svg data-ic="close" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
                       <path d="m6 6 12 12M18 6 6 18" />
                     </svg>
                   </button>

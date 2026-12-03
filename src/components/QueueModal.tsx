@@ -32,7 +32,7 @@ interface QueueModalProps {
 const SYSTEM_LIMIT = 150
 
 const MusicIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
+  <svg data-ic="note" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
 )
 
 function Row({ track, children, onPlay, dim = false }: { track: Track; children?: React.ReactNode; onPlay?: () => void; dim?: boolean }) {
@@ -100,16 +100,16 @@ export default function QueueModal(props: QueueModalProps) {
             userItems.map((it, i) => (
               <Row key={it.uid} track={byId.get(it.trackId)!} onPlay={() => props.onPlayQueued(it.uid)}>
                 <button type="button" className="q-icon" title={t('queue.playNow')} onClick={() => props.onPlayQueued(it.uid)}>
-                  <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20" /></svg>
+                  <svg data-ic="play" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20" /></svg>
                 </button>
                 <button type="button" className="q-icon" title={t('queue.up')} disabled={i === 0} onClick={() => props.onMove(it.uid, -1)}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="18 15 12 9 6 15" /></svg>
+                  <svg data-ic="chevron-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="18 15 12 9 6 15" /></svg>
                 </button>
                 <button type="button" className="q-icon" title={t('queue.down')} disabled={i === userItems.length - 1} onClick={() => props.onMove(it.uid, 1)}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="6 9 12 15 18 9" /></svg>
+                  <svg data-ic="chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="6 9 12 15 18 9" /></svg>
                 </button>
                 <button type="button" className="q-icon danger" title={t('queue.remove')} onClick={() => props.onRemove(it.uid)}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+                  <svg data-ic="close" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
                 </button>
               </Row>
             ))
@@ -130,7 +130,7 @@ export default function QueueModal(props: QueueModalProps) {
               return (
                 <Row key={`${idx}-${tr.id}`} track={tr} dim onPlay={() => props.onPlaySystem(idx)}>
                   <button type="button" className="q-icon" title={t('queue.playNow')} onClick={() => props.onPlaySystem(idx)}>
-                    <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20" /></svg>
+                    <svg data-ic="play" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20" /></svg>
                   </button>
                 </Row>
               )

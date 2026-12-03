@@ -285,7 +285,7 @@ export default function PlaybackSection({
                     onClick={() => setOpenDropdown(openDropdown === 'curve' ? null : 'curve')}
                   >
                     <span className="btn-label">{t(CURVE_LABEL_KEYS[crossfadeCurve])}</span>
-                    <svg className="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <svg data-ic="chevron-down" className="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                       <polyline points="6 9 12 15 18 9" />
                     </svg>
                   </button>
@@ -301,7 +301,7 @@ export default function PlaybackSection({
                           }}
                         >
                           <span>{t(CURVE_LABEL_KEYS[c])}</span>
-                          <svg className="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                          <svg data-ic="check" className="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                             <polyline points="20 6 9 17 4 12" />
                           </svg>
                         </button>
@@ -381,7 +381,7 @@ export default function PlaybackSection({
                 onClick={() => setOpenDropdown(openDropdown === 'output' ? null : 'output')}
               >
                 <span className="btn-label">{selectedOutputLabel}</span>
-                <svg
+                <svg data-ic="chevron-down"
                   className="chevron"
                   viewBox="0 0 24 24"
                   fill="none"
@@ -473,11 +473,11 @@ export default function PlaybackSection({
               <span className="eq-card-title">{t('settings.playback.presets')}</span>
               <div className="eq-card-actions">
                 <button className="btn" onClick={editCurrentPreset}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" /><line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" /><line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" /><line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" /></svg>
+                  <svg data-ic="sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" /><line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" /><line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" /><line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" /></svg>
                   {t('eq.tune')}
                 </button>
                 <button className="btn btn-primary" onClick={createPreset}>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                  <svg data-ic="plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
                   {t('eq.new')}
                 </button>
               </div>
@@ -511,7 +511,7 @@ export default function PlaybackSection({
                       setEqEdit({ id: p.id, name: p.name, gains: p.gains })
                     }}
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
+                    <svg data-ic="edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
                   </span>
                 </button>
               ))}

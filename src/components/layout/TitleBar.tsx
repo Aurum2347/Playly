@@ -85,14 +85,14 @@ export default function TitleBar({
       <div className="tb-right">
         <StreamerButton />
         <button className="tb-btn" onClick={() => invoke('toggle_mini_player').catch(() => {})} title={t('mini.open')}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="2.5" /><rect x="11" y="11" width="8" height="6" rx="1.2" /></svg>
+          <svg data-ic="miniplayer" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="2.5" /><rect x="11" y="11" width="8" height="6" rx="1.2" /></svg>
         </button>
         <span className="tb-sep" aria-hidden="true" />
         <button className="control-btn minimize-btn" onClick={() => void win.minimize()} title={t('titlebar.minimize')}>
-          <svg viewBox="0 0 14 14" fill="none"><line className="icon-stroke" x1="3" y1="7" x2="11" y2="7" strokeWidth="1.4" strokeLinecap="round" /></svg>
+          <svg data-ic="minus" viewBox="0 0 14 14" fill="none"><line className="icon-stroke" x1="3" y1="7" x2="11" y2="7" strokeWidth="1.4" strokeLinecap="round" /></svg>
         </button>
         <button className="control-btn maximize-btn" onClick={toggleMaximize} title={isMaximized ? t('titlebar.restore') : t('titlebar.maximize')}>
-          <svg viewBox="0 0 14 14" fill="none">
+          <svg data-ic="win-max" data-ic-on={isMaximized} viewBox="0 0 14 14" fill="none">
             {isMaximized ? (
               <>
                 <path className="icon-stroke" d="M5 3.5V3a1.5 1.5 0 0 1 1.5-1.5H11A1.5 1.5 0 0 1 12.5 3v4.5A1.5 1.5 0 0 1 11 9h-.5" strokeWidth="1.2" />
@@ -104,7 +104,7 @@ export default function TitleBar({
           </svg>
         </button>
         <button className="control-btn close-btn" onClick={() => void win.close()} title={t('titlebar.closeToTray')}>
-          <svg viewBox="0 0 14 14" fill="none">
+          <svg data-ic="close" viewBox="0 0 14 14" fill="none">
             <line className="icon-stroke" x1="4" y1="4" x2="10" y2="10" strokeWidth="1.4" strokeLinecap="round" />
             <line className="icon-stroke" x1="10" y1="4" x2="4" y2="10" strokeWidth="1.4" strokeLinecap="round" />
           </svg>

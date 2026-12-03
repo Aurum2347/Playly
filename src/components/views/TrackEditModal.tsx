@@ -43,7 +43,7 @@ const fmtSpeed = (v: number) => String(Math.round(v * 100) / 100) + '×'
 const PRESETS = [0.5, 0.75, 1, 1.25, 1.5, 2]
 
 const MusicIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
+  <svg data-ic="note" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
 )
 
 export default function TrackEditModal({ track, onClose, onSave, tracks }: TrackEditModalProps) {
@@ -204,7 +204,7 @@ function TrackEditForm({ track, onClose, onSave, tracks }: TrackEditModalProps &
             <div className="tem-subtitle">{t('views.trackEdit.subtitle')}</div>
           </div>
           <button className="tem-close" disabled={saving} onClick={onClose} title={t('common.close')}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+            <svg data-ic="close" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
           </button>
         </div>
 
@@ -215,18 +215,18 @@ function TrackEditForm({ track, onClose, onSave, tracks }: TrackEditModalProps &
           </div>
           <div className="tem-cover-actions">
             <button className="tem-btn" onClick={pickCover} disabled={isPickingCover}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" /></svg>
+              <svg data-ic="image" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" /></svg>
               {t('views.trackEdit.chooseCover')}
             </button>
             {tracks && (
               <button className="tem-btn" onClick={() => setIsBorrowOpen(true)}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
+                <svg data-ic="note" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
                 {t('coverPicker.fromTrack')}
               </button>
             )}
             {isVideoPath(track.filePath) && (
               <button className="tem-btn" onClick={makeFromTrackVideo} disabled={isMakingGif}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="15" height="14" rx="2" /><polygon points="22 7 17 11 17 13 22 17 22 7" /></svg>
+                <svg data-ic="video" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="15" height="14" rx="2" /><polygon points="22 7 17 11 17 13 22 17 22 7" /></svg>
                 {t('views.trackEdit.fromVideo')}
               </button>
             )}
@@ -263,7 +263,7 @@ function TrackEditForm({ track, onClose, onSave, tracks }: TrackEditModalProps &
         <input id="temGenre" className="tem-input" value={genre} onChange={(e) => setGenre(e.target.value)} />
         <div className="tem-speed-head">
           <span className="tem-label">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+            <svg data-ic="clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
             {t('views.trackEdit.speed')}
           </span>
           <span className="tem-speed-value">{fmtSpeed(speed)}</span>
@@ -311,19 +311,19 @@ function TrackEditForm({ track, onClose, onSave, tracks }: TrackEditModalProps &
         <div className="tem-extra">
           <button type="button" className="tem-tile" onClick={() => setLyricsOpen(true)}>
             <span className="tem-tile-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16M4 12h10M4 18h7" /><path d="M17 14v6" /><circle cx="15.5" cy="20" r="1.5" /><path d="M17 14l3 -1" /></svg>
+              <svg data-ic="lyrics" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16M4 12h10M4 18h7" /><path d="M17 14v6" /><circle cx="15.5" cy="20" r="1.5" /><path d="M17 14l3 -1" /></svg>
             </span>
             <span className="tem-tile-text">
               <span className="tem-tile-title">{t('views.trackEdit.lyricsEdit')}</span>
               <span className="tem-tile-sub">{t('views.trackEdit.lyricsHint')}</span>
             </span>
-            <svg className="tem-tile-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+            <svg data-ic="chevron-right" className="tem-tile-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
           </button>
 
           <div className={`tem-tile tem-tile-eq ${eqGains ? 'is-custom' : ''}`}>
             <button type="button" className="tem-tile-main" onClick={() => setEqOpen(true)}>
               <span className="tem-tile-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 4v16M12 4v16M18 4v16" /><circle cx="6" cy="14" r="2" fill="currentColor" /><circle cx="12" cy="8" r="2" fill="currentColor" /><circle cx="18" cy="16" r="2" fill="currentColor" /></svg>
+                <svg data-ic="equalizer" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 4v16M12 4v16M18 4v16" /><circle cx="6" cy="14" r="2" fill="currentColor" /><circle cx="12" cy="8" r="2" fill="currentColor" /><circle cx="18" cy="16" r="2" fill="currentColor" /></svg>
               </span>
               <span className="tem-tile-text">
                 <span className="tem-tile-title">
@@ -333,7 +333,7 @@ function TrackEditForm({ track, onClose, onSave, tracks }: TrackEditModalProps &
                 <span className="tem-tile-sub">{t(eqGains ? 'views.trackEdit.eqCustom' : 'views.trackEdit.eqGlobal')}</span>
               </span>
               {!eqGains && (
-                <svg className="tem-tile-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                <svg data-ic="chevron-right" className="tem-tile-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
               )}
             </button>
             {eqGains && (

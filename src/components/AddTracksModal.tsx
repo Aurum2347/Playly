@@ -19,7 +19,7 @@ interface AddTracksModalProps {
 const PAGE_SIZE = 50
 
 const MusicIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+  <svg data-ic="note" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
     <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
   </svg>
 )
@@ -122,7 +122,7 @@ export default function AddTracksModal({ open, playlist, tracks, onClose, onAdd,
             <div className="atm-sub">{playlist.name}</div>
           </div>
           <button className="atm-close" onClick={onClose} aria-label={t('common.close')}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+            <svg data-ic="close" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
           </button>
         </header>
 
@@ -131,7 +131,7 @@ export default function AddTracksModal({ open, playlist, tracks, onClose, onAdd,
           <div className="atm-import">
             <div className="atm-import-main">
               <div className="atm-import-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg data-ic="upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" />
                 </svg>
               </div>
@@ -151,7 +151,7 @@ export default function AddTracksModal({ open, playlist, tracks, onClose, onAdd,
         {/* ===== Библиотека ===== */}
         <div className="atm-library-head">
           <div className="atm-search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+            <svg data-ic="search" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
             <input
               value={query}
               placeholder={t('addTracks.search')}
@@ -183,7 +183,7 @@ export default function AddTracksModal({ open, playlist, tracks, onClose, onAdd,
                   disabled={already}
                 >
                   <span className="atm-check" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                    <svg data-ic="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                   </span>
                   <span className="atm-cover">
                     {tr.cover ? <SafeImage src={tr.cover} alt="" loading="lazy" decoding="async" /> : <MusicIcon />}
@@ -202,11 +202,11 @@ export default function AddTracksModal({ open, playlist, tracks, onClose, onAdd,
         {totalPages > 1 && (
           <div className="atm-pages">
             <button className="icon-btn" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} aria-label={t('views.home.back')}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
+              <svg data-ic="chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
             </button>
             <span>{safePage} / {totalPages}</span>
             <button className="icon-btn" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)} aria-label={t('views.home.forward')}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
+              <svg data-ic="chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>
             </button>
           </div>
         )}

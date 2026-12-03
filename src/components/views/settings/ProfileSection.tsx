@@ -317,7 +317,7 @@ export default function ProfileSection({ currentNickname, onSaveNickname, looks 
                   disabled={isSavingAvatar || isProfileLoading}
                   style={isSavingAvatar || isProfileLoading ? { opacity: 0.6, cursor: 'not-allowed' } : undefined}
                 >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <svg data-ic="upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
                     <polyline points="17 8 12 3 7 8" />
                     <line x1="12" y1="3" x2="12" y2="15" />
@@ -332,7 +332,7 @@ export default function ProfileSection({ currentNickname, onSaveNickname, looks 
                     disabled={isSavingAvatar || isProfileLoading}
                     title={t('settings.profile.cropDesc')}
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <svg data-ic="crop" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M6 2v14a2 2 0 0 0 2 2h14" />
                       <path d="M18 22V8a2 2 0 0 0-2-2H2" />
                     </svg>
