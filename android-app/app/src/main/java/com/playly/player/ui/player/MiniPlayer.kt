@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -268,25 +270,30 @@ fun MiniPlayer(viewModel: PlayerViewModel, launcher: PlayerLauncher, modifier: M
                         }
                     }
                 }
-                NudgeIconButton(
-                    R.drawable.ic_skip_previous,
-                    stringResource(R.string.player_previous),
-                    { direction = -1f; viewModel.previous() },
-                    direction = -1f,
-                    enabled = state.hasPrevious,
-                    iconSize = 20.dp,
-                    tint = colors.textSecondary,
-                )
-                MiniPlayPause(showPlay = state.showPlayButton, onClick = viewModel::togglePlayPause)
-                NudgeIconButton(
-                    R.drawable.ic_skip_next,
-                    stringResource(R.string.player_next),
-                    { direction = 1f; viewModel.next() },
-                    direction = 1f,
-                    enabled = state.hasNext,
-                    iconSize = 20.dp,
-                    tint = colors.textSecondary,
-                )
+                // RTL: transport stays prev / play / next from left to right (Spotify, YouTube Music).
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    NudgeIconButton(
+                        R.drawable.ic_skip_previous,
+                        stringResource(R.string.player_previous),
+                        { direction = -1f; viewModel.previous() },
+                        direction = -1f,
+                        enabled = state.hasPrevious,
+                        iconSize = 20.dp,
+                        tint = colors.textSecondary,
+                    )
+                    MiniPlayPause(showPlay = state.showPlayButton, onClick = viewModel::togglePlayPause)
+                    NudgeIconButton(
+                        R.drawable.ic_skip_next,
+                        stringResource(R.string.player_next),
+                        { direction = 1f; viewModel.next() },
+                        direction = 1f,
+                        enabled = state.hasNext,
+                        iconSize = 20.dp,
+                        tint = colors.textSecondary,
+                    )
+                }
+                }
             }
             MiniProgress(state.position)
         }

@@ -13,6 +13,7 @@ import android.view.View
 import android.widget.RemoteViews
 import com.playly.player.MainActivity
 import com.playly.player.R
+import com.playly.player.core.i18n.AppLocale
 import com.playly.player.playback.PlaybackCommands
 
 /** RemoteViews for every variant; the layouts share view ids (each sets only the ones it has). */
@@ -50,7 +51,9 @@ internal object WidgetViews {
         return sized(options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 0)
     }
 
-    private fun views(context: Context, variant: WidgetVariant, s: WidgetSnapshot, full: Boolean): RemoteViews {
+    private fun views(base: Context, variant: WidgetVariant, s: WidgetSnapshot, full: Boolean): RemoteViews {
+        // The launcher would resolve layout strings in the device language: texts are set here instead.
+        val context = AppLocale.wrap(base)
         val state = s.state
         val v = RemoteViews(context.packageName, variant.layout)
         v.setInt(R.id.widget_bg, "setColorFilter", WidgetRules.background(s.accent))
@@ -69,6 +72,8 @@ internal object WidgetViews {
             v.setTextViewText(R.id.widget_artist, state.artist ?: if (state.hasTrack) "" else context.getString(R.string.widget_open_app))
             v.setViewVisibility(R.id.widget_artist, if (state.artist != null || !state.hasTrack) View.VISIBLE else View.GONE)
             v.setOnClickPendingIntent(R.id.widget_previous, WidgetCommand.pendingIntent(context, WidgetCommand.PREVIOUS))
+            v.setContentDescription(R.id.widget_previous, context.getString(R.string.widget_previous))
+            v.setContentDescription(R.id.widget_next, context.getString(R.string.widget_next))
             v.setOnClickPendingIntent(R.id.widget_next, WidgetCommand.pendingIntent(context, WidgetCommand.NEXT))
         }
         playButton(context, v, s)

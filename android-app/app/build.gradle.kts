@@ -75,6 +75,39 @@ android {
     }
 }
 
+// Russian is the default resource language (values/), but the fun Russian variants live in
+// values-ru-rQP / values-ru-rQL, and Android prefers any resource with the matching language over
+// unqualified ones: plain "ru" would show LOLCAT. So values-ru is generated as a copy of values/strings.xml.
+abstract class RussianStringsTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val source: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val root = outputDir.get().asFile
+        root.deleteRecursively()
+        val dir = root.resolve("values-ru").apply { mkdirs() }
+        val text = source.get().asFile.readText()
+            .lineSequence().filterNot { "translatable=\"false\"" in it }.joinToString("\n")
+        dir.resolve("strings.xml").writeText(text)
+    }
+}
+
+val russianStrings = tasks.register<RussianStringsTask>("generateRussianStrings") {
+    source.set(layout.projectDirectory.file("src/main/res/values/strings.xml"))
+    outputDir.set(layout.buildDirectory.dir("generated/res/russianStrings"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.res?.addGeneratedSourceDirectory(russianStrings, RussianStringsTask::outputDir)
+    }
+}
+
 room {
     schemaDirectory("$projectDir/schemas")
 }

@@ -282,7 +282,7 @@ private fun ShelfHeader(title: String, onSeeAll: (() -> Unit)?) {
                     .padding(horizontal = PlaylyTheme.spacing.sm),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(stringResource(R.string.action_see_all), style = PlaylyTheme.typography.label, color = PlaylyTheme.colors.textMuted)
+                Text(stringResource(R.string.action_see_all), style = PlaylyTheme.typography.label, color = PlaylyTheme.colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

@@ -50,6 +50,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.playly.player.R
+import com.playly.player.designsystem.components.KeepLtr
 import com.playly.player.designsystem.components.PlaylyIconButton
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -268,13 +269,16 @@ internal fun SpeedSheet(speed: Float, onSpeed: (Float) -> Unit, onDismiss: () ->
                 stateDescription = label,
                 modifier = Modifier.padding(horizontal = PlaylyTheme.spacing.page),
             )
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = PlaylyTheme.spacing.page - PlaylyTheme.spacing.xxs),
-                horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xxs),
-            ) {
-                PlaybackSpeed.PRESETS.forEach { preset ->
-                    val chosen = PlaybackSpeed.snap(preset) == shown
-                    SpeedPreset(PlaybackSpeed.label(preset, locale), chosen, Modifier.weight(1f)) { choose(preset) }
+            // RTL: presets run slow to fast left to right, like the bar above.
+            KeepLtr {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = PlaylyTheme.spacing.page - PlaylyTheme.spacing.xxs),
+                    horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xxs),
+                ) {
+                    PlaybackSpeed.PRESETS.forEach { preset ->
+                        val chosen = PlaybackSpeed.snap(preset) == shown
+                        SpeedPreset(PlaybackSpeed.label(preset, locale), chosen, Modifier.weight(1f)) { choose(preset) }
+                    }
                 }
             }
             Spacer(Modifier.height(PlaylyTheme.spacing.sm))
@@ -311,6 +315,7 @@ private fun SpeedPreset(label: String, chosen: Boolean, modifier: Modifier = Mod
  * Sleep timer (stage 8.1): the running timer with "+10 min" and "Turn off", then the lengths
  * and "End of track". Choosing one closes the sheet; the pill in the player shows the countdown.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SleepTimerSheet(timer: SleepTimer?, actions: SleepTimerActions, onDismiss: () -> Unit) {
     PlaylySheet(onDismiss = onDismiss) { close ->
@@ -329,9 +334,11 @@ internal fun SleepTimerSheet(timer: SleepTimer?, actions: SleepTimerActions, onD
                     modifier = Modifier.padding(horizontal = PlaylyTheme.spacing.page),
                 )
                 Spacer(Modifier.height(PlaylyTheme.spacing.sm))
-                Row(
+                // Wraps when "extend" + "cancel" are too long for one line (de, fi, ru...).
+                FlowRow(
                     Modifier.padding(horizontal = PlaylyTheme.spacing.page),
                     horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xs),
                 ) {
                     if (timer is SleepTimer.At) {
                         PlaylyButton(

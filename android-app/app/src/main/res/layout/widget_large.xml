@@ -67,14 +67,17 @@
                 android:layout_height="4dp"
                 android:layout_marginTop="10dp"
                 android:importantForAccessibility="no"
+                android:layoutDirection="ltr"
                 android:max="1000"
                 android:progress="350"
                 android:progressDrawable="@drawable/widget_progress" />
 
+            <!-- RTL: the progress, its times and the transport stay left to right. -->
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3dp">
+                android:layout_marginTop="3dp"
+                android:layoutDirection="ltr">
 
                 <Chronometer
                     android:id="@+id/widget_elapsed"
@@ -102,6 +105,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:gravity="center"
+                android:layoutDirection="ltr"
                 android:orientation="horizontal">
 
                 <ImageView

@@ -1,5 +1,6 @@
 package com.playly.player.playback
 
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flatMapLatest
@@ -41,6 +42,7 @@ import com.playly.player.MainActivity
 import com.playly.player.PlaylyApplication
 import com.playly.player.R
 import com.playly.player.core.ErrorLog
+import com.playly.player.core.i18n.AppLocale
 import com.playly.player.data.db.ListeningDay
 import com.playly.player.data.db.PlayHistoryDao
 import com.playly.player.data.library.scan.ScanPlan
@@ -145,6 +147,12 @@ class PlaybackService : MediaSessionService() {
     /** HyperOS / MIUI shade: no custom buttons, or it loses the seek bar (see [ShadeQuirks]). */
     private val noCustomButtons: Boolean by lazy { ShadeQuirks.noCustomButtons() }
 
+    /** Notification texts and system media-control labels follow Playly's UI language. */
+    override fun getResources(): android.content.res.Resources {
+        val base = baseContext ?: return super.getResources()
+        return AppLocale.resources(base, super.getResources())
+    }
+
     override fun onCreate() {
         super.onCreate()
         val container = (application as PlaylyApplication).container
@@ -178,6 +186,7 @@ class PlaybackService : MediaSessionService() {
         )
         observeSound(container.settings)
         observeAppIcon(container.settings)
+        observeLanguage()
         widget = com.playly.player.widget.WidgetUpdater(this, scope, container.settings).also { it.update(player, settled = false) }
 
         // The session sees the player through SessionPlayer: a library length and seek stand in
@@ -259,6 +268,16 @@ class PlaybackService : MediaSessionService() {
      * (same file URI: ExoPlayer swaps the item without touching playback). Other rows pick the
      * icon up when they play: the loader always draws the current one.
      */
+    /** A new UI language: relabel the media-control buttons and redraw the widgets. */
+    private fun observeLanguage() {
+        scope.launch {
+            AppLocale.changes.drop(1).collect {
+                publishModeButtons()
+                com.playly.player.widget.WidgetRenderer.redrawAll(this@PlaybackService)
+            }
+        }
+    }
+
     private fun observeAppIcon(settings: SettingsRepository) {
         scope.launch {
             settings.settings

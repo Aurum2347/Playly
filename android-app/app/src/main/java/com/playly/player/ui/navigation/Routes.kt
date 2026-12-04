@@ -21,6 +21,8 @@ import kotlinx.serialization.Serializable
 /** Stage 9.3: Settings → About pages. */
 @Serializable data object ErrorLogRoute
 @Serializable data object LicensesRoute
+/** Settings → Language. */
+@Serializable data object LanguageRoute
 /** 2.1 stage 7: Settings → Appearance → Background, the full-screen background editor. */
 @Serializable data object BackdropRoute
 /** A playlist's page; outside the tab graphs, like Settings, so it opens from Search as well. */

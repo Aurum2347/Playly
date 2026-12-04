@@ -14,10 +14,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -85,7 +88,9 @@ fun PlaylySwitch(checked: Boolean, modifier: Modifier = Modifier, enabled: Boole
                 val radius = size.height / 2 - inset
                 val start = inset + radius
                 val end = size.width - inset - radius
-                drawCircle(knobColor.copy(alpha = alpha), radius, Offset(start + (end - start) * position, size.height / 2))
+                // RTL: "on" sits at the start edge, so the knob travels right to left (as Android's switch).
+                val travel = if (layoutDirection == LayoutDirection.Rtl) 1f - position else position
+                drawCircle(knobColor.copy(alpha = alpha), radius, Offset(start + (end - start) * travel, size.height / 2))
             },
     )
 }
@@ -181,7 +186,7 @@ fun SkeletonRow(modifier: Modifier = Modifier) {
  * Playly dialog (desktop modal: panel gradient, radius 16, title 18/700, buttons on the right).
  * [content] goes between the title and the buttons; [confirmEnabled] guards forms.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PlaylyDialog(
     title: String,
@@ -199,7 +204,12 @@ fun PlaylyDialog(
             Spacer(Modifier.height(PlaylyTheme.spacing.sm))
             content()
             Spacer(Modifier.height(PlaylyTheme.spacing.xl))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xs, Alignment.End)) {
+            // Long labels (de, fi, ru...) wrap the buttons onto a second line instead of squeezing one.
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xs, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xs),
+            ) {
                 PlaylyButton(dismissLabel, onDismiss, style = PlaylyButtonStyle.Text)
                 PlaylyButton(
                     confirmLabel,

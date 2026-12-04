@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.playly.player.designsystem.PlaylyMotion
 import com.playly.player.R
 import com.playly.player.designsystem.PlaylyTheme
+import com.playly.player.designsystem.components.KeepLtr
 import com.playly.player.designsystem.components.PlaylyButton
 import com.playly.player.designsystem.components.PlaylyButtonStyle
 import com.playly.player.designsystem.components.PlaylyChip
@@ -103,12 +105,15 @@ internal fun EqualizerSheet(sound: SoundSettingsUi, actions: EqualizerActions, o
                     contentAlignment = Alignment.Center,
                 ) { PlaylySwitch(checked = sound.eqEnabled) }
             }
-            EqualizerGraph(
-                gains = shown,
-                enabled = sound.eqEnabled,
-                onSet = set,
-                modifier = Modifier.padding(horizontal = PlaylyTheme.spacing.page),
-            )
+            // RTL: frequencies run low to high left to right, as on every EQ.
+            KeepLtr {
+                EqualizerGraph(
+                    gains = shown,
+                    enabled = sound.eqEnabled,
+                    onSet = set,
+                    modifier = Modifier.padding(horizontal = PlaylyTheme.spacing.page),
+                )
+            }
             Spacer(Modifier.height(PlaylyTheme.spacing.xs))
             Row(
                 Modifier
@@ -124,7 +129,7 @@ internal fun EqualizerSheet(sound: SoundSettingsUi, actions: EqualizerActions, o
                 Modifier.padding(horizontal = PlaylyTheme.spacing.page - PlaylyTheme.spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                FineTuneToggle(open = fineTune, onToggle = { fineTune = !fineTune })
+                FineTuneToggle(open = fineTune, onToggle = { fineTune = !fineTune }, modifier = Modifier.weight(1f, fill = false))
                 Spacer(Modifier.weight(1f))
                 PlaylyButton(
                     stringResource(R.string.eq_reset),
@@ -138,15 +143,18 @@ internal fun EqualizerSheet(sound: SoundSettingsUi, actions: EqualizerActions, o
                 enter = if (motion.reduced) fadeIn(motion.fade()) else expandVertically(motion.expand()) + fadeIn(motion.fade(PlaylyMotion.DURATION_MEDIUM)),
                 exit = if (motion.reduced) fadeOut(motion.fade()) else shrinkVertically(motion.exit()) + fadeOut(motion.fade()),
             ) {
-                Column {
-                    Equalizer.BANDS.forEachIndexed { band, freq ->
-                        EqBandRow(
-                            freq = freq,
-                            gain = shown[band],
-                            locale = locale,
-                            onScrub = { scrub = band to it },
-                            onSet = { value -> set(mapOf(band to value)) },
-                        )
+                // RTL: band sliders keep the graph's left-to-right gain axis.
+                KeepLtr {
+                    Column {
+                        Equalizer.BANDS.forEachIndexed { band, freq ->
+                            EqBandRow(
+                                freq = freq,
+                                gain = shown[band],
+                                locale = locale,
+                                onScrub = { scrub = band to it },
+                                onSet = { value -> set(mapOf(band to value)) },
+                            )
+                        }
                     }
                 }
             }
@@ -163,12 +171,12 @@ internal fun EqualizerSheet(sound: SoundSettingsUi, actions: EqualizerActions, o
 
 /** "Fine tuning" with a chevron that turns when the sliders are open. */
 @Composable
-private fun FineTuneToggle(open: Boolean, onToggle: () -> Unit) {
+private fun FineTuneToggle(open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val colors = PlaylyTheme.colors
     val turn by animateFloatAsState(if (open) 180f else 0f, PlaylyTheme.motion.standard(), label = "fineTuneChevron")
     val state = stringResource(if (open) R.string.state_expanded else R.string.state_collapsed)
     Row(
-        Modifier
+        modifier
             .heightIn(min = PlaylyTheme.spacing.minTouch)
             .clip(PlaylyTheme.shapes.pill)
             .clickable(role = Role.Button, onClick = onToggle)
@@ -177,7 +185,15 @@ private fun FineTuneToggle(open: Boolean, onToggle: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(stringResource(R.string.eq_fine_tune), style = PlaylyTheme.typography.button, color = colors.textSecondary)
+        // One line, and the chevron stays visible however long the label (ka, kk, fi...).
+        Text(
+            stringResource(R.string.eq_fine_tune),
+            style = PlaylyTheme.typography.button,
+            color = colors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
         PlaylyIcon(
             R.drawable.ic_expand_more,
             contentDescription = null,

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="nav_home">Home</string>
     <string name="nav_library">All tracks</string>
     <string name="nav_playlists">Playlists</string>
@@ -568,11 +568,11 @@
         <item quantity="one">%d play</item>
         <item quantity="other">%d plays</item>
     </plurals>
-    <plurals name="stats_plays_caption">
+    <plurals name="stats_plays_caption" tools:ignore="ImpliedQuantity">
         <item quantity="one">play</item>
         <item quantity="other">plays</item>
     </plurals>
-    <plurals name="stats_tracks_caption">
+    <plurals name="stats_tracks_caption" tools:ignore="ImpliedQuantity">
         <item quantity="one">track</item>
         <item quantity="other">tracks</item>
     </plurals>
@@ -1007,4 +1007,20 @@
     <string name="dice_random_track">Random track</string>
     <string name="dice_lucky">Feeling lucky!</string>
     <string name="dice_empty">Nothing to pick from yet: add some music</string>
+
+    <string name="settings_language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_system_summary">Same as the device: %1$s</string>
+    <string name="language_search_hint">Search languages</string>
+    <string name="language_group_official">Languages</string>
+    <string name="language_group_fun">Just for fun</string>
+    <string name="language_empty">No languages found</string>
+    <string name="language_selected">Selected</string>
+    <string name="language_fun_note">Fun languages work only inside Playly.</string>
+    <string name="lang_fun_pirate_en">Pirate (English)</string>
+    <string name="lang_fun_pirate_ru">Pirate (Russian)</string>
+    <string name="lang_fun_lolcat_en">LOLCAT (English)</string>
+    <string name="lang_fun_lolcat_ru">LOLCAT (Russian)</string>
+    <string name="lang_fun_morse">Morse code</string>
+    <string name="lang_fun_la">Latin</string>
 </resources>

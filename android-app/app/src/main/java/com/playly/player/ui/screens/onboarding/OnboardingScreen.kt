@@ -1,5 +1,18 @@
 package com.playly.player.ui.screens.onboarding
 
+import com.playly.player.ui.screens.settings.LanguageScreen
+import com.playly.player.core.i18n.AppLocale
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
 import com.playly.player.ui.PlaylySnackbarHost
 import com.playly.player.designsystem.components.PlaylyIcon
 import com.playly.player.designsystem.appear
@@ -61,6 +74,16 @@ fun OnboardingScreen(
     CollectMessages(viewModel.messages)
     val pickFolder = rememberFolderPicker { uri -> viewModel.addSource(uri) { onFinished(true) } }
 
+    // The language can be changed before anything else (the list is the one from Settings).
+    var languageOpen by rememberSaveable { mutableStateOf(false) }
+    if (languageOpen) {
+        BackHandler { languageOpen = false }
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            LanguageScreen(onBack = { languageOpen = false })
+        }
+        return
+    }
+
     val motion = PlaylyTheme.motion
     val glow = PlaylyTheme.colors.accent
     Box(
@@ -78,6 +101,7 @@ fun OnboardingScreen(
             }
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
+        LanguageChip(Modifier.align(Alignment.TopEnd).padding(PlaylyTheme.spacing.md)) { languageOpen = true }
         Column(Modifier.fillMaxSize().padding(horizontal = PlaylyTheme.spacing.xl)) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(
@@ -145,3 +169,26 @@ private fun Point(@DrawableRes icon: Int, text: String, modifier: Modifier = Mod
 
 private const val STAGGER_MS = 70
 private const val GLOW_ALPHA = 0.16f
+
+/** "🇩🇪 Deutsch" in the corner of the first screen: opens the language list. */
+@Composable
+private fun LanguageChip(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val language = remember { AppLocale.effective(context) }
+    val colors = PlaylyTheme.colors
+    val label = stringResource(R.string.settings_language)
+    Row(
+        modifier
+            .clip(PlaylyTheme.shapes.pill)
+            .background(colors.element)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+            .semantics { contentDescription = label + ": " + language.nativeName }
+            .padding(horizontal = PlaylyTheme.spacing.md, vertical = PlaylyTheme.spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PlaylyTheme.spacing.xs),
+    ) {
+        PlaylyIcon(R.drawable.ic_language, contentDescription = null, tint = colors.textSecondary, size = 18.dp)
+        Text(language.nativeName, style = PlaylyTheme.typography.body, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp))
+    }
+}
+

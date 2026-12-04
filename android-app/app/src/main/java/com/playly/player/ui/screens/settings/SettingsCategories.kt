@@ -1,5 +1,8 @@
 package com.playly.player.ui.screens.settings
 
+import com.playly.player.core.i18n.AppLocale
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -42,7 +45,7 @@ enum class SettingsPage(@StringRes val title: Int, @DrawableRes val icon: Int, @
 
 /** The first settings page: a short list of sections, so nothing is buried in one long scroll. */
 @Composable
-internal fun SettingsCategories(state: SettingsUiState, errorCount: Int, onOpen: (SettingsPage) -> Unit) {
+internal fun SettingsCategories(state: SettingsUiState, errorCount: Int, onOpenLanguage: () -> Unit, onOpen: (SettingsPage) -> Unit) {
     Column {
         Spacer(Modifier.height(PlaylyTheme.spacing.xs))
         val groups = listOf(
@@ -50,8 +53,13 @@ internal fun SettingsCategories(state: SettingsUiState, errorCount: Int, onOpen:
             listOf(SettingsPage.Appearance, SettingsPage.Background, SettingsPage.Data),
             listOf(SettingsPage.About),
         )
-        groups.forEach { group ->
+        groups.forEachIndexed { groupIndex, group ->
             SettingsGroup {
+                // Language opens its own screen (with search), next to About.
+                if (groupIndex == groups.lastIndex) {
+                    CategoryRow(R.drawable.ic_language, stringResource(R.string.settings_language), languageSummary(), onOpenLanguage)
+                    RowDivider()
+                }
                 group.forEachIndexed { i, page ->
                     if (i > 0) RowDivider()
                     val summary = when (page) {
@@ -73,6 +81,14 @@ internal fun SettingsCategories(state: SettingsUiState, errorCount: Int, onOpen:
             Spacer(Modifier.height(PlaylyTheme.spacing.md))
         }
     }
+}
+
+/** The chosen language in itself, or "System default · Deutsch". */
+@Composable
+private fun languageSummary(): String {
+    val context = LocalContext.current
+    val chosen = remember { AppLocale.chosen(context) }
+    return chosen?.nativeName ?: (stringResource(R.string.language_system) + " · " + remember { AppLocale.systemLanguage() }.nativeName)
 }
 
 @Composable

@@ -80,6 +80,7 @@ fun SettingsScreen(
     onOpenErrorLog: () -> Unit = {},
     onOpenLicenses: () -> Unit = {},
     onOpenBackdrop: () -> Unit = {},
+    onOpenLanguage: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -143,7 +144,7 @@ fun SettingsScreen(
             contentPadding = PaddingValues(bottom = PlaylyTheme.spacing.xl),
         ) {
             if (shown == null) {
-                item(key = "categories") { SettingsCategories(current, errorCount) { page = it } }
+                item(key = "categories") { SettingsCategories(current, errorCount, onOpenLanguage) { page = it } }
             }
             if (shown == SettingsPage.Library) {
             item(key = "library") {

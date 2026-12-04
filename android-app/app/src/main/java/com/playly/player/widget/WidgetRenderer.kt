@@ -52,6 +52,24 @@ object WidgetRenderer {
         }
     }
 
+    /** Draws the widgets again with the same state (the UI language changed). */
+    fun redrawAll(context: Context) {
+        val live = current
+        if (live != null) {
+            render(context, live)
+            return
+        }
+        for (variant in WidgetVariant.entries) {
+            val ids = variant.ids(context)
+            if (ids.isEmpty()) continue
+            context.sendBroadcast(
+                android.content.Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                    .setClass(context, variant.provider)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids),
+            )
+        }
+    }
+
     /** The service is going away: later refreshes come from the store again. */
     fun detach() {
         onRefresh = null

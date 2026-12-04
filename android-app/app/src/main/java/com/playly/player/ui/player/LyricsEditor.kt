@@ -67,6 +67,7 @@ import com.playly.player.data.lyrics.DraftLine
 import com.playly.player.data.lyrics.LyricsDraft
 import com.playly.player.data.lyrics.LyricsOrigin
 import com.playly.player.designsystem.PlaylyTheme
+import com.playly.player.designsystem.components.KeepLtr
 import com.playly.player.designsystem.components.ConfirmDialog
 import com.playly.player.designsystem.components.LoadingState
 import com.playly.player.designsystem.components.PlaylyButton
@@ -454,32 +455,37 @@ private fun TimingPanel(
             Spacer(Modifier.heightIn(min = spacing.xs))
             val shownText = formatClock(live.value / 1000 * 1000)
             val durationText = if (duration > 0) formatClock(duration) else "--:--"
-            PlaylySeekBar(
-                fraction = { if (duration > 0) live.value.toFloat() / duration else 0f },
-                onScrub = {},
-                onSeek = { f -> actions.onSeek((f * duration).toLong()) },
-                contentDescription = stringResource(R.string.player_seek),
-                stateDescription = stringResource(R.string.player_position_of, shownText, durationText),
-                enabled = duration > 0,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("$shownText / $durationText", style = PlaylyTheme.typography.caption, color = colors.textMuted, modifier = Modifier.weight(1f))
-                PlaylyButton(
-                    stringResource(R.string.lyrics_back),
-                    onClick = { actions.onSeek((live.value - SKIP_MS).coerceAtLeast(0)) },
-                    style = PlaylyButtonStyle.Text,
+            // RTL: the timeline and its transport stay left to right, as in the player.
+            KeepLtr {
+            Column {
+                PlaylySeekBar(
+                    fraction = { if (duration > 0) live.value.toFloat() / duration else 0f },
+                    onScrub = {},
+                    onSeek = { f -> actions.onSeek((f * duration).toLong()) },
+                    contentDescription = stringResource(R.string.player_seek),
+                    stateDescription = stringResource(R.string.player_position_of, shownText, durationText),
+                    enabled = duration > 0,
                 )
-                PlaylyPlayButton(
-                    showPlay = !playing,
-                    onClick = actions.onTogglePlay,
-                    size = 48.dp,
-                    contentDescription = stringResource(if (playing) R.string.player_pause else R.string.player_play),
-                )
-                PlaylyButton(
-                    stringResource(R.string.lyrics_forward),
-                    onClick = { actions.onSeek((live.value + SKIP_MS).coerceAtMost(duration.coerceAtLeast(0))) },
-                    style = PlaylyButtonStyle.Text,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("$shownText / $durationText", style = PlaylyTheme.typography.caption, color = colors.textMuted, modifier = Modifier.weight(1f))
+                    PlaylyButton(
+                        stringResource(R.string.lyrics_back),
+                        onClick = { actions.onSeek((live.value - SKIP_MS).coerceAtLeast(0)) },
+                        style = PlaylyButtonStyle.Text,
+                    )
+                    PlaylyPlayButton(
+                        showPlay = !playing,
+                        onClick = actions.onTogglePlay,
+                        size = 48.dp,
+                        contentDescription = stringResource(if (playing) R.string.player_pause else R.string.player_play),
+                    )
+                    PlaylyButton(
+                        stringResource(R.string.lyrics_forward),
+                        onClick = { actions.onSeek((live.value + SKIP_MS).coerceAtMost(duration.coerceAtLeast(0))) },
+                        style = PlaylyButtonStyle.Text,
+                    )
+                }
+            }
             }
         }
         Spacer(Modifier.heightIn(min = spacing.xs))

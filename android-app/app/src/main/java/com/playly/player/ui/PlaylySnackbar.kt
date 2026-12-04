@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -203,7 +204,8 @@ fun PlaylySnackbar(
         action = actionLabel?.let { label ->
             {
                 TextButton(onClick = onAction) {
-                    Text(label, style = PlaylyTheme.typography.button, color = PlaylyTheme.colors.textPrimary)
+                    // One line: a long action (de, fi) must not squeeze the message to nothing.
+                    Text(label, style = PlaylyTheme.typography.button, color = PlaylyTheme.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         },

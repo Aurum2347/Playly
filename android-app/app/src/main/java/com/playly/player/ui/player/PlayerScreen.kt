@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.stateDescription
 import com.playly.player.ui.screens.settings.EqualizerSheetHost
+import com.playly.player.designsystem.components.KeepLtr
 import com.playly.player.designsystem.components.PlaylyButton
 import com.playly.player.designsystem.components.PlaylyButtonStyle
 import com.playly.player.playback.PlaybackErrorKind
@@ -653,24 +654,26 @@ private fun PlayerProgress(position: PlaybackPosition, onSeek: (Long) -> Unit) {
     val shownSeconds by remember(shown) { derivedStateOf { shown.value / 1000 } }
     val shownText = formatClock(shownSeconds * 1000)
     val durationText = if (duration > 0) formatClock(duration) else "--:--"
-    Column(Modifier.fillMaxWidth()) {
-        PlaylySeekBar(
-            fraction = { if (duration > 0) shown.value.toFloat() / duration else 0f },
-            onScrub = { scrub = it },
-            onSeek = { f ->
-                scrub = null
-                val target = (f * duration).toLong()
-                pendingSeek = target
-                onSeek(target)
-            },
-            contentDescription = stringResource(R.string.player_seek),
-            stateDescription = stringResource(R.string.player_position_of, shownText, durationText),
-            enabled = duration > 0,
-        )
-        Row(Modifier.fillMaxWidth()) {
-            Text(shownText, style = PlaylyTheme.typography.caption, color = PlaylyTheme.colors.textMuted)
-            Spacer(Modifier.weight(1f))
-            Text(durationText, style = PlaylyTheme.typography.caption, color = PlaylyTheme.colors.textMuted)
+    KeepLtr {
+        Column(Modifier.fillMaxWidth()) {
+            PlaylySeekBar(
+                fraction = { if (duration > 0) shown.value.toFloat() / duration else 0f },
+                onScrub = { scrub = it },
+                onSeek = { f ->
+                    scrub = null
+                    val target = (f * duration).toLong()
+                    pendingSeek = target
+                    onSeek(target)
+                },
+                contentDescription = stringResource(R.string.player_seek),
+                stateDescription = stringResource(R.string.player_position_of, shownText, durationText),
+                enabled = duration > 0,
+            )
+            Row(Modifier.fillMaxWidth()) {
+                Text(shownText, style = PlaylyTheme.typography.caption, color = PlaylyTheme.colors.textMuted)
+                Spacer(Modifier.weight(1f))
+                Text(durationText, style = PlaylyTheme.typography.caption, color = PlaylyTheme.colors.textMuted)
+            }
         }
     }
 }
@@ -708,52 +711,54 @@ private fun PlayerControls(state: PlaybackState, viewModel: PlayerViewModel, com
     // On a narrow pane (small phone, landscape side) the row shrinks instead of squeezing repeat.
     val skipSize = if (compact) 48.dp else 56.dp
     val skipIcon = if (compact) 32.dp else 36.dp
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ModeButton(
-            icon = R.drawable.ic_shuffle,
-            active = state.shuffle,
-            description = stringResource(if (state.shuffle) R.string.playback_shuffle_on else R.string.playback_shuffle_off),
-            onClick = viewModel::toggleShuffle,
-        )
-        NudgeIconButton(
-            R.drawable.ic_skip_previous,
-            stringResource(R.string.player_previous),
-            viewModel::previous,
-            direction = -1f,
-            enabled = state.hasPrevious,
-            iconSize = skipIcon,
-            size = skipSize,
-        )
-        PlayPauseButton(
-            showPlay = state.showPlayButton,
-            buffering = state.isBuffering && !state.showPlayButton,
-            onClick = viewModel::togglePlayPause,
-            size = if (compact) PLAY_BUTTON_COMPACT else PLAY_BUTTON,
-        )
-        NudgeIconButton(
-            R.drawable.ic_skip_next,
-            stringResource(R.string.player_next),
-            viewModel::next,
-            direction = 1f,
-            enabled = state.hasNext,
-            iconSize = skipIcon,
-            size = skipSize,
-        )
-        val (repeatIcon, repeatLabel) = when (state.repeat) {
-            RepeatMode.Off -> R.drawable.ic_repeat to R.string.playback_repeat_off
-            RepeatMode.All -> R.drawable.ic_repeat to R.string.playback_repeat_all
-            RepeatMode.One -> R.drawable.ic_repeat_one to R.string.playback_repeat_one
+    KeepLtr {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ModeButton(
+                icon = R.drawable.ic_shuffle,
+                active = state.shuffle,
+                description = stringResource(if (state.shuffle) R.string.playback_shuffle_on else R.string.playback_shuffle_off),
+                onClick = viewModel::toggleShuffle,
+            )
+            NudgeIconButton(
+                R.drawable.ic_skip_previous,
+                stringResource(R.string.player_previous),
+                viewModel::previous,
+                direction = -1f,
+                enabled = state.hasPrevious,
+                iconSize = skipIcon,
+                size = skipSize,
+            )
+            PlayPauseButton(
+                showPlay = state.showPlayButton,
+                buffering = state.isBuffering && !state.showPlayButton,
+                onClick = viewModel::togglePlayPause,
+                size = if (compact) PLAY_BUTTON_COMPACT else PLAY_BUTTON,
+            )
+            NudgeIconButton(
+                R.drawable.ic_skip_next,
+                stringResource(R.string.player_next),
+                viewModel::next,
+                direction = 1f,
+                enabled = state.hasNext,
+                iconSize = skipIcon,
+                size = skipSize,
+            )
+            val (repeatIcon, repeatLabel) = when (state.repeat) {
+                RepeatMode.Off -> R.drawable.ic_repeat to R.string.playback_repeat_off
+                RepeatMode.All -> R.drawable.ic_repeat to R.string.playback_repeat_all
+                RepeatMode.One -> R.drawable.ic_repeat_one to R.string.playback_repeat_one
+            }
+            ModeButton(
+                icon = repeatIcon,
+                active = state.repeat != RepeatMode.Off,
+                description = stringResource(repeatLabel),
+                onClick = viewModel::cycleRepeat,
+            )
         }
-        ModeButton(
-            icon = repeatIcon,
-            active = state.repeat != RepeatMode.Off,
-            description = stringResource(repeatLabel),
-            onClick = viewModel::cycleRepeat,
-        )
     }
 }
 

@@ -27,9 +27,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.LayoutDirection
 import com.playly.player.R
 import com.playly.player.designsystem.PlaylyMotion
 import com.playly.player.designsystem.PlaylyTheme
@@ -99,7 +97,6 @@ internal fun ArtworkGestures(
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val motion = PlaylyTheme.motion
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val like = PlaylyTheme.colors.like
     val heart = painterResource(R.drawable.ic_favorite)
     val gapPx = with(LocalDensity.current) { PAGE_GAP.toPx() }
@@ -123,8 +120,9 @@ internal fun ArtworkGestures(
     // The covers after the neighbours decode ahead too; the neighbours load their own.
     PreloadPlayerArtwork(preload.filter { it != shownPrevious?.artwork && it != shownNext?.artwork }, artSize)
 
-    // Towards the start of the line = next track (like turning a page), as in the mini-player.
-    fun isNext(x: Float) = if (rtl) x > 0 else x < 0
+    // Swipe left = next track in every locale: the queue runs left to right even in RTL, like
+    // the transport buttons (as in Spotify / YouTube Music), and matches the mini-player.
+    fun isNext(x: Float) = x < 0
     fun allowed(x: Float) = if (isNext(x)) frozen.next != null else frozen.previous != null
     fun page() = width + gapPx
 
@@ -187,8 +185,8 @@ internal fun ArtworkGestures(
     ) {
         // The neighbours sit one page away on either side and stay composed, so their covers are
         // decoded before the first drag; at rest they are not drawn.
-        val left = if (rtl) shownNext else shownPrevious
-        val right = if (rtl) shownPrevious else shownNext
+        val left = shownPrevious
+        val right = shownNext
         listOf(left to -1f, right to 1f).forEach { (entry, side) ->
             if (entry != null) {
                 key(entry.uid, entry.trackId, side) {

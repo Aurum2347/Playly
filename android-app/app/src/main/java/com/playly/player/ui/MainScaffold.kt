@@ -91,10 +91,12 @@ import com.playly.player.ui.navigation.FavoritesRoute
 import com.playly.player.ui.navigation.DuplicatesRoute
 import com.playly.player.ui.navigation.ErrorLogRoute
 import com.playly.player.ui.navigation.LicensesRoute
+import com.playly.player.ui.navigation.LanguageRoute
 import com.playly.player.ui.navigation.BackdropRoute
 import com.playly.player.ui.screens.backdrop.BackdropEditorScreen
 import com.playly.player.ui.screens.about.ErrorLogScreen
 import com.playly.player.ui.screens.about.LicensesScreen
+import com.playly.player.ui.screens.settings.LanguageScreen
 import com.playly.player.ui.screens.duplicates.DuplicatesScreen
 import com.playly.player.ui.screens.favorites.FavoritesScreen
 import com.playly.player.ui.navigation.PlaylistRoute
@@ -177,6 +179,7 @@ fun MainScaffold(
     val openDuplicates = dropUnlessResumed { nav.navigate(DuplicatesRoute) { launchSingleTop = true } }
     val openErrorLog = dropUnlessResumed { nav.navigate(ErrorLogRoute) { launchSingleTop = true } }
     val openLicenses = dropUnlessResumed { nav.navigate(LicensesRoute) { launchSingleTop = true } }
+    val openLanguage = dropUnlessResumed { nav.navigate(LanguageRoute) { launchSingleTop = true } }
     val openBackdrop = dropUnlessResumed { nav.navigate(BackdropRoute) { launchSingleTop = true } }
     val goBack = dropUnlessResumed { nav.popBackStack() }
     val openPlaylist: (Long) -> Unit = { id ->
@@ -253,10 +256,11 @@ fun MainScaffold(
                     screen<SearchRoute> {
                         SearchScreen(onBack = goBack, onOpenPlaylist = openPlaylist)
                     }
-                    screen<SettingsRoute> { SettingsScreen(onBack = goBack, onOpenErrorLog = openErrorLog, onOpenLicenses = openLicenses, onOpenBackdrop = openBackdrop) }
+                    screen<SettingsRoute> { SettingsScreen(onBack = goBack, onOpenErrorLog = openErrorLog, onOpenLicenses = openLicenses, onOpenBackdrop = openBackdrop, onOpenLanguage = openLanguage) }
                     screen<BackdropRoute> { BackdropEditorScreen(onBack = goBack) }
                     screen<ErrorLogRoute> { ErrorLogScreen(onBack = goBack) }
                     screen<LicensesRoute> { LicensesScreen(onBack = goBack) }
+                    screen<LanguageRoute> { LanguageScreen(onBack = goBack) }
                 }
                 AnimatedVisibility(
                     visible = miniVisible,

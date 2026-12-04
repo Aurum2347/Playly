@@ -1,5 +1,6 @@
 package com.playly.player
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -10,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.content.IntentCompat
+import com.playly.player.core.i18n.AppLocale
 import com.playly.player.playback.PlaybackCommands
 import com.playly.player.ui.AppViewModel
 import com.playly.player.ui.PlaylyRoot
@@ -17,6 +19,13 @@ import com.playly.player.ui.PlaylyRoot
 class MainActivity : ComponentActivity() {
     /** The same instance PlaylyRoot gets from viewModel(): both use this activity's store. */
     private val appViewModel: AppViewModel by viewModels { AppViewModel.Factory }
+
+    /** The UI language picked in Playly (or the one detected from the device) for this activity. */
+    override fun attachBaseContext(newBase: Context) {
+        // Android 13+: the system "App languages" page may have changed it while we were away.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) AppLocale.reload(newBase)
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(

@@ -10,6 +10,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -147,7 +148,8 @@ fun MediaRow(
                     val height = size.height * BAR_HEIGHT * bar
                     drawRoundRect(
                         accent,
-                        topLeft = Offset(0f, (size.height - height) / 2),
+                        // The bar marks the start edge: the right one in RTL.
+                        topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f, (size.height - height) / 2),
                         size = Size(width, height),
                         cornerRadius = CornerRadius(width / 2),
                     )

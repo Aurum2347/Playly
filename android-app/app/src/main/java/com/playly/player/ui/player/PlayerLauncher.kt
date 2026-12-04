@@ -10,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -85,7 +87,12 @@ val LocalPlayerLauncher = staticCompositionLocalOf { PlayerLauncher() }
  * card) that started a track. Reads the list's layout info only when asked, on a tap.
  */
 @Stable
-class ListOrigin(private val state: LazyListState, private val orientation: Orientation = Orientation.Vertical) {
+class ListOrigin(
+    private val state: LazyListState,
+    private val orientation: Orientation = Orientation.Vertical,
+    // A LazyRow in RTL lays items out from the right; item offsets still count from the start.
+    private val rtl: Boolean = false,
+) {
     private var bounds = Rect.Zero
 
     val modifier: Modifier = Modifier.onGloballyPositioned { bounds = it.boundsInRoot() }
@@ -95,11 +102,13 @@ class ListOrigin(private val state: LazyListState, private val orientation: Orie
         val along = item.offset + item.size / 2f
         return when (orientation) {
             Orientation.Vertical -> Offset(bounds.center.x, bounds.top + along)
-            Orientation.Horizontal -> Offset(bounds.left + along, bounds.center.y)
+            Orientation.Horizontal -> Offset(if (rtl) bounds.right - along else bounds.left + along, bounds.center.y)
         }
     }
 }
 
 @Composable
-fun rememberListOrigin(state: LazyListState, orientation: Orientation = Orientation.Vertical): ListOrigin =
-    remember(state, orientation) { ListOrigin(state, orientation) }
+fun rememberListOrigin(state: LazyListState, orientation: Orientation = Orientation.Vertical): ListOrigin {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return remember(state, orientation, rtl) { ListOrigin(state, orientation, rtl) }
+}

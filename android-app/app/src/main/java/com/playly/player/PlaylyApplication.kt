@@ -1,10 +1,13 @@
 package com.playly.player
 
 import android.app.Application
+import android.content.res.Configuration
+import android.content.res.Resources
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import com.playly.player.core.ErrorLog
+import com.playly.player.core.i18n.AppLocale
 import com.playly.player.data.artwork.ArtworkImageLoader
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -32,6 +35,18 @@ class PlaylyApplication : Application(), SingletonImageLoader.Factory {
         container.scanner.start()
         // Connects to the playback session while the UI is visible.
         container.playback.start()
+    }
+
+    /** Strings read through the application context follow the UI language too. */
+    override fun getResources(): Resources {
+        val base = baseContext ?: return super.getResources()
+        return AppLocale.resources(base, super.getResources())
+    }
+
+    /** Device languages or the system app-language page changed: "System default" may mean another language now. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppLocale.reload(this)
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = ArtworkImageLoader.create(this)

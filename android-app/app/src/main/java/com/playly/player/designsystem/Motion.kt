@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
  * Page transitions built from [PlaylyMotion]; screens never pick their own timings.
  * Tabs cross-fade with a short rise (desktop `viewIn`: fade + 8px up), nested pages slide in
  * from the end by a sixth of the width. With reduced motion both become plain fades.
+ * [rtl]: "the end" is the left edge in Arabic, Persian or Hebrew, so the slides flip
+ * (offsets of slideInHorizontally are physical pixels, they do not mirror on their own).
  */
 object PlaylyTransitions {
     fun tabEnter(m: PlaylyMotion): EnterTransition =
@@ -39,18 +41,21 @@ object PlaylyTransitions {
 
     fun tabExit(m: PlaylyMotion): ExitTransition = fadeOut(m.fade())
 
-    fun pushEnter(m: PlaylyMotion): EnterTransition =
-        if (m.reduced) fadeIn(m.fade()) else fadeIn(m.fade(PlaylyMotion.DURATION_MEDIUM)) + slideInHorizontally(m.expand()) { it / 6 }
+    fun pushEnter(m: PlaylyMotion, rtl: Boolean = false): EnterTransition =
+        if (m.reduced) fadeIn(m.fade()) else fadeIn(m.fade(PlaylyMotion.DURATION_MEDIUM)) + slideInHorizontally(m.expand()) { dir(rtl) * it / 6 }
 
-    fun pushExit(m: PlaylyMotion): ExitTransition =
-        if (m.reduced) fadeOut(m.fade()) else fadeOut(m.fade()) + slideOutHorizontally(m.expand()) { -it / 12 }
+    fun pushExit(m: PlaylyMotion, rtl: Boolean = false): ExitTransition =
+        if (m.reduced) fadeOut(m.fade()) else fadeOut(m.fade()) + slideOutHorizontally(m.expand()) { -dir(rtl) * it / 12 }
 
-    fun popEnter(m: PlaylyMotion): EnterTransition =
-        if (m.reduced) fadeIn(m.fade()) else fadeIn(m.fade(PlaylyMotion.DURATION_MEDIUM)) + slideInHorizontally(m.expand()) { -it / 12 }
+    fun popEnter(m: PlaylyMotion, rtl: Boolean = false): EnterTransition =
+        if (m.reduced) fadeIn(m.fade()) else fadeIn(m.fade(PlaylyMotion.DURATION_MEDIUM)) + slideInHorizontally(m.expand()) { -dir(rtl) * it / 12 }
 
     // Shrinks a little as it leaves: with the predictive back gesture the page follows the finger as a card.
-    fun popExit(m: PlaylyMotion): ExitTransition =
-        if (m.reduced) fadeOut(m.fade()) else fadeOut(m.fade()) + slideOutHorizontally(m.expand()) { it / 6 } + scaleOut(m.expand(), targetScale = 0.92f)
+    fun popExit(m: PlaylyMotion, rtl: Boolean = false): ExitTransition =
+        if (m.reduced) fadeOut(m.fade()) else fadeOut(m.fade()) + slideOutHorizontally(m.expand()) { dir(rtl) * it / 6 } + scaleOut(m.expand(), targetScale = 0.92f)
+
+    /** +1 when "the end" is on the right (LTR), -1 when it is on the left (RTL). */
+    private fun dir(rtl: Boolean): Int = if (rtl) -1 else 1
 }
 
 /**

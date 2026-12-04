@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">Playly</string>
 
     <!-- Navigation -->
@@ -622,13 +622,13 @@
         <item quantity="many">%d прослушиваний</item>
         <item quantity="other">%d прослушивания</item>
     </plurals>
-    <plurals name="stats_plays_caption">
+    <plurals name="stats_plays_caption" tools:ignore="ImpliedQuantity">
         <item quantity="one">прослушивание</item>
         <item quantity="few">прослушивания</item>
         <item quantity="many">прослушиваний</item>
         <item quantity="other">прослушивания</item>
     </plurals>
-    <plurals name="stats_tracks_caption">
+    <plurals name="stats_tracks_caption" tools:ignore="ImpliedQuantity">
         <item quantity="one">трек</item>
         <item quantity="few">трека</item>
         <item quantity="many">треков</item>
@@ -1069,4 +1069,20 @@
     <string name="dice_random_track">Случайный трек</string>
     <string name="dice_lucky">Мне повезёт!</string>
     <string name="dice_empty">Пока не из чего выбирать: добавьте музыку</string>
+
+    <string name="settings_language">Язык</string>
+    <string name="language_system">Как в системе</string>
+    <string name="language_system_summary">Как на устройстве: %1$s</string>
+    <string name="language_search_hint">Найти язык</string>
+    <string name="language_group_official">Языки</string>
+    <string name="language_group_fun">Шуточные</string>
+    <string name="language_empty">Языки не найдены</string>
+    <string name="language_selected">Выбран</string>
+    <string name="language_fun_note">Шуточные языки работают только внутри Playly.</string>
+    <string name="lang_fun_pirate_en">Пиратский (английский)</string>
+    <string name="lang_fun_pirate_ru">Пиратский (русский)</string>
+    <string name="lang_fun_lolcat_en">LOLCAT (английский)</string>
+    <string name="lang_fun_lolcat_ru">LOLCAT (русский)</string>
+    <string name="lang_fun_morse">Азбука Морзе</string>
+    <string name="lang_fun_la">Латынь</string>
 </resources>

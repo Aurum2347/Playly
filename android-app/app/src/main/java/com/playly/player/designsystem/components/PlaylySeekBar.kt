@@ -18,14 +18,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.playly.player.designsystem.PlaylyTheme
 import com.playly.player.designsystem.accentIsGradient
@@ -71,7 +69,8 @@ fun PlaylySeekBar(
         animationSpec = PlaylyTheme.motion.press(),
         label = "seekThumb",
     )
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // RTL: a timeline always runs left to right (as in Spotify / YouTube Music), so the bar
+    // ignores the layout direction on purpose.
     val latestScrub by rememberUpdatedState(onScrub)
     val latestSeek by rememberUpdatedState(onSeek)
     val latestFraction by rememberUpdatedState(fraction)
@@ -82,8 +81,7 @@ fun PlaylySeekBar(
 
     fun fractionAt(x: Float, width: Int): Float {
         if (width <= 0) return 0f
-        val f = (x / width).coerceIn(0f, 1f)
-        return if (rtl) 1f - f else f
+        return (x / width).coerceIn(0f, 1f)
     }
 
     Box(
@@ -104,10 +102,10 @@ fun PlaylySeekBar(
             .then(
                 if (!enabled) Modifier
                 else Modifier
-                    .pointerInput(rtl) {
+                    .pointerInput(Unit) {
                         detectTapGestures { offset -> latestSeek(fractionAt(offset.x, size.width)) }
                     }
-                    .pointerInput(rtl) {
+                    .pointerInput(Unit) {
                         var last = 0f
                         detectHorizontalDragGestures(
                             onDragStart = { offset ->
@@ -138,13 +136,13 @@ fun PlaylySeekBar(
                 val corner = CornerRadius(track / 2)
                 drawRoundRect(inactive, Offset(0f, y - track / 2), Size(size.width, track), corner)
                 val filled = size.width * latestFraction().coerceIn(0f, 1f)
-                val start = if (rtl) size.width - filled else 0f
+                val start = 0f
                 if (activePaint != null) {
                     drawRoundRect(activePaint, Offset(start, y - track / 2), Size(filled, track), corner)
                 } else {
                     drawRoundRect(active, Offset(start, y - track / 2), Size(filled, track), corner)
                 }
-                val x = if (rtl) size.width - filled else filled
+                val x = filled
                 if (activePaint != null) {
                     drawCircle(activePaint, radius, Offset(x.coerceIn(radius, size.width - radius), y))
                 } else {
