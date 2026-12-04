@@ -13,6 +13,7 @@ import {
   useUpdater,
 } from '../../../lib/updater'
 import { versionLabel } from '../../../lib/version'
+import { useInstallStatus } from '../../../lib/install'
 
 const localeFor = (lang: string) => (lang === 'ru' ? 'ru-RU' : lang === 'en' ? 'en-US' : navigator.language || 'en-US')
 
@@ -27,6 +28,25 @@ export default function UpdatesCard() {
   const pct = u.total > 0 ? Math.min(100, Math.round((u.downloaded / u.total) * 100)) : 0
   const busy = u.status === 'checking' || u.status === 'downloading' || u.status === 'installing'
   const newVersion = u.version ? versionLabel(u.version) : ''
+  const [install] = useInstallStatus()
+
+  /* Сборка из Microsoft Store: обновляет Store, своих проверок и кнопок нет */
+  if (install?.store) {
+    return (
+      <section className="about2-updates status-latest">
+        <div className="about2-section-title">{t('updates.title')}</div>
+        <div className="about2-updates-main">
+          <span className="about2-updates-icon" aria-hidden="true">
+            <svg data-ic="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+          </span>
+          <span className="about2-updates-text">
+            <span className="about2-updates-title">{t('updates.storeTitle')}</span>
+            <span className="about2-updates-sub">{t('updates.storeSub', { v: versionLabel() })}</span>
+          </span>
+        </div>
+      </section>
+    )
+  }
 
   let title: string
   let sub: string | null = null

@@ -1,6 +1,6 @@
 {
   "productName": "Playly",
-  "version": "2.0.8",
+  "version": "2.0.9",
   "identifier": "com.playly.player",
   "build": {
     "beforeDevCommand": "npm run dev",

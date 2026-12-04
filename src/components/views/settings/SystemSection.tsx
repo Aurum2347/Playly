@@ -13,6 +13,8 @@ import { DEFAULT_DISCORD_PARTS, DISCORD_PART_KEYS, type DiscordParts } from '../
 import DiscordPreview from './DiscordPreview'
 import MiniSettings from './MiniSettings'
 import CacheSettings from './CacheSettings'
+import InstallSettings from './InstallSettings'
+import { useInstallStatus } from '../../../lib/install'
 import { updatePrefs, usePrefs } from '../../../lib/prefs'
 import { StreamerSetting } from '../../layout/StreamerControl'
 
@@ -48,6 +50,9 @@ export default function SystemSection({
   const [tempLang, setTempLang] = useState(lang)
   const [isLangModalOpen, setIsLangModalOpen] = useState(false)
   const [autostart, setAutostart] = useState(false)
+  const [install, reloadInstall] = useInstallStatus()
+  /* В сборке для Microsoft Store автозапуском управляет Windows (Параметры → Автозагрузка) */
+  const showAutostart = !install?.store
 
   /* Читаем текущее состояние автозапуска из системы */
   useEffect(() => {
@@ -166,24 +171,28 @@ export default function SystemSection({
         <StreamerSetting />
       </div>
 
+      {install?.supported && <InstallSettings status={install} onChanged={reloadInstall} />}
+
       <div className="settings-section">
         <div className="section-title">{t('settings.nav.system')}</div>
-        <div className="setting-row">
-          <div className="setting-info">
-            <div className="setting-name">{t('settings.system.autostart')}</div>
-            <div className="setting-desc">{t('settings.system.autostartDesc')}</div>
+        {showAutostart && (
+          <div className="setting-row">
+            <div className="setting-info">
+              <div className="setting-name">{t('settings.system.autostart')}</div>
+              <div className="setting-desc">{t('settings.system.autostartDesc')}</div>
+            </div>
+            <div className="setting-control">
+              <label className="toggle">
+                <input
+                  type="checkbox"
+                  checked={autostart}
+                  onChange={(e) => handleAutostartChange(e.target.checked)}
+                />
+                <span className="toggle-slider"></span>
+              </label>
+            </div>
           </div>
-          <div className="setting-control">
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={autostart}
-                onChange={(e) => handleAutostartChange(e.target.checked)}
-              />
-              <span className="toggle-slider"></span>
-            </label>
-          </div>
-        </div>
+        )}
         <div className="setting-row">
           <div className="setting-info">
             <div className="setting-name">{t('settings.system.discord')}</div>

@@ -1,6 +1,6 @@
 import { useI18n } from '../i18n'
 import { open } from '@tauri-apps/plugin-shell'
-import { dismissUpdateToast, downloadUpdate, installUpdate, RELEASES_URL, useUpdater } from '../lib/updater'
+import { dismissUpdateToast, downloadUpdate, installUpdate, isUpdateToastVisible, RELEASES_URL, useUpdater } from '../lib/updater'
 import { versionLabel } from '../lib/version'
 import './UpdateToast.css'
 
@@ -11,9 +11,7 @@ import './UpdateToast.css'
 export default function UpdateToast() {
   const { t } = useI18n()
   const u = useUpdater()
-  const visible =
-    !u.dismissed && (u.status === 'ready' || u.status === 'installing' || u.status === 'manual' || (u.status === 'available' && !u.auto))
-  if (!visible || !u.version) return null
+  if (!isUpdateToastVisible(u) || !u.version) return null
 
   const ready = u.status === 'ready' || u.status === 'installing'
   return (

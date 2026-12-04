@@ -1,6 +1,7 @@
 // Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod install;
 mod library_fs;
 mod media_audio;
 mod pack;
@@ -967,15 +968,18 @@ fn show_main_window(app: tauri::AppHandle) {
     reveal_main_window(&app);
 }
 
-/* ===== Обновление портативной версии ===== */
+/* ===== Обновление подменой .exe ===== */
 /*
- * Установленная версия обновляется установщиком (это делает сам плагин). Портативный Playly.exe
- * установщиком обновлять нельзя — он поставил бы вторую копию. Поэтому для него:
+ * С 2.0.9 установщика нет (src/install.rs): Playly.exe ставит себя сам, и любая копия для Windows —
+ * установленная или просто скачанная — обновляется одинаково:
  *   1. из latest.json берётся запись PORTABLE_TARGET — новый .exe с подписью;
- *   2. он скачивается и проверяется тем же ключом, что и установщик, и кладётся рядом как *.update.exe;
+ *   2. он скачивается и проверяется ключом обновлений и кладётся рядом как *.update.exe;
  *   3. по команде «перезапустить» текущий .exe переименовывается в *.old.exe (Windows это позволяет
  *      даже работающему файлу), новый встаёт на его место, и Playly запускается заново;
  *   4. при следующем запуске *.old.exe удаляется.
+ * Копии от NSIS-установщика 2.0.8 берут запись windows-x86_64: их плагин запускает новый .exe с /UPDATE,
+ * и тот переводит установку на новую схему (install::handle_cli). Сборка для Microsoft Store
+ * (PLAYLY_STORE) сама не обновляется — это делает Store.
  */
 
 const PORTABLE_TARGET: &str = "windows-x86_64-portable";
@@ -985,24 +989,18 @@ fn exe_sibling(ext: &str) -> Result<std::path::PathBuf, String> {
     Ok(exe.with_extension(ext))
 }
 
-/// Портативная копия: рядом с .exe нет деинсталлятора, который кладёт установщик
+/// Обновляется подменой .exe: любая копия для Windows, кроме сборки для Microsoft Store
 #[command]
 fn is_portable() -> bool {
-    if !cfg!(target_os = "windows") {
-        return false;
-    }
-    std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(|dir| !dir.join("uninstall.exe").exists()))
-        .unwrap_or(false)
+    cfg!(target_os = "windows") && !install::STORE
 }
 
-/// Может ли Playly обновиться сам: на Windows — да (установщик или подмена .exe),
+/// Может ли Playly обновиться сам: на Windows — да (подмена .exe), кроме сборки для Store;
 /// на Linux — только AppImage; пакеты .deb и .rpm обновляются вручную
 #[command]
 fn can_self_update() -> bool {
     if cfg!(target_os = "windows") {
-        return true;
+        return !install::STORE;
     }
     cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_some()
 }
@@ -1050,7 +1048,7 @@ fn portable_apply(app: tauri::AppHandle) -> Result<(), String> {
     if cfg!(debug_assertions) {
         return Err("В режиме разработки .exe не подменяется".into());
     }
-    /* На Linux и у установленной версии исполняемый файл подменять нельзя — их обновляет установщик/пакет */
+    /* На Linux и в сборке для Store исполняемый файл не подменяется — их обновляет пакет или Store */
     if !is_portable() {
         return Err("Подмена файла доступна только портативной версии для Windows".into());
     }
@@ -1323,6 +1321,10 @@ fn mini_enabled() -> bool {
 }
 
 fn main() {
+    /* --install / --uninstall / /UPDATE (переход со старого установщика) — без окна Playly */
+    if install::handle_cli() {
+        return;
+    }
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || rpc_worker(rx));
 
@@ -1357,6 +1359,7 @@ fn main() {
             if is_portable() {
                 cleanup_portable_update();
             }
+            install::on_startup();
 
             // Трей: левый клик — открыть Playly, правый — своё меню (Показать плеер / Мини-плеер / Выйти).
             // На Linux кликов нет — там меню (см. tray_with_menu)
@@ -1461,6 +1464,10 @@ fn main() {
             mini_touch,
             is_portable,
             can_self_update,
+            install::install_status,
+            install::install_app,
+            install::relaunch_installed,
+            install::uninstall_app,
             portable_download,
             portable_apply,
             confirm_portable_update,

@@ -28,6 +28,7 @@ import { formatDuration, loadCoverUrl, loadSettings, saveSettings, isAudioFile, 
 import VideoGifHost from './components/VideoGifEditor'
 import AppBackdrop from './components/AppBackdrop'
 import UpdateToast from './components/UpdateToast'
+import InstallToast from './components/InstallToast'
 import { startUpdater } from './lib/updater'
 import {
   activeParticleKind,
@@ -2229,6 +2230,8 @@ function AppInner() {
       <RelinkModal choices={relinkChoices} onResolve={resolveRelink} />
       <VideoGifHost />
       <UpdateToast />
+      {/* Только когда плеер уже открыт: не поверх заставки и знакомства */}
+      {appState === 'main' && <InstallToast />}
       <ProfileModal
         open={isProfileOpen}
         onClose={closeProfile}

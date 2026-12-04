@@ -1,7 +1,7 @@
 {
   "name": "playly",
   "private": true,
-  "version": "2.0.8",
+  "version": "2.0.9",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "release": "node scripts/release.mjs",
+    "msix": "node scripts/msix.mjs",
     "test": "node scripts/test.mjs"
   },
   "dependencies": {

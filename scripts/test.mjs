@@ -53,7 +53,7 @@ assert.ok(icon.colorIconSvg({ background: '#112233', foreground: '#445566', roun
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)))
 const conf = JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url)))
-assert.equal(pkg.version, '2.0.7')
+assert.equal(pkg.version, '2.0.9')
 assert.equal(conf.version, pkg.version)
 /* Версия для интерфейса (заставка, «О программе», «Что нового») должна совпадать с package.json */
 assert.equal(/APP_VERSION = '([^']+)'/.exec(readFileSync(new URL('../src/lib/version.ts', import.meta.url), 'utf8'))?.[1], pkg.version)

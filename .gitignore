@@ -41,3 +41,7 @@ release-linux/
 
 # Инструкции для Claude — локальные
 CLAUDE.md
+
+# Пакет для Microsoft Store (npm run msix)
+release-store/
+src-tauri/target-store/

@@ -20,8 +20,9 @@ import { APP_VERSION } from './version'
  * Если в релизе нет latest.json (выложен только .exe), версия берётся из GitHub API,
  * а установить её можно только вручную со страницы релиза.
  *
- * Портативный Playly.exe (рядом нет деинсталлятора) берёт из latest.json свою запись
+ * Playly.exe на Windows (и портативный, и установленный самим собой) берёт из latest.json свою запись
  * PORTABLE_TARGET и обновляется подменой .exe (см. portable_* в main.rs), а не установщиком.
+ * Сборка для Microsoft Store не обновляется сама вовсе (startUpdater ничего не делает).
  */
 
 export type UpdateStatus =
@@ -95,6 +96,17 @@ async function canSelfUpdate(): Promise<boolean> {
   if (selfUpdateCache === null) selfUpdateCache = await invoke<boolean>('can_self_update').catch(() => true)
   return selfUpdateCache
 }
+/* Сборка для Microsoft Store (см. install_status в install.rs): её обновляет Store.
+   Спрашиваем Rust прямо здесь, без lib/install — тест подставляет этому модулю только свои импорты */
+let storeCache: boolean | null = null
+async function isStoreBuild(): Promise<boolean> {
+  if (storeCache === null) {
+    storeCache = await invoke<{ store?: boolean } | null>('install_status')
+      .then((s) => s?.store === true)
+      .catch(() => false)
+  }
+  return storeCache
+}
 const listeners = new Set<() => void>()
 
 function set(patch: Partial<UpdaterState>) {
@@ -165,6 +177,7 @@ async function fetchGithubRelease(): Promise<{ version: string; url: string; dat
 
 /** silent — фоновая проверка: ошибки (нет сети, нет релиза) не показываются */
 export async function checkForUpdates(silent = false): Promise<void> {
+  if (await isStoreBuild()) return
   if (state.status === 'checking' || state.status === 'downloading' || state.status === 'installing') return
   /* Уже скачанное обновление не перепроверяем — оно готово к установке */
   if (state.status === 'ready') return
@@ -285,6 +298,13 @@ export async function installReleaseBuild(): Promise<void> {
   if ((state.status as UpdateStatus) === 'ready') await installUpdate()
 }
 
+/** Видно ли сейчас уведомление об обновлении в углу (UpdateToast) — другим уведомлениям туда же нельзя */
+export function isUpdateToastVisible(u: UpdaterState): boolean {
+  const shown =
+    !u.dismissed && (u.status === 'ready' || u.status === 'installing' || u.status === 'manual' || (u.status === 'available' && !u.auto))
+  return shown && !!u.version
+}
+
 export function dismissUpdateToast() {
   set({ dismissed: true })
 }
@@ -304,6 +324,8 @@ export async function setAutoUpdate(auto: boolean) {
 export async function startUpdater() {
   if (started) return
   started = true
+  /* Сборку из Microsoft Store обновляет сам Store */
+  if (await isStoreBuild()) return
   const raw = await readSettingsRaw()
   set({ auto: raw.autoUpdate !== false, checkOnStartup: raw.checkUpdatesOnStartup !== false })
   setTimeout(() => {

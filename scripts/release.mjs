@@ -11,9 +11,10 @@
  *
  * 1. Проверяет, что версия одинаковая во всех местах.
  * 2. Собирает и подписывает ключом ~/.tauri/playly.key:
- *    Windows — установщик и портативный Playly.exe; Linux — AppImage (+ .deb и .rpm для ручной установки).
+ *    Windows — один Playly.exe без установщика (устанавливается сам, см. src-tauri/src/install.rs);
+ *    Linux — AppImage (+ .deb и .rpm для ручной установки). Пакет для Microsoft Store — npm run msix.
  * 3. Создаёт latest.json — по нему уже установленные копии Playly узнают о новой версии
- *    (установленная обновляется установщиком, портативная — подменой .exe, на Linux — AppImage).
+ *    (Windows — подменой .exe, в том числе копии, поставленные старым установщиком 2.0.8; Linux — AppImage).
  */
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -80,7 +81,8 @@ console.log(`\n▶ Сборка Playly ${version} (${title}, тег ${tag})…\n
 const extraConf = join(tmpdir(), 'playly-release.conf.json')
 writeFileSync(extraConf, JSON.stringify({ bundle: { createUpdaterArtifacts: true } }))
 const quote = (p) => (isWin ? `"${p}"` : p)
-const build = run('npx', ['tauri', 'build', '--config', quote(extraConf)])
+/* На Windows установщика нет: собираем только сам Playly.exe */
+const build = run('npx', isWin ? ['tauri', 'build', '--no-bundle'] : ['tauri', 'build', '--config', quote(extraConf)])
 rmSync(extraConf, { force: true })
 if (build.status !== 0) fail('Сборка не удалась — смотрите вывод выше')
 
@@ -99,31 +101,23 @@ const files = []
 let platforms = {}
 
 if (isWin) {
-  const nsisDir = join(bundleDir, 'nsis')
-  const installer = findIn(nsisDir, (f) => f.endsWith('-setup.exe') && f.includes(version))
-  if (!installer || !existsSync(join(nsisDir, `${installer}.sig`))) fail(`Не найден установщик или его подпись в ${nsisDir}`)
-  copyFileSync(join(nsisDir, installer), join(out, installer))
   const portable = 'Playly.exe'
   copyFileSync(join(releaseDir, 'app.exe'), join(out, portable))
 
-  console.log('\n▶ Подпись портативной версии…\n')
+  console.log('\n▶ Подпись Playly.exe…\n')
   const sign = run('npx', ['tauri', 'signer', 'sign', quote(join(out, portable))])
   if (sign.status !== 0 || !existsSync(join(out, `${portable}.sig`))) fail('Не удалось подписать Playly.exe')
+  const entry = { signature: readFileSync(join(out, `${portable}.sig`), 'utf8').trim(), url: download(portable) }
 
   platforms = {
-    /* Установленная версия */
-    'windows-x86_64': {
-      signature: readFileSync(join(nsisDir, `${installer}.sig`), 'utf8').trim(),
-      url: download(installer),
-    },
-    /* Портативный Playly.exe (см. portable_* в src-tauri/src/main.rs) */
-    'windows-x86_64-portable': {
-      signature: readFileSync(join(out, `${portable}.sig`), 'utf8').trim(),
-      url: download(portable),
-    },
+    /* Копии, поставленные установщиком 2.0.8 и раньше: их updater запускает Playly.exe с /UPDATE,
+       и он сам встаёт на место старой установки (migrate_from_installer в install.rs) */
+    'windows-x86_64': entry,
+    /* Все остальные обновляются подменой .exe (см. portable_* в src-tauri/src/main.rs) */
+    'windows-x86_64-portable': entry,
   }
   rmSync(join(out, `${portable}.sig`))
-  files.push(installer, portable)
+  files.push(portable)
 } else {
   /* Linux: автообновление умеет только AppImage, а .deb и .rpm кладутся в релиз для ручной установки */
   const appimageDir = join(bundleDir, 'appimage')

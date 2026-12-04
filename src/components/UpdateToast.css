@@ -39,3 +39,7 @@
 .update-toast-sub { font-size: 12px; color: var(--text-muted); }
 .update-toast-actions { display: flex; gap: 6px; flex-shrink: 0; }
 .update-toast .btn { padding: 8px 12px; }
+
+/* Предложение установить Playly: галочка ярлыка под текстом */
+.install-toast-check { display: inline-flex; align-items: center; gap: 7px; margin-top: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer; user-select: none; }
+.install-toast-check input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); cursor: pointer; }
