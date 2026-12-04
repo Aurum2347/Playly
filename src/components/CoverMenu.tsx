@@ -59,9 +59,12 @@ export default function CoverMenu({ target, onClose }: CoverMenuProps) {
     const cover = shown.cover
     onClose()
     try {
-      const blob = await (await fetch(cover)).blob()
-      /* Буфер обмена надёжно принимает только PNG — остальные форматы перекодируем */
-      const png = blob.type === 'image/png' ? blob : await toPngBlob(blob)
+      /* Буфер обмена надёжно принимает только PNG — остальные форматы перекодируем.
+         ClipboardItem получает обещание сразу, ещё в обработчике клика: WebKit после await fetch
+         уже не считает запись действием пользователя и отклоняет её */
+      const png = fetch(cover)
+        .then((r) => r.blob())
+        .then((blob) => (blob.type === 'image/png' ? blob : toPngBlob(blob)))
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
     } catch (e) {
       console.error('Не удалось скопировать обложку:', e)
@@ -74,11 +77,13 @@ export default function CoverMenu({ target, onClose }: CoverMenuProps) {
     try {
       const blob = await (await fetch(cover)).blob()
       const ext = blob.type.split('/')[1]?.replace('jpeg', 'jpg') || 'jpg'
-      const path = await save({
+      const picked = await save({
         defaultPath: `${safeFileName(name)}.${ext}`,
         filters: [{ name: t('settings.profile.imagesFilter'), extensions: [ext] }],
       })
-      if (!path) return
+      if (!picked) return
+      /* Диалог GTK не дописывает расширение из фильтра сам */
+      const path = /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(picked) ? picked : `${picked}.${ext}`
       await writeFile(path, new Uint8Array(await blob.arrayBuffer()))
     } catch (e) {
       console.error('Не удалось сохранить обложку:', e)

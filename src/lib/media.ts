@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { readFile } from '@tauri-apps/plugin-fs'
 import { open } from '@tauri-apps/plugin-dialog'
+import { anyCaseExtensions } from './platform'
 import { GIFEncoder, applyPalette, quantize } from 'gifenc'
 import { reportError } from './feedback'
 import { drawFrame, frameStyle, type ImageFrame } from './imageFrame'
@@ -93,7 +94,7 @@ export async function pickVisual(opts: {
 }): Promise<PickedVisual | null> {
   const selected = await open({
     multiple: false,
-    filters: [{ name: opts.filterName, extensions: [...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS] }],
+    filters: [{ name: opts.filterName, extensions: anyCaseExtensions([...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS]) }],
   })
   if (!selected || Array.isArray(selected)) return null
   if (opts.maxBytes && !isVideoPath(selected)) {

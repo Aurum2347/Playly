@@ -14,6 +14,7 @@ import {
 } from '../../../lib/updater'
 import { versionLabel } from '../../../lib/version'
 import { useInstallStatus } from '../../../lib/install'
+import { isWindows } from '../../../lib/platform'
 
 
 /** «О программе» → «Обновления»: проверка, скачивание с прогрессом, установка сейчас или позже */
@@ -62,7 +63,8 @@ export default function UpdatesCard() {
       break
     case 'manual':
       title = t('updates.available', { v: newVersion })
-      sub = t('updates.manualSub')
+      /* Подсказка про Playly.exe — только для Windows; на Linux (.deb, .rpm) хватает кнопки «Открыть релиз» */
+      sub = isWindows ? t('updates.manualSub') : null
       break
     case 'unknown':
       title = t('updates.unknown', { v: versionLabel() })
@@ -179,16 +181,19 @@ export default function UpdatesCard() {
           <span className="toggle-slider" />
         </span>
       </label>
-      <label className="about2-updates-auto">
-        <span>
-          <span className="about2-updates-auto-title">{t('updates.auto')}</span>
-          <span className="about2-updates-auto-sub">{t('updates.autoDesc')}</span>
-        </span>
-        <span className="toggle">
-          <input type="checkbox" checked={u.auto} onChange={(e) => void setAutoUpdate(e.target.checked)} />
-          <span className="toggle-slider"></span>
-        </span>
-      </label>
+      {/* Скачивать самому нечего, если сборка не обновляется сама (.deb, .rpm) */}
+      {u.selfUpdate && (
+        <label className="about2-updates-auto">
+          <span>
+            <span className="about2-updates-auto-title">{t('updates.auto')}</span>
+            <span className="about2-updates-auto-sub">{t('updates.autoDesc')}</span>
+          </span>
+          <span className="toggle">
+            <input type="checkbox" checked={u.auto} onChange={(e) => void setAutoUpdate(e.target.checked)} />
+            <span className="toggle-slider"></span>
+          </span>
+        </label>
+      )}
 
       {u.checkedAt && (
         <div className="about2-updates-checked">

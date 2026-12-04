@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { readFile, remove } from '@tauri-apps/plugin-fs'
 import { EQ_BANDS } from './equalizer'
+import { isLinux, isWindows } from './platform'
 
 /*
  * Аудиодвижок Playly: две «деки» (HTMLAudioElement → GainNode) поверх одного AudioContext.
@@ -13,6 +14,8 @@ import { EQ_BANDS } from './equalizer'
  * Кроссфейд — это та же смена трека, только с длинной кривой. Кривые считаются
  * на аудиопотоке (AudioParam), поэтому не зависят от таймеров и троттлинга окна,
  * а при паузе (ctx.suspend) замирают вместе со звуком и продолжаются после неё.
+ * На Linux контекст на паузе не усыпляется (см. SUSPEND_ON_PAUSE): там кривые перехода
+ * фиксируются на паузе и доигрываются после неё.
  */
 
 export type CrossfadeCurve = 'equal' | 'linear' | 'smooth'
@@ -81,7 +84,17 @@ interface Transition {
   outIdx: number
   endAt: number
   timer: ReturnType<typeof setTimeout> | null
+  /** Переход замер на паузе (без ctx.suspend): сколько секунд ему осталось */
+  frozenLeft?: number
 }
+
+/*
+ * Усыплять ли AudioContext на паузе. В WebKitGTK (Linux) resume() после suspend() синхронно
+ * держит страницу: в Ubuntu 22.04 (WebKitGTK 2.50, GStreamer 1.20) интерфейс замирал до 25 с,
+ * а звук возвращался ещё позже. Поэтому на Linux контекст работает и на паузе: <audio> стоят,
+ * через граф идёт тишина.
+ */
+const SUSPEND_ON_PAUSE = !isLinux
 
 /* Плавная пауза/старт, сек */
 const PAUSE_FADE = 0.14
@@ -226,6 +239,9 @@ export class AudioEngine {
       el.preload = 'auto'
       /* Скорость меняется без изменения тональности */
       el.preservesPitch = true
+      /* WebKitGTK (Linux) знает только старое имя свойства */
+      const legacy = el as HTMLAudioElement & { webkitPreservesPitch?: boolean }
+      legacy.webkitPreservesPitch = true
       const gain = this.ctx.createGain()
       gain.gain.value = i === 0 ? 1 : 0
       const channels = this.ctx.createGain()
@@ -277,7 +293,8 @@ export class AudioEngine {
     const ctx = this.ctx as AudioContext & { setSinkId?: (id: string) => Promise<void> }
     if (typeof ctx.setSinkId === 'function') {
       await ctx.setSinkId(deviceId === 'default' ? '' : deviceId)
-    } else if (deviceId && deviceId !== 'default') {
+    } else if (deviceId && deviceId !== 'default' && isWindows) {
+      /* Без setSinkId (WebKitGTK на Linux) выбора устройства в настройках нет: сохранённый id просто не применяем */
       throw new Error('Эта версия WebView2 не поддерживает выбор устройства. Обнови Microsoft Edge WebView2 Runtime.')
     }
   }
@@ -532,6 +549,7 @@ export class AudioEngine {
     this.playEl(active).catch((e) => console.warn('Не удалось воспроизвести:', e))
     if (this.transition) {
       this.playEl(this.decks[this.transition.outIdx]).catch(() => {})
+      this.thawTransition()
       this.armTransitionTimer()
     }
     this.rampTo(this.fader.gain, 1, PAUSE_FADE)
@@ -552,7 +570,8 @@ export class AudioEngine {
       this.pauseTimer = null
       this.decks.forEach((d) => this.pauseEl(d))
       /* Вместе с контекстом замирают и кривые кроссфейда — после паузы переход продолжится с того же места */
-      void this.ctx.suspend().catch(() => {})
+      if (SUSPEND_ON_PAUSE) void this.ctx.suspend().catch(() => {})
+      else this.freezeTransition()
     }, PAUSE_FADE * 1000 + 20)
   }
 
@@ -701,6 +720,31 @@ export class AudioEngine {
     }
     this.transition = { outIdx: from, endAt: now + duration, timer: null }
     this.armTransitionTimer()
+  }
+
+  /** Пауза без ctx.suspend: кривые перехода останавливаются на текущих значениях */
+  private freezeTransition() {
+    const tr = this.transition
+    if (!tr || tr.frozenLeft !== undefined) return
+    tr.frozenLeft = Math.max(0, tr.endAt - this.ctx.currentTime)
+    const now = this.ctx.currentTime
+    for (const g of [this.decks[tr.outIdx].gain.gain, this.decks[this.active].gain.gain]) {
+      const v = g.value
+      g.cancelScheduledValues(0)
+      g.setValueAtTime(v, now)
+    }
+  }
+
+  /** После такой паузы переход доигрывается с того же места за оставшееся время */
+  private thawTransition() {
+    const tr = this.transition
+    if (!tr || tr.frozenLeft === undefined) return
+    const left = tr.frozenLeft
+    delete tr.frozenLeft
+    const now = this.ctx.currentTime + 0.005
+    tr.endAt = now + left
+    this.rampTo(this.decks[tr.outIdx].gain.gain, 0, left)
+    this.rampTo(this.decks[this.active].gain.gain, 1, left)
   }
 
   private armTransitionTimer() {

@@ -2,6 +2,7 @@ import { useI18n } from '../i18n'
 import { open } from '@tauri-apps/plugin-shell'
 import { dismissUpdateToast, downloadUpdate, installUpdate, isUpdateToastVisible, RELEASES_URL, useUpdater } from '../lib/updater'
 import { versionLabel } from '../lib/version'
+import { isWindows } from '../lib/platform'
 import './UpdateToast.css'
 
 /**
@@ -27,9 +28,12 @@ export default function UpdateToast() {
         <span className="update-toast-title">
           {t(ready ? 'updates.toastReady' : 'updates.toastAvailable', { v: versionLabel(u.version) })}
         </span>
-        <span className="update-toast-sub">
-          {t(ready ? 'updates.toastReadySub' : u.status === 'manual' ? 'updates.manualSub' : 'updates.toastAvailableSub')}
-        </span>
+        {/* Подсказка про Playly.exe — только для Windows; на Linux (.deb, .rpm) хватает кнопки «Открыть релиз» */}
+        {(ready || u.status !== 'manual' || isWindows) && (
+          <span className="update-toast-sub">
+            {t(ready ? 'updates.toastReadySub' : u.status === 'manual' ? 'updates.manualSub' : 'updates.toastAvailableSub')}
+          </span>
+        )}
       </span>
       <span className="update-toast-actions">
         <button className="btn btn-ghost" onClick={dismissUpdateToast} disabled={u.status === 'installing'}>

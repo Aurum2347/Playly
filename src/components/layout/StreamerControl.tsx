@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { useI18n } from '../../i18n'
 import { toggleStreamer, updatePrefs, usePrefs } from '../../lib/prefs'
+import { isLinux } from '../../lib/platform'
 import './StreamerControl.css'
 
 /* Скрывать окна от захвата умеют Windows 10 2004+ и macOS; на Linux такого механизма нет */
@@ -11,9 +12,9 @@ function captureHideSupported(): Promise<boolean> {
   return captureSupport
 }
 
-/** null — ещё не известно, поддерживается ли скрытие */
+/** null — ещё не известно, поддерживается ли скрытие; на Linux ответ известен сразу */
 function useCaptureSupport(): boolean | null {
-  const [supported, setSupported] = useState<boolean | null>(null)
+  const [supported, setSupported] = useState<boolean | null>(isLinux ? false : null)
   useEffect(() => {
     void captureHideSupported().then(setSupported)
   }, [])
@@ -26,14 +27,15 @@ export default function StreamerButton() {
   const { streamer } = usePrefs()
   const supported = useCaptureSupport()
   const active = streamer && supported === true
-  const title = supported === false ? t('streamer.unsupported') : active ? t('streamer.hintOn') : t('streamer.hintOff')
+  /* Где скрыть окна от захвата нельзя (Linux), кнопки в шапке нет вовсе */
+  if (supported === false) return null
+  const title = active ? t('streamer.hintOn') : t('streamer.hintOff')
 
   return (
     <button
       type="button"
       className={`tb-btn tb-streamer ${active ? 'on' : ''}`}
       onClick={toggleStreamer}
-      disabled={supported === false}
       title={title}
       aria-label={title}
       aria-pressed={active}

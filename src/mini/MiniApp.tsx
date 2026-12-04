@@ -18,6 +18,7 @@ import {
 import './MiniPlayer.css'
 import IconState from '../components/IconState'
 import { useMiniPresence } from './useMiniPresence'
+import { wheelStepper } from '../lib/wheelSteps'
 
 /* Размер окна мини-плеера между запусками */
 const SIZE_KEY = 'playly-mini-size'
@@ -90,6 +91,8 @@ function MiniPlayer() {
   const [volumeFlash, setVolumeFlash] = useState(false)
   const barRef = useRef<HTMLDivElement>(null)
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /* Громкость колёсиком: 5% за щелчок, тачпад — за каждые ~100 px */
+  const [wheelSteps] = useState(wheelStepper)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLSpanElement>(null)
   /* Появление и уход окна — анимирует сам мини-плеер (см. useMiniPresence) */
@@ -301,7 +304,9 @@ function MiniPlayer() {
       style={{ '--tint': tint, '--mini-dim': state?.appearance?.dim ?? .4 } as CSSProperties}
       onWheel={(e) => {
         if (!state) return
-        setVolume(state.volume + (e.deltaY < 0 ? 5 : -5))
+        const n = wheelSteps(e.nativeEvent)
+        if (!n) return
+        setVolume(state.volume + n * 5)
         flashVolume()
       }}
     >

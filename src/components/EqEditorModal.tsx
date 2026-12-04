@@ -11,6 +11,7 @@ import {
   type EqPreset,
 } from '../lib/equalizer'
 import EqCurve from './EqCurve'
+import { wheelStepper } from '../lib/wheelSteps'
 import './FrameEditor.css'
 import './Equalizer.css'
 
@@ -77,13 +78,15 @@ function BandSlider({ value, freq, onChange }: { value: number; freq: number; on
     window.addEventListener('pointercancel', up)
   }
 
-  /* Колёсико — по полдецибела; слушаем нативно, чтобы отменить прокрутку */
+  /* Колёсико — по полдецибела за щелчок (тачпад — за ~100 px); слушаем нативно, чтобы отменить прокрутку */
   useEffect(() => {
     const rail = railRef.current
     if (!rail) return
+    const steps = wheelStepper()
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
-      onChangeRef.current(clampDb(valueRef.current + (e.deltaY < 0 ? 0.5 : -0.5)))
+      const n = steps(e)
+      if (n) onChangeRef.current(clampDb(valueRef.current + n * 0.5))
     }
     rail.addEventListener('wheel', onWheel, { passive: false })
     return () => rail.removeEventListener('wheel', onWheel)

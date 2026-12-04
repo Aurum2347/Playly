@@ -8,6 +8,7 @@ import { BUILTIN_EQ_PRESETS, EQ_BANDS, bandLabel, isBuiltinPreset, presetGains, 
 import '../../Equalizer.css'
 import { CHANNEL_MODES } from '../../../lib/audioEngine'
 import { updatePrefs, usePrefs } from '../../../lib/prefs'
+import { outputDevicesSupported } from '../../../lib/deviceWatch'
 
 type CurveKind = 'equal' | 'linear' | 'smooth'
 
@@ -123,7 +124,7 @@ export default function PlaybackSection({
     let cancelled = false
     const load = async () => {
       try {
-        if (!navigator.mediaDevices?.enumerateDevices) return
+        if (!outputDevicesSupported) return
         const devs = await navigator.mediaDevices.enumerateDevices()
         const outputs = devs.filter((d) => d.kind === 'audiooutput')
 
@@ -368,80 +369,85 @@ export default function PlaybackSection({
           </div>
         </div>
         <p className="setting-desc" style={{ margin: '-4px 0 12px' }}>{t('channels.stereoNote')}</p>
-        {/* ===== Устройство вывода ===== */}
-        <div className="setting-row">
-          <div className="setting-info">
-            <div className="setting-name">{t('settings.playback.outputDevice')}</div>
-            <div className="setting-desc">{t('settings.playback.outputDeviceDesc')}</div>
-          </div>
-          <div className="setting-control">
-            <div className="dropdown" ref={outputDropdownRef}>
-              <button
-                className={`select-btn ${openDropdown === 'output' ? 'open' : ''}`}
-                onClick={() => setOpenDropdown(openDropdown === 'output' ? null : 'output')}
-              >
-                <span className="btn-label">{selectedOutputLabel}</span>
-                <svg data-ic="chevron-down"
-                  className="chevron"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </button>
-              {openDropdown === 'output' && (
-                <div
-                  className="dropdown-menu open"
-                  style={{ maxHeight: 208, overflowY: 'auto', overscrollBehavior: 'contain' }}
-                >
+        {/* Выбор устройства и автопауза — только там, где движок умеет setSinkId (не WebKitGTK) */}
+        {outputDevicesSupported && (
+          <>
+            {/* ===== Устройство вывода ===== */}
+            <div className="setting-row">
+              <div className="setting-info">
+                <div className="setting-name">{t('settings.playback.outputDevice')}</div>
+                <div className="setting-desc">{t('settings.playback.outputDeviceDesc')}</div>
+              </div>
+              <div className="setting-control">
+                <div className="dropdown" ref={outputDropdownRef}>
                   <button
-                    className={`dropdown-option ${outputDeviceValue === '' ? 'active' : ''}`}
-                    onClick={() => {
-                      handleOutputDeviceChange('')
-                      setOpenDropdown(null)
-                    }}
+                    className={`select-btn ${openDropdown === 'output' ? 'open' : ''}`}
+                    onClick={() => setOpenDropdown(openDropdown === 'output' ? null : 'output')}
                   >
-                    <span>{defaultLabel}</span>
-                  </button>
-                  {outputDevices.map((d, i) => (
-                    <button
-                      key={d.id}
-                      className={`dropdown-option ${outputDeviceValue === d.id ? 'active' : ''}`}
-                      onClick={() => {
-                        handleOutputDeviceChange(d.id)
-                        setOpenDropdown(null)
-                      }}
+                    <span className="btn-label">{selectedOutputLabel}</span>
+                    <svg data-ic="chevron-down"
+                      className="chevron"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
                     >
-                      <span>{d.label || t('settings.playback.deviceN', { n: i + 1 })}</span>
-                    </button>
-                  ))}
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </button>
+                  {openDropdown === 'output' && (
+                    <div
+                      className="dropdown-menu open"
+                      style={{ maxHeight: 208, overflowY: 'auto', overscrollBehavior: 'contain' }}
+                    >
+                      <button
+                        className={`dropdown-option ${outputDeviceValue === '' ? 'active' : ''}`}
+                        onClick={() => {
+                          handleOutputDeviceChange('')
+                          setOpenDropdown(null)
+                        }}
+                      >
+                        <span>{defaultLabel}</span>
+                      </button>
+                      {outputDevices.map((d, i) => (
+                        <button
+                          key={d.id}
+                          className={`dropdown-option ${outputDeviceValue === d.id ? 'active' : ''}`}
+                          onClick={() => {
+                            handleOutputDeviceChange(d.id)
+                            setOpenDropdown(null)
+                          }}
+                        >
+                          <span>{d.label || t('settings.playback.deviceN', { n: i + 1 })}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
             </div>
-          </div>
-        </div>
-        <div className="audio-device-access">
-          {!outputDevices.length && <p className="setting-desc">{t('audioDevices.hint')}</p>}
-          <button className="btn" disabled={deviceBusy} onClick={() => void requestDevices()}>
-            {deviceBusy ? t('audioDevices.finding') : t('audioDevices.find')}
-          </button>
-          {/* Храним ключ, а не готовый текст: при смене языка сообщение переведётся */}
-          {deviceError && <p className="audio-device-error" role="status">{t(deviceError)}</p>}
-        </div>
-        <div className="setting-row">
-          <div className="setting-info">
-            <div className="setting-name">{t('devicePause.name')}</div>
-            <div className="setting-desc">{t('devicePause.desc')}</div>
-          </div>
-          <div className="setting-control">
-            <label className="toggle">
-              <input type="checkbox" checked={prefs.pauseOnDeviceLoss} onChange={(e) => updatePrefs({ pauseOnDeviceLoss: e.target.checked })} />
-              <span className="toggle-slider"></span>
-            </label>
-          </div>
-        </div>
+            <div className="audio-device-access">
+              {!outputDevices.length && <p className="setting-desc">{t('audioDevices.hint')}</p>}
+              <button className="btn" disabled={deviceBusy} onClick={() => void requestDevices()}>
+                {deviceBusy ? t('audioDevices.finding') : t('audioDevices.find')}
+              </button>
+              {/* Храним ключ, а не готовый текст: при смене языка сообщение переведётся */}
+              {deviceError && <p className="audio-device-error" role="status">{t(deviceError)}</p>}
+            </div>
+            <div className="setting-row">
+              <div className="setting-info">
+                <div className="setting-name">{t('devicePause.name')}</div>
+                <div className="setting-desc">{t('devicePause.desc')}</div>
+              </div>
+              <div className="setting-control">
+                <label className="toggle">
+                  <input type="checkbox" checked={prefs.pauseOnDeviceLoss} onChange={(e) => updatePrefs({ pauseOnDeviceLoss: e.target.checked })} />
+                  <span className="toggle-slider"></span>
+                </label>
+              </div>
+            </div>
+          </>
+        )}
         {/* ===== Эквалайзер ===== */}
         <div className="setting-row">
           <div className="setting-info">

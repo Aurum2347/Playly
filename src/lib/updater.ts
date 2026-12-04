@@ -58,6 +58,8 @@ export interface UpdaterState {
   auto: boolean
   /* Пользователь нажал «Позже» в уведомлении */
   dismissed: boolean
+  /* Сборка умеет обновляться сама; .deb и .rpm на Linux — нет, им только ссылка на релиз */
+  selfUpdate: boolean
 }
 
 const REPO = 'Aurum2347/Playly'
@@ -81,6 +83,7 @@ let state: UpdaterState = {
   checkOnStartup: true,
   auto: true,
   dismissed: false,
+  selfUpdate: true,
 }
 let update: Update | null = null
 let started = false
@@ -327,7 +330,7 @@ export async function startUpdater() {
   /* Сборку из Microsoft Store обновляет сам Store */
   if (await isStoreBuild()) return
   const raw = await readSettingsRaw()
-  set({ auto: raw.autoUpdate !== false, checkOnStartup: raw.checkUpdatesOnStartup !== false })
+  set({ auto: raw.autoUpdate !== false, checkOnStartup: raw.checkUpdatesOnStartup !== false, selfUpdate: await canSelfUpdate() })
   setTimeout(() => {
     if (state.checkOnStartup) void checkForUpdates(true)
     setInterval(() => void checkForUpdates(true), CHECK_INTERVAL)

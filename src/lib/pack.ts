@@ -1,5 +1,6 @@
 /* ===== Наборы треков .playly (формат общий с Android) ===== */
 import { invoke } from '@tauri-apps/api/core'
+import { sep } from '@tauri-apps/api/path'
 import type { Track } from '../App'
 
 export const PACK_EXT = 'playly'
@@ -104,7 +105,8 @@ export function exportItems(tracks: Track[], coversDir: string) {
     album: t.album || null,
     durationMs: durationToMs(t.duration),
     lyrics: t.lrcPath || t.filePath.replace(/\.[^.\\/]+$/, '') + '.lrc',
-    cover: t.coverFile ? coversDir + '\\' + t.coverFile : null,
+    /* Разделитель системы: «\» на Windows, «/» на Linux */
+    cover: t.coverFile ? coversDir + sep() + t.coverFile : null,
   }))
 }
 
