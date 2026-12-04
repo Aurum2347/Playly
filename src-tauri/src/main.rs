@@ -4,6 +4,7 @@
 mod install;
 mod library_fs;
 mod media_audio;
+mod mpris;
 mod pack;
 mod storage;
 mod system;
@@ -81,7 +82,9 @@ fn get_track_metadata(path: String) -> Result<TrackMeta, String> {
 /// Текст песни: сначала файл .lrc рядом с треком, затем встроенный тег (USLT / LYRICS / ©lyr)
 #[command]
 fn get_track_lyrics(path: String, lrc_path: Option<String>) -> Option<String> {
-    let sidecar = std::path::Path::new(&path).with_extension("lrc");
+    /* Рядом с треком: track.lrc, а если его нет — та же основа с другим регистром (Linux различает) */
+    let sidecar = crate::storage::find_sidecar(std::path::Path::new(&path), "lrc")
+        .unwrap_or_else(|| std::path::Path::new(&path).with_extension("lrc"));
     /* .lrc лежит не рядом с треком: его нашли после перемещения и запомнили путь */
     let sidecar = match lrc_path {
         Some(p) if !sidecar.is_file() && std::path::Path::new(&p).is_file() => std::path::PathBuf::from(p),
@@ -139,8 +142,9 @@ fn reveal_main_window(app: &tauri::AppHandle) {
     }
 }
 
+/// Асинхронная команда: на Linux ответа файлового менеджера по D-Bus ждём не в главном потоке
 #[command]
-fn reveal_item_in_dir(path: String) -> Result<(), String> {
+async fn reveal_item_in_dir(path: String) -> Result<(), String> {
     let p = std::path::Path::new(&path);
     if !p.exists() {
         return Err(format!("Файл не найден: {}", path));
@@ -162,29 +166,54 @@ fn reveal_item_in_dir(path: String) -> Result<(), String> {
     }
     #[cfg(target_os = "linux")]
     {
-        /* Файловый менеджер с выделенным файлом (Nautilus, Dolphin, Nemo, Thunar поддерживают FileManager1);
-           если такого нет — просто открываем папку */
-        let uri = format!("file://{}", urlencoding::encode(&path).replace("%2F", "/"));
-        let selected = std::process::Command::new("dbus-send")
-            .args([
-                "--session",
-                "--dest=org.freedesktop.FileManager1",
-                "--type=method_call",
-                "/org/freedesktop/FileManager1",
-                "org.freedesktop.FileManager1.ShowItems",
-                &format!("array:string:{}", uri),
-                "string:",
-            ])
-            .status()
-            .is_ok_and(|s| s.success());
-        if !selected {
-            let parent = p.parent().ok_or("Не удалось определить родительскую папку")?;
-            std::process::Command::new("xdg-open")
-                .arg(parent)
-                .spawn()
-                .map_err(|e| format!("Не удалось открыть папку: {}", e))?;
-        }
+        tauri::async_runtime::spawn_blocking(move || linux_reveal_item(&path))
+            .await
+            .map_err(|e| e.to_string())??;
     }
+    Ok(())
+}
+
+/// Файловый менеджер с выделенным файлом (Nautilus, Dolphin, Nemo, Thunar поддерживают FileManager1);
+/// если такого нет — просто открываем папку. Блокирует поток до ответа D-Bus (не дольше таймаута)
+#[cfg(target_os = "linux")]
+fn linux_reveal_item(path: &str) -> Result<(), String> {
+    use std::process::Stdio;
+    let uri = format!("file://{}", urlencoding::encode(path).replace("%2F", "/"));
+    /* Без --print-reply dbus-send не ждёт ответа и возвращает 0, даже если FileManager1 нет;
+       таймаут с запасом: файловый менеджер может запускаться по D-Bus-активации */
+    let selected = system::host_command("dbus-send")
+        .args([
+            "--session",
+            "--print-reply",
+            "--reply-timeout=5000",
+            "--dest=org.freedesktop.FileManager1",
+            "/org/freedesktop/FileManager1",
+            "org.freedesktop.FileManager1.ShowItems",
+            &format!("array:string:{}", uri),
+            "string:",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success());
+    if selected {
+        return Ok(());
+    }
+    let parent = std::path::Path::new(path)
+        .parent()
+        .ok_or("Не удалось определить родительскую папку")?;
+    let mut child = system::host_command("xdg-open")
+        .arg(parent)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("Не удалось открыть папку: {}", e))?;
+    /* Дожидаемся xdg-open в стороне, чтобы не оставлять процесс-зомби */
+    thread::spawn(move || {
+        let _ = child.wait();
+    });
     Ok(())
 }
 
@@ -488,11 +517,13 @@ fn discord_clear_presence(state: tauri::State<'_, RpcState>) -> bool {
 
 /* ===== Кеш ===== */
 
+#[cfg(target_os = "windows")]
 const APP_IDENTIFIER: &str = "com.playly.player";
 /// Метка: при следующем запуске удалить кеш WebView (сейчас его файлы заняты работающим окном)
 const WIPE_MARKER: &str = "wipe-webview-cache";
 
 /// Папки WebView, которые можно безболезненно удалить: всё это пересоздаётся само
+#[cfg(target_os = "windows")]
 const WEBVIEW_CACHE_DIRS: &[&str] = &[
     "GrShaderCache",
     "ShaderCache",
@@ -525,28 +556,36 @@ fn dir_size(path: &std::path::Path) -> u64 {
         .unwrap_or(0)
 }
 
-/// Папка данных WebView: на Windows это WebView2 в %LOCALAPPDATA%, на Linux — кеш WebKitGTK
-fn webview_data_dir() -> Option<std::path::PathBuf> {
+/// Папки кеша WebKitGTK внутри app_local_data_dir (имена — из WebsiteDataStore.cpp для GLib):
+/// дисковый кеш сети, Cache API и кеш медиа. Всё остальное там — данные, а не кеш:
+/// playly/*.json (библиотека), localstorage, storage, databases, serviceworkers, cookies и метка очистки
+#[cfg(target_os = "linux")]
+const WEBKIT_CACHE_DIRS: &[&str] = &["WebKitCache", "CacheStorage", "MediaCache"];
+
+/// Папки кеша WebView, которые можно удалить целиком.
+/// Windows: WebView2 в %LOCALAPPDATA%\<id>\EBWebView — только перечисленные подпапки.
+/// Linux: Tauri отдаёт WebKitGTK под данные И под кеш одну папку — app_local_data_dir
+/// (~/.local/share/<id>), где лежит и библиотека, поэтому трогаем только подпапки кеша
+fn webview_cache_paths(app: &tauri::AppHandle) -> Vec<std::path::PathBuf> {
     #[cfg(target_os = "windows")]
     {
-        std::env::var_os("LOCALAPPDATA")
+        let _ = app;
+        let Some(root) = std::env::var_os("LOCALAPPDATA")
             .map(|d| std::path::PathBuf::from(d).join(APP_IDENTIFIER).join("EBWebView"))
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        std::env::var_os("XDG_CACHE_HOME")
-            .map(std::path::PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".cache")))
-            .map(|d| d.join(APP_IDENTIFIER))
-    }
-}
-
-fn webview_cache_paths() -> Vec<std::path::PathBuf> {
-    let Some(root) = webview_data_dir() else { return Vec::new() };
-    if cfg!(target_os = "windows") {
+        else {
+            return Vec::new();
+        };
         WEBVIEW_CACHE_DIRS.iter().map(|d| root.join(d)).collect()
-    } else {
-        vec![root]
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let Ok(root) = app.path().app_local_data_dir() else { return Vec::new() };
+        WEBKIT_CACHE_DIRS.iter().map(|d| root.join(d)).collect()
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    {
+        let _ = app;
+        Vec::new()
     }
 }
 
@@ -576,8 +615,8 @@ fn list_dir_sizes(path: String) -> Vec<FileSize> {
 }
 
 #[command]
-fn webview_cache_size() -> u64 {
-    webview_cache_paths().iter().map(|p| dir_size(p)).sum()
+fn webview_cache_size(app: tauri::AppHandle) -> u64 {
+    webview_cache_paths(&app).iter().map(|p| dir_size(p)).sum()
 }
 
 #[command]
@@ -595,7 +634,7 @@ fn wipe_webview_cache_if_requested(app: &tauri::AppHandle) {
         return;
     }
     let _ = fs::remove_file(&marker);
-    for p in webview_cache_paths() {
+    for p in webview_cache_paths(app) {
         let _ = fs::remove_dir_all(&p);
     }
 }
@@ -624,6 +663,10 @@ const MINI_SETTLE: Duration = Duration::from_millis(250);
 const MINI_HIDE_FALLBACK: Duration = Duration::from_millis(450);
 /// События для WebView мини-плеера: «окно показано — играй появление» и «сейчас спрячем — играй уход»
 const MINI_SHOW_EVENT: &str = "mini:show";
+/// X11: просьба о фокусе, отправленная до того, как оконный менеджер принял (отобразил) окно, теряется,
+/// а защита от кражи фокуса может придержать первую. Столько времени после показа повторяем её на каждой проверке
+#[cfg(target_os = "linux")]
+const MINI_LINUX_FOCUS_WAIT: Duration = Duration::from_millis(1500);
 const MINI_HIDE_EVENT: &str = "mini:hide";
 
 #[derive(Default)]
@@ -640,6 +683,9 @@ struct MiniState {
     blur_watch: std::sync::atomic::AtomicBool,
     /* Мини-плеер хоть раз был активным окном с момента показа: только тогда его можно прятать */
     armed: std::sync::atomic::AtomicBool,
+    /* Когда окно показали: на Linux в первые MINI_LINUX_FOCUS_WAIT ещё раз просим ему фокус */
+    #[cfg(target_os = "linux")]
+    shown_at: std::sync::Mutex<Option<Instant>>,
     /* Номер последнего перемещения: окно встаёт в границы экрана, только когда движение закончилось */
     move_seq: std::sync::atomic::AtomicU64,
     /* Номер идущей анимации ухода (0 — окно не прячется) и счётчик таких номеров */
@@ -746,6 +792,17 @@ fn watch_mini_blur(app: tauri::AppHandle, w: tauri::WebviewWindow) {
             /* Windows не всегда отдаёт фокус показанному окну: пока мини-плеер ни разу не был активным,
                не прячем его — иначе он исчезал бы сам через долю секунды */
             if !state.armed.load(std::sync::atomic::Ordering::Relaxed) {
+                /* Linux: фокус ещё не пришёл — просим снова, пока окно только что показано.
+                   Получит — станет armed выше, и клик мимо будет его прятать */
+                #[cfg(target_os = "linux")]
+                if state
+                    .shown_at
+                    .lock()
+                    .unwrap()
+                    .is_some_and(|t| t.elapsed() < MINI_LINUX_FOCUS_WAIT)
+                {
+                    let _ = w.set_focus();
+                }
                 continue;
             }
             if state.interacted_within(MINI_INTERACTION_GRACE * 2) {
@@ -816,6 +873,16 @@ fn mini_window(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
     Some(w)
 }
 
+/// Монитор «по умолчанию». В X11 основной монитор часто не задан (primary_monitor = None):
+/// тогда берём монитор главного окна (даже спрятанного), а за ним — первый из списка
+fn fallback_monitor(app: &tauri::AppHandle) -> Option<tauri::Monitor> {
+    app.primary_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| app.get_webview_window("main").and_then(|m| m.current_monitor().ok().flatten()))
+        .or_else(|| app.available_monitors().ok().and_then(|list| list.into_iter().next()))
+}
+
 /// Куда поставить мини-плеер:
 ///  • открыт кликом по трею — рядом с иконкой, над панелью задач (или под ней, если она сверху);
 ///  • открыт из главного окна — в его правом нижнем углу, над нижним плеером.
@@ -827,7 +894,7 @@ fn place_mini(app: &tauri::AppHandle, w: &tauri::WebviewWindow, anchor: Option<t
     let monitor = anchor
         .and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten())
         .or_else(|| main.as_ref().and_then(|m| m.current_monitor().ok().flatten()))
-        .or_else(|| app.primary_monitor().ok().flatten());
+        .or_else(|| fallback_monitor(app));
     let Some(monitor) = monitor else { return };
     let scale = monitor.scale_factor();
     let area = monitor.work_area();
@@ -914,6 +981,10 @@ fn show_mini_window(app: &tauri::AppHandle, w: &tauri::WebviewWindow, anchor: Op
        прежний кадр не мелькает. Событие — после show(): у спрятанного окна анимации не идут */
     let _ = w.emit_to(MINI_LABEL, MINI_SHOW_EVENT, ());
     state.armed.store(false, std::sync::atomic::Ordering::Relaxed);
+    #[cfg(target_os = "linux")]
+    {
+        *state.shown_at.lock().unwrap() = Some(Instant::now());
+    }
     watch_mini_blur(app.clone(), w.clone());
 }
 
@@ -1194,7 +1265,8 @@ fn tray_with_menu(
             hide_mini_player(app.clone());
             reveal_main_window(app);
         }
-        "mini" => toggle_mini(app, None),
+        /* Открыть, а не переключить: пока открыто меню, мини-плеер уже успевает спрятаться */
+        "mini" => open_mini(app, None),
         "quit" => app.exit(0),
         _ => {}
     }))
@@ -1206,6 +1278,80 @@ fn tray_with_menu(
     tray: TrayIconBuilder<tauri::Wry>,
 ) -> tauri::Result<TrayIconBuilder<tauri::Wry>> {
     Ok(tray)
+}
+
+/* ===== Есть ли трей ===== */
+/*
+ * На Linux иконку трея показывает StatusNotifierWatcher (KDE, Cinnamon, XFCE, GNOME с расширением AppIndicator).
+ * Без него (чистый GNOME) иконки нет вовсе: спрятанное в трей окно уже не вернуть, поэтому крестик
+ * тогда сворачивает окно, а главное окно не показывает «Playly работает в трее».
+ * Наблюдатель может появиться позже (включили расширение) — ответ живёт TRAY_RECHECK, потом спрашиваем снова.
+ */
+
+#[cfg(target_os = "linux")]
+const TRAY_RECHECK: Duration = Duration::from_secs(5);
+
+/// Есть ли владелец у имени шины: dbus-send, а если его нет — gdbus из GLib. Ни того ни другого — считаем, что нет
+#[cfg(target_os = "linux")]
+fn dbus_name_has_owner(name: &str) -> bool {
+    use std::process::Stdio;
+    let run = |cmd: &mut std::process::Command| {
+        cmd.stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+    };
+    let out = run(system::host_command("dbus-send").args([
+        "--session",
+        "--print-reply",
+        "--reply-timeout=1000",
+        "--dest=org.freedesktop.DBus",
+        "/org/freedesktop/DBus",
+        "org.freedesktop.DBus.NameHasOwner",
+        &format!("string:{name}"),
+    ]))
+    .map(|s| s.contains("boolean true"))
+    .or_else(|| {
+        run(system::host_command("gdbus").args([
+            "call",
+            "--session",
+            "--timeout=1",
+            "--dest=org.freedesktop.DBus",
+            "--object-path=/org/freedesktop/DBus",
+            "--method=org.freedesktop.DBus.NameHasOwner",
+            name,
+        ]))
+        .map(|s| s.contains("true"))
+    });
+    out.unwrap_or(false)
+}
+
+/// Показывается ли иконка трея. На Linux — есть ли StatusNotifierWatcher (ответ кешируется на TRAY_RECHECK)
+fn tray_present() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        static CACHE: std::sync::Mutex<Option<(Instant, bool)>> = std::sync::Mutex::new(None);
+        if let Some((at, value)) = *CACHE.lock().unwrap() {
+            if at.elapsed() < TRAY_RECHECK {
+                return value;
+            }
+        }
+        let value = dbus_name_has_owner("org.kde.StatusNotifierWatcher");
+        *CACHE.lock().unwrap() = Some((Instant::now(), value));
+        value
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        true
+    }
+}
+
+/// Для главного окна: показывать ли «Playly продолжает работать в трее» и пункты про трей
+#[command]
+async fn tray_available() -> bool {
+    tray_present()
 }
 
 /// Подписи пунктов меню трея: «Открыть Playly», «Мини-плеер», «Выйти» на языке интерфейса
@@ -1276,7 +1422,7 @@ fn place_tray_menu(app: &tauri::AppHandle, w: &tauri::WebviewWindow, p: tauri::P
         .monitor_from_point(p.x, p.y)
         .ok()
         .flatten()
-        .or_else(|| app.primary_monitor().ok().flatten());
+        .or_else(|| fallback_monitor(app));
     let Some(monitor) = monitor else { return };
     let scale = monitor.scale_factor();
     let area = monitor.work_area();
@@ -1380,7 +1526,32 @@ fn mini_enabled() -> bool {
     MINI_ENABLED.load(std::sync::atomic::Ordering::SeqCst)
 }
 
+/// Обходы известных проблем WebKitGTK. Вызывается до создания окон и потоков;
+/// переменные, уже заданные пользователем, не трогаются — так любой обход можно отключить
+#[cfg(target_os = "linux")]
+fn linux_env_defaults() {
+    /* Отметка PLAYLY_SET_* — переменную поставил Playly: программам, которые он запускает, её не передаём
+       (system::host_command) */
+    let set_default = |key: &str, value: &str| {
+        if std::env::var_os(key).is_none() {
+            std::env::set_var(key, value);
+            std::env::set_var(format!("PLAYLY_SET_{key}"), "1");
+        }
+    };
+    /* С новым DMA-BUF-рендером WebKitGTK на видеокартах NVIDIA и части Wayland-сессий окно остаётся пустым */
+    set_default("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    /* Wayland не даёт приложению ставить окна в нужное место и держать их поверх остальных,
+       а мини-плеер на этом построен — запускаемся через XWayland (GDK_BACKEND=wayland вернёт Wayland).
+       Без XWayland (нет DISPLAY) остаёмся на Wayland: иначе GTK не запустится вовсе */
+    if std::env::var_os("WAYLAND_DISPLAY").is_some() && std::env::var_os("DISPLAY").is_some() {
+        set_default("GDK_BACKEND", "x11");
+    }
+}
+
 fn main() {
+    #[cfg(target_os = "linux")]
+    linux_env_defaults();
+
     /* --install / --uninstall / /UPDATE (переход со старого установщика) — без окна Playly */
     if install::handle_cli() {
         return;
@@ -1392,9 +1563,9 @@ fn main() {
     /* Должен быть первым: повторный запуск не открывает вторую копию, а показывает уже работающую */
     #[cfg(desktop)]
     let builder = builder
-        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             reveal_main_window(app);
-            if let Some(p) = pack::pack_arg(&args) {
+            if let Some(p) = pack::pack_arg_in(&args, Some(std::path::Path::new(&cwd))) {
                 let _ = app.emit("pack-open", p);
             }
         }))
@@ -1416,6 +1587,8 @@ fn main() {
         .manage(system::NoticeState::default())
         .setup(|app| {
             wipe_webview_cache_if_requested(app.handle());
+            /* Медиаклавиши и плеер в панели Linux (MPRIS); на других системах ничего не делает */
+            mpris::init(app.handle());
             if is_portable() {
                 cleanup_portable_update();
             }
@@ -1456,6 +1629,11 @@ fn main() {
                 window.on_window_event(move |event| {
                     if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                         api.prevent_close();
+                        /* Иконки трея нет (Linux без StatusNotifierWatcher) — спрятанное окно не вернуть: сворачиваем */
+                        if !tray_present() {
+                            let _ = w.minimize();
+                            return;
+                        }
                         let _ = w.hide();
                         /* Главное окно само решит, показывать ли «Playly продолжает работать в трее» */
                         let _ = w.emit_to("main", "playly://hidden-to-tray", ());
@@ -1472,6 +1650,8 @@ fn main() {
                 if !cfg!(target_os = "linux") {
                     tray_menu_window(&handle);
                 }
+                /* Заранее узнаём, есть ли трей: крестик спрашивает это в главном потоке */
+                tray_present();
             });
 
             Ok(())
@@ -1536,7 +1716,9 @@ fn main() {
             quit_app,
             set_tray_labels,
             tray_menu_action,
-            mini_enabled
+            mini_enabled,
+            tray_available,
+            mpris::mpris_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1,13 +1,44 @@
 use std::{
     fs,
     io::{BufRead, BufReader},
-    process::{Command, Stdio},
+    path::PathBuf,
+    process::Stdio,
     sync::atomic::{AtomicU64, Ordering},
     time::{Duration, Instant},
 };
 use tauri::Manager;
 
 static GENERATION: AtomicU64 = AtomicU64::new(0);
+
+/// Куда ffmpeg пишет WAV. В Linux /tmp часто в оперативной памяти, а WAV длинной записи — сотни МБ:
+/// пишем в кэш приложения (~/.cache/…/decoded). Окно читает файл через плагин fs, а по умолчанию
+/// в Linux он не пускает в скрытые папки (.cache) — открываем ему именно эту папку.
+/// В Windows — как раньше, во временной папке
+fn decode_dir(app: &tauri::AppHandle) -> PathBuf {
+    #[cfg(target_os = "linux")]
+    if let Ok(cache) = app.path().app_cache_dir() {
+        let dir = cache.join("decoded");
+        if fs::create_dir_all(&dir).is_ok() {
+            use tauri_plugin_fs::FsExt;
+            if let Some(scope) = app.try_fs_scope() {
+                let _ = scope.allow_directory(&dir, false);
+            }
+            /* Остатки после аварийного выхода других запусков: окно удаляет файл сразу после чтения */
+            let own = format!("playly-decoded-{}-", std::process::id());
+            for entry in fs::read_dir(&dir).into_iter().flatten().flatten() {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                if name.starts_with("playly-decoded-") && !name.starts_with(&own) {
+                    let _ = fs::remove_file(entry.path());
+                }
+            }
+            return dir;
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = app;
+    std::env::temp_dir()
+}
 #[tauri::command]
 pub fn cancel_media_decode() {
     GENERATION.fetch_add(1, Ordering::SeqCst);
@@ -24,7 +55,7 @@ pub async fn decode_media_audio(app: tauri::AppHandle, path: String) -> Result<S
         if !source.is_file() {
             return Err("Аудиофайл недоступен".into());
         }
-        let destination = std::env::temp_dir().join(format!(
+        let destination = decode_dir(&app).join(format!(
             "playly-decoded-{}-{}.wav",
             std::process::id(),
             std::time::SystemTime::now()
@@ -40,10 +71,11 @@ pub async fn decode_media_audio(app: tauri::AppHandle, path: String) -> Result<S
             .join("playly")
             .join("tools")
             .join(&filename);
-        let mut command = Command::new(if local.is_file() {
+        /* host_command: в AppImage ffmpeg из системы не должен получить пути к библиотекам образа */
+        let mut command = crate::system::host_command(if local.is_file() {
             local
         } else {
-            std::path::PathBuf::from(filename)
+            PathBuf::from(filename)
         });
         command
             .args([

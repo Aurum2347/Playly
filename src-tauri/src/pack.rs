@@ -99,7 +99,7 @@ fn sanitize(text: &str) -> String {
         .collect();
     let clean = clean.trim().trim_matches(|c| c == '.' || c == ' ').to_string();
     let cut: String = clean.chars().take(MAX_NAME).collect();
-    let cut = cut.trim_end_matches(|c| c == '.' || c == ' ').to_string();
+    let cut = cut.trim_end_matches(['.', ' ']).to_string();
     if cut.is_empty() { "_".into() } else { cut }
 }
 
@@ -357,7 +357,9 @@ pub async fn pack_import(app: tauri::AppHandle, path: String, dir: String, paths
                 if let Ok(mut f) = zip.by_name(lp) {
                     let mut text = String::new();
                     if f.by_ref().take(1024 * 1024).read_to_string(&mut text).is_ok() && !text.trim().is_empty() {
-                        let _ = fs::write(target.with_extension("lrc"), text);
+                        /* Регистр не важен: оставшийся от удалённого трека Song.LRC перезаписываем, а не дублируем */
+                        let lrc = crate::storage::find_sidecar(&target, "lrc").unwrap_or_else(|| target.with_extension("lrc"));
+                        let _ = fs::write(lrc, text);
                     }
                 }
             }
@@ -375,18 +377,66 @@ pub async fn pack_remove_files(paths: Vec<String>) -> usize {
     let mut n = 0;
     for p in paths {
         let path = PathBuf::from(&p);
-        let lrc = path.with_extension("lrc");
+        let lrc = crate::storage::find_sidecar(&path, "lrc");
         if fs::remove_file(&path).is_ok() {
             n += 1;
         }
-        let _ = fs::remove_file(lrc);
+        if let Some(lrc) = lrc {
+            let _ = fs::remove_file(lrc);
+        }
     }
     n
 }
 
-/// Путь к .playly среди аргументов запуска (двойной клик по файлу).
+/// Путь к .playly среди аргументов запуска (двойной клик по файлу); относительный — от текущей папки процесса
 pub fn pack_arg(args: &[String]) -> Option<String> {
-    args.iter().skip(1).find(|a| a.to_lowercase().ends_with(".playly") && Path::new(a).is_file()).cloned()
+    pack_arg_in(args, None)
+}
+
+/// То же для второго экземпляра: относительный путь считается от cwd, в котором его запустили.
+/// Файловые менеджеры Linux могут передать file:// URI, из терминала приходит относительный путь
+pub fn pack_arg_in(args: &[String], cwd: Option<&Path>) -> Option<String> {
+    args.iter().skip(1).find_map(|a| {
+        let path = arg_path(a, cwd)?;
+        let is_pack = path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("playly"));
+        (is_pack && path.is_file()).then(|| path.to_string_lossy().into_owned())
+    })
+}
+
+/// Аргумент запуска как абсолютный путь: file:// URI раскодируется, относительный путь — от cwd
+fn arg_path(arg: &str, cwd: Option<&Path>) -> Option<PathBuf> {
+    let path = match arg.get(..7).filter(|s| s.eq_ignore_ascii_case("file://")) {
+        Some(_) => {
+            let rest = &arg[7..];
+            /* file:///home/… или file://localhost/home/…; чужой хост не поддерживаем */
+            let rest = match rest.find('/') {
+                Some(0) => rest,
+                Some(i) if rest[..i].eq_ignore_ascii_case("localhost") => &rest[i..],
+                _ => return None,
+            };
+            let rest = rest.split(['?', '#']).next().unwrap_or(rest);
+            let decoded = urlencoding::decode(rest).ok()?.into_owned();
+            /* file:///C:/Music/x.playly → C:/Music/x.playly */
+            #[cfg(windows)]
+            let decoded = match decoded.as_bytes() {
+                [b'/', d, b':', ..] if d.is_ascii_alphabetic() => decoded[1..].to_string(),
+                _ => decoded,
+            };
+            PathBuf::from(decoded)
+        }
+        None => PathBuf::from(arg),
+    };
+    if path.as_os_str().is_empty() {
+        return None;
+    }
+    if path.is_absolute() {
+        return Some(path);
+    }
+    let base = match cwd.filter(|c| !c.as_os_str().is_empty()) {
+        Some(c) => c.to_path_buf(),
+        None => std::env::current_dir().ok()?,
+    };
+    Some(base.join(path))
 }
 
 static LAUNCH_TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -398,4 +448,40 @@ pub fn pack_launch_file() -> Option<String> {
         return None;
     }
     pack_arg(&std::env::args().collect::<Vec<_>>())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn launch_argument_accepts_uri_and_relative_path() {
+        let dir = std::env::temp_dir().join(format!("playly-packarg-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("Мой пак #1.PLAYLY");
+        fs::write(&file, b"PK").unwrap();
+        let args = |a: &str| vec!["playly".to_string(), a.to_string()];
+        let expected = Some(file.to_string_lossy().into_owned());
+        /* Относительный путь — от папки второго экземпляра */
+        assert_eq!(pack_arg_in(&args("Мой пак #1.PLAYLY"), Some(&dir)), expected);
+        assert_eq!(pack_arg_in(&args(&file.to_string_lossy()), Some(Path::new("/nowhere"))), expected);
+        let encoded: String = file
+            .to_string_lossy()
+            .replace('\\', "/")
+            .split('/')
+            .map(|part| urlencoding::encode(part).into_owned())
+            .collect::<Vec<_>>()
+            .join("/")
+            /* Буква диска в URI остаётся как есть: C: */
+            .replace("%3A", ":");
+        let uri = if encoded.starts_with('/') { format!("file://{encoded}") } else { format!("file:///{encoded}") };
+        let found = pack_arg_in(&args(&uri), None).map(PathBuf::from);
+        assert_eq!(found.map(|p| p.canonicalize().unwrap()), Some(file.canonicalize().unwrap()));
+        let localhost = uri.replacen("file://", "file://localhost", 1);
+        assert!(pack_arg_in(&args(&localhost), None).is_some());
+        assert_eq!(pack_arg_in(&args("file://server/share/x.playly"), None), None);
+        assert_eq!(pack_arg_in(&args("missing.playly"), Some(&dir)), None);
+        assert_eq!(pack_arg_in(&args("notes.txt"), Some(&dir)), None);
+        fs::remove_dir_all(dir).unwrap();
+    }
 }

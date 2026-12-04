@@ -47,3 +47,7 @@ tauri-plugin-updater = "2"
 # Установка без установщика (src/install.rs): записи в реестре — «Приложения», привязка .playly
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
+
+# MPRIS (src/mpris.rs): «Сейчас играет» и медиаклавиши на Linux. zbus уже есть в сборке (single-instance)
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = "5.9"
