@@ -45,3 +45,6 @@ CLAUDE.md
 # Пакет для Microsoft Store (npm run msix)
 release-store/
 src-tauri/target-store/
+
+# Python (тесты Linux-пакетов)
+__pycache__/

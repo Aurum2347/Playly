@@ -1,0 +1,57 @@
+{
+  "_comment": "Таблица дистрибутивов для scripts/test-linux.mjs. family задаёт пакетный менеджер (команды — в runner.py: FAMILIES). tools — только инструменты теста (без зависимостей Playly), webdriver — пакет с WebKitWebDriver (в Fedora, Arch и openSUSE он есть только у WebKitGTK 6.0 — та же версия WebKit, протокол тот же): ставится уже ПОСЛЕ проверки зависимостей пакета. tested — проверено ли сочетание целиком. appimageBase — «база рабочего стола» перед запуском AppImage: GTK3 и Mesa, которых linuxdeploy в образ не кладёт.",
+  "ubuntu-22.04": {
+    "image": "ubuntu:22.04",
+    "family": "apt",
+    "pkgs": ["deb", "appimage"],
+    "tools": ["sudo", "ca-certificates", "procps", "file", "xvfb", "xauth", "dbus", "pulseaudio", "pulseaudio-utils", "xdotool", "x11-utils", "playerctl", "python3", "python3-gi", "gir1.2-glib-2.0", "fontconfig"],
+    "webdriver": ["webkit2gtk-driver"],
+    "tested": true,
+    "appimageBase": ["libgtk-3-0", "libegl1", "libgbm1"]
+  },
+  "ubuntu-24.04": {
+    "image": "ubuntu:24.04",
+    "family": "apt",
+    "pkgs": ["deb", "appimage"],
+    "tools": ["sudo", "ca-certificates", "procps", "file", "xvfb", "xauth", "dbus", "pulseaudio", "pulseaudio-utils", "xdotool", "x11-utils", "playerctl", "python3", "python3-gi", "gir1.2-glib-2.0", "fontconfig"],
+    "webdriver": ["webkit2gtk-driver"],
+    "tested": false,
+    "appimageBase": ["libgtk-3-0t64", "libegl1", "libgbm1"]
+  },
+  "debian-12": {
+    "image": "debian:12",
+    "family": "apt",
+    "pkgs": ["deb", "appimage"],
+    "tools": ["sudo", "ca-certificates", "procps", "file", "xvfb", "xauth", "dbus", "pulseaudio", "pulseaudio-utils", "xdotool", "x11-utils", "playerctl", "python3", "python3-gi", "gir1.2-glib-2.0", "fontconfig"],
+    "webdriver": ["webkit2gtk-driver"],
+    "tested": false,
+    "appimageBase": ["libgtk-3-0", "libegl1", "libgbm1"]
+  },
+  "fedora-latest": {
+    "image": "fedora:latest",
+    "family": "dnf",
+    "pkgs": ["rpm", "appimage"],
+    "tools": ["sudo", "procps-ng", "file", "xorg-x11-server-Xvfb", "xauth", "dbus-daemon", "dbus-tools", "pulseaudio", "pulseaudio-utils", "xdotool", "xwininfo", "playerctl", "python3", "python3-gobject-base", "fontconfig", "findutils"],
+    "webdriver": ["webkitgtk6.0"],
+    "tested": false,
+    "appimageBase": ["gtk3", "mesa-libEGL", "mesa-libgbm"]
+  },
+  "opensuse-tumbleweed": {
+    "image": "opensuse/tumbleweed",
+    "family": "zypper",
+    "pkgs": ["rpm", "appimage"],
+    "tools": ["sudo", "procps", "file", "xvfb-run", "xauth", "dbus-1", "pulseaudio", "pulseaudio-utils", "xdotool", "xwininfo", "playerctl", "python3", "python3-gobject", "typelib-1_0-Gio-2_0", "fontconfig", "findutils", "gzip", "tar", "dbus-1-daemon"],
+    "webdriver": ["webkitgtk4-minibrowser"],
+    "tested": false,
+    "appimageBase": ["libgtk-3-0", "Mesa-libEGL1", "libgbm1"]
+  },
+  "archlinux": {
+    "image": "archlinux:latest",
+    "family": "pacman",
+    "pkgs": ["appimage"],
+    "tools": ["sudo", "procps-ng", "file", "xorg-server-xvfb", "xorg-xauth", "dbus", "pulseaudio", "xdotool", "xorg-xwininfo", "playerctl", "python", "python-gobject", "fontconfig", "findutils"],
+    "webdriver": ["webkitgtk-6.0"],
+    "tested": false,
+    "appimageBase": ["gtk3", "mesa"]
+  }
+}
