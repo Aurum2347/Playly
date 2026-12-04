@@ -50,11 +50,16 @@ const build = checkOnly
       /* Том target живёт между сборками: старые пакеты из bundle/ не должны попасть в release-linux/ */
       'rm -rf /build/src-tauri/target/release/bundle',
       'cd /build && npm ci --no-audit --no-fund',
+      /* AppImage без своей libwayland-client: старая из Ubuntu 22.04 со свежей Mesa хоста (Fedora, openSUSE, Arch)
+       * роняет WebKitWebProcess — "Could not create default EGL display: EGL_BAD_PARAMETER", окно пустое.
+       * libwayland-client есть в любой системе с GTK3, берём системную. */
+      'export LINUXDEPLOY_EXCLUDED_LIBRARIES="libwayland-client.so*"',
       /* Ключ подписи есть — собираем и файлы для автообновления AppImage (.sig) */
       signed
         ? `npx tauri build --config '{"bundle":{"createUpdaterArtifacts":true}}'`
         : 'npx tauri build',
       'B=/build/src-tauri/target/release/bundle',
+      'if find $B/appimage -path "*AppDir*" -name "libwayland-client.so*" | grep -q .; then echo "AppImage несёт libwayland-client" >&2; exit 1; fi',
       'cp $B/appimage/*.AppImage $B/deb/*.deb $B/rpm/*.rpm /out/',
       'if ls $B/appimage/*.AppImage.sig >/dev/null 2>&1; then cp $B/appimage/*.AppImage.sig /out/; fi',
       'chmod +x /out/*.AppImage',
