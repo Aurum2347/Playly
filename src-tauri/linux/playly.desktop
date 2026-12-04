@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name={{name}}
+GenericName=Music Player
+GenericName[ru]=Музыкальный плеер
+Comment={{comment}}
+Comment[ru]=Офлайн-плеер для своей музыкальной библиотеки
+Exec={{exec}} %F
+TryExec={{exec}}
+Icon={{icon}}
+StartupWMClass={{exec}}
+Terminal=false
+StartupNotify=true
+Categories={{categories}}
+Keywords=music;player;audio;playlist;mp3;flac;
+Keywords[ru]=музыка;плеер;аудио;плейлист;
+MimeType={{mime_type}};

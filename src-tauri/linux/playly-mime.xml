@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Тип файла .playly (пакет треков Playly): без него система не знает, чем открывать такие файлы -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-playly-pack">
+    <comment>Playly track pack</comment>
+    <comment xml:lang="ru">Пакет треков Playly</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.playly" weight="80"/>
+  </mime-type>
+</mime-info>

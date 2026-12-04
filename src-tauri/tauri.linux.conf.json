@@ -1,0 +1,64 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "mainBinaryName": "playly",
+  "bundle": {
+    "targets": [
+      "deb",
+      "rpm",
+      "appimage"
+    ],
+    "icon": [
+      "icons/linux/16x16.png",
+      "icons/linux/24x24.png",
+      "icons/linux/32x32.png",
+      "icons/linux/48x48.png",
+      "icons/linux/64x64.png",
+      "icons/linux/128x128.png",
+      "icons/linux/256x256.png",
+      "icons/linux/512x512.png"
+    ],
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      },
+      "deb": {
+        "section": "sound",
+        "depends": [
+          "libayatana-appindicator3-1",
+          "gstreamer1.0-plugins-base",
+          "gstreamer1.0-plugins-good",
+          "gstreamer1.0-libav",
+          "gstreamer1.0-pulseaudio | gstreamer1.0-pipewire | gstreamer1.0-alsa"
+        ],
+        "recommends": [
+          "gstreamer1.0-plugins-bad",
+          "fonts-noto-cjk",
+          "fonts-noto-color-emoji",
+          "ffmpeg"
+        ],
+        "desktopTemplate": "linux/playly.desktop",
+        "files": {
+          "/usr/share/mime/packages/playly.xml": "linux/playly-mime.xml"
+        }
+      },
+      "rpm": {
+        "depends": [
+          "libayatana-appindicator-gtk3",
+          "gstreamer1-plugins-base",
+          "gstreamer1-plugins-good",
+          "gstreamer1-plugin-libav"
+        ],
+        "recommends": [
+          "gstreamer1-plugins-bad-free",
+          "google-noto-sans-cjk-fonts",
+          "google-noto-color-emoji-fonts",
+          "ffmpeg-free"
+        ],
+        "desktopTemplate": "linux/playly.desktop",
+        "files": {
+          "/usr/share/mime/packages/playly.xml": "linux/playly-mime.xml"
+        }
+      }
+    }
+  }
+}

@@ -11,9 +11,17 @@
     "tauri": "tauri",
     "release": "node scripts/release.mjs",
     "msix": "node scripts/msix.mjs",
-    "test": "node scripts/test.mjs"
+    "test": "node scripts/test.mjs",
+    "build:linux": "node scripts/build-linux.mjs",
+    "test:linux": "node scripts/test-linux.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/noto-sans-arabic": "^5.3.0",
+    "@fontsource-variable/noto-sans-armenian": "^5.3.0",
+    "@fontsource-variable/noto-sans-devanagari": "^5.3.0",
+    "@fontsource-variable/noto-sans-georgian": "^5.3.0",
+    "@fontsource-variable/noto-sans-hebrew": "^5.3.0",
+    "@fontsource-variable/noto-sans-thai": "^5.3.0",
     "@fontsource/inter": "^5.3.0",
     "@fontsource/noto-color-emoji": "^5.3.0",
     "@tauri-apps/api": "^2.11.1",
@@ -44,9 +52,14 @@
     "eslint-plugin-react-refresh": "^0.5.3",
     "globals": "^17.7.0",
     "postcss": "^8.5.25",
+    "subset-font": "^2.10.0",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.65.0",
     "vite": "^8.2.0"
-  }
+  },
+  "browserslist": [
+    "chrome >= 109",
+    "safari >= 15.4"
+  ]
 }
