@@ -562,7 +562,9 @@ img {
   font-family: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif;
   font-style: normal;
 }
+/* Windows — Segoe UI, как раньше; на Linux его нет — тогда вшитый Inter, а для арабского, иврита, хинди,
+   тайского, грузинского и армянского — вшитые Noto (--noto-scripts, i18n/langFonts.css) */
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
-    'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', Roboto, 'Helvetica Neue', Arial,
+    var(--noto-scripts), var(--emoji-fonts), sans-serif;
 }
