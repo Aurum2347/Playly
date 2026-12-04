@@ -43,16 +43,16 @@
       },
       "rpm": {
         "depends": [
-          "libayatana-appindicator-gtk3",
-          "gstreamer1-plugins-base",
-          "gstreamer1-plugins-good",
-          "gstreamer1-plugin-libav"
+          "(libayatana-appindicator-gtk3 or libayatana-appindicator3-1)",
+          "(gstreamer1-plugins-base or gstreamer-plugins-base)",
+          "(gstreamer1-plugins-good or gstreamer-plugins-good)",
+          "(gstreamer1-plugin-libav or gstreamer-plugins-libav)"
         ],
         "recommends": [
-          "gstreamer1-plugins-bad-free",
-          "google-noto-sans-cjk-fonts",
-          "google-noto-color-emoji-fonts",
-          "ffmpeg-free"
+          "(gstreamer1-plugins-bad-free or gstreamer-plugins-bad)",
+          "(google-noto-sans-cjk-fonts or noto-sans-cjk-fonts)",
+          "(google-noto-color-emoji-fonts or noto-coloremoji-fonts)",
+          "(ffmpeg-free or ffmpeg)"
         ],
         "desktopTemplate": "linux/playly.desktop",
         "files": {
