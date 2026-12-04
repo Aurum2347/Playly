@@ -94,8 +94,8 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding-right: 4px;
-  margin-right: -4px;
+  padding-inline-end: 4px;
+  margin-inline-end: -4px;
 }
 
 .history-list::-webkit-scrollbar { width: 6px; }
@@ -145,7 +145,7 @@
   grid-template-columns: 52px 42px minmax(0, 1.4fr) minmax(0, 1fr) 56px;
   align-items: center;
   gap: 14px;
-  padding: 7px 12px 7px 6px;
+  padding-block: 7px; padding-inline: 6px 12px;
   border-radius: 11px;
   cursor: pointer;
   transition: background 0.14s ease;
@@ -162,7 +162,7 @@
 .history-row.is-current::before {
   content: "";
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 10px;
   bottom: 10px;
   width: 3px;
@@ -249,7 +249,7 @@
   font-size: 12px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  text-align: end;
 }
 
 /* Пусто / ничего не найдено */

@@ -73,13 +73,22 @@ export function usePresence(open: boolean, ms = 150) {
 
 const MENU_PADDING = 8
 
+/** Левый край простого меню у курсора шириной w: справа налево оно уходит влево от курсора */
+export function menuLeftAt(clientX: number, w: number) {
+  return document.documentElement.dir === 'rtl' ? Math.max(0, clientX - w) : Math.min(clientX, window.innerWidth - w)
+}
+
 export function computeMenuPosition(clientX: number, clientY: number, w: number, h: number) {
   const vw = window.innerWidth
   const vh = window.innerHeight
   let x = clientX + MENU_PADDING
   let y = clientY + MENU_PADDING
 
-  if (vw - clientX < w + MENU_PADDING) {
+  if (document.documentElement.dir === 'rtl') {
+    /* Справа налево меню открывается влево от курсора, а если не влезает — вправо */
+    x = clientX - w - MENU_PADDING
+    if (x < MENU_PADDING) x = vw - clientX >= w + MENU_PADDING ? clientX + MENU_PADDING : MENU_PADDING
+  } else if (vw - clientX < w + MENU_PADDING) {
     x = clientX >= w + MENU_PADDING ? clientX - w - MENU_PADDING : vw - w - MENU_PADDING
   }
 

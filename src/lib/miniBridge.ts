@@ -32,6 +32,8 @@ export interface MiniState {
   shuffle: boolean
   repeat: 'off' | 'all' | 'one'
   lang: string
+  /* Режим экономии ресурсов: мини-плеер сразу убирает анимации */
+  powerSave?: boolean
 }
 
 export type MiniCommand =

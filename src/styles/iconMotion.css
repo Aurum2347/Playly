@@ -3,6 +3,8 @@
  *   --ic-hover  — один раз при наведении (или фокусе с клавиатуры) на кнопку или саму иконку;
  *   --ic-on / --ic-off — при смене состояния (data-ic-on: лайк, перемешивание, повтор, стример…);
  *   смена рисунка (data-ic: play → pause, громкость → без звука) — общий «ic-swap».
+ *   --ic-tap — при нажатии на кнопку (data-ic-pop='tap'); по умолчанию то же, что --ic-hover,
+ *   у частых кнопок (плей, след./пред., лайк, перемешивание, повтор, шестерёнка…) — своё.
  * Состояние data-ic-pop ставит lib/iconMotion.ts только при настоящей смене, поэтому при открытии
  * списка ничего не «пульсирует».
  * Анимации меняют только rotate / translate / scale / opacity, раскладку не трогают и складываются
@@ -24,6 +26,9 @@ svg[data-ic] {
   --ic-t: var(--ic-dur);
   --ic-on: ic-pop;
   --ic-off: ic-pop-off;
+  /* Нажатие (data-ic-pop='tap'): по умолчанию — то же движение, что при наведении */
+  --ic-tap: var(--ic-hover);
+  --ic-t-tap: var(--ic-t);
 }
 
 /* ===== Какая иконка как двигается ===== */
@@ -36,8 +41,10 @@ svg:is([data-ic='close'], [data-ic='plus'], [data-ic='gear'], [data-ic='ban']) {
 svg:is([data-ic='sun'], [data-ic='nav-appearance']) { --ic-hover: ic-turn45; --ic-t: var(--ic-slow); }
 svg:is([data-ic='refresh'], [data-ic='rotate']) { --ic-hover: ic-spin; --ic-t: var(--ic-slow); }
 svg[data-ic='reset'] { --ic-hover: ic-spin-back; --ic-t: var(--ic-slow); }
-svg[data-ic='repeat'] { --ic-hover: ic-half; --ic-t: var(--ic-slow); --ic-on: ic-half; --ic-off: ic-half; }
-svg[data-ic='shuffle'] { --ic-hover: ic-shuffle; --ic-t: var(--ic-slow); --ic-on: ic-shuffle; --ic-off: ic-shuffle; }
+svg[data-ic='repeat'] { --ic-hover: ic-half; --ic-t: var(--ic-slow); --ic-on: ic-repeat-on; --ic-off: ic-repeat-off; --ic-tap: ic-repeat-on; }
+svg[data-ic='repeat'][data-ic-on='one'] { --ic-on: ic-repeat-one; }
+/* У перемешивания двигаются сами стрелки (правила частей ниже), у иконки целиком — ничего */
+svg[data-ic='shuffle'] { --ic-hover: none; --ic-on: none; --ic-off: none; --ic-tap: none; }
 svg:is([data-ic='search'], [data-ic='edit'], [data-ic='pencil'], [data-ic='info'], [data-ic='help'], [data-ic='mic'], [data-ic='pin'], [data-ic='link'], [data-ic='lock'], [data-ic='nav-about'], [data-ic='volume-x'], [data-ic='gauge']) { --ic-hover: ic-wiggle; --ic-t: var(--ic-slow); }
 svg:is([data-ic='warning'], [data-ic='alert']) { --ic-hover: ic-shake; --ic-t: var(--ic-slow); }
 svg:is([data-ic='folder'], [data-ic='folder-plus'], [data-ic='image'], [data-ic='copy'], [data-ic='clipboard'], [data-ic='home'], [data-ic='calendar'], [data-ic='video'], [data-ic='miniplayer'], [data-ic='window'], [data-ic='check-square'], [data-ic='list'], [data-ic='sort-asc'], [data-ic='sort-desc'], [data-ic='bookmark'], [data-ic='nav-library'], [data-ic='chart']) { --ic-hover: ic-lift; }
@@ -53,6 +60,32 @@ svg[data-ic='heart'] { --ic-on: ic-beat; --ic-t-on: var(--ic-slow); }
 svg:is([data-ic='more-v'], [data-ic='more-h'], [data-ic='dots'], [data-ic='volume'], [data-ic='sliders'], [data-ic='equalizer'], [data-ic='clock'], [data-ic='history'], [data-ic='timer']) { --ic-hover: none; }
 /* Уже крутится сама по себе (диск в профиле) — не перебиваем */
 svg[data-ic='disc'] { --ic-hover: none; }
+
+/* ===== Нажатие: у частых кнопок своё, более заметное движение ===== */
+svg[data-ic='next'] { --ic-tap: ic-skip-r; --ic-t-tap: var(--ic-slow); }
+svg[data-ic='prev'] { --ic-tap: ic-skip-l; --ic-t-tap: var(--ic-slow); }
+svg:is([data-ic='play'], [data-ic='pause']) { --ic-tap: ic-press; }
+svg[data-ic='heart'] { --ic-tap: ic-beat; --ic-t-tap: var(--ic-slow); }
+svg[data-ic='gear'] { --ic-tap: ic-gear; --ic-t-tap: var(--ic-slow); }
+svg[data-ic='plus'] { --ic-tap: ic-add; --ic-t-tap: var(--ic-slow); }
+svg[data-ic='close'] { --ic-tap: ic-add; --ic-t-tap: var(--ic-slow); }
+svg[data-ic='trash'] { --ic-tap: ic-trash; --ic-t-tap: var(--ic-slow); }
+svg[data-ic='share'] { --ic-tap: ic-launch; --ic-t-tap: var(--ic-slow); }
+svg:is([data-ic='miniplayer'], [data-ic='window']) { --ic-tap: ic-shrink-pop; --ic-t-tap: var(--ic-slow); }
+svg:is([data-ic='queue-add'], [data-ic='list']) { --ic-tap: ic-drop-in; --ic-t-tap: var(--ic-slow); }
+svg:is([data-ic='lyrics'], [data-ic='note']) { --ic-tap: ic-sing; --ic-t-tap: var(--ic-slow); }
+svg[data-ic='volume-x'] { --ic-tap: ic-shake; --ic-t-tap: var(--ic-slow); }
+svg[data-ic='volume'] { --ic-tap: ic-press; }
+svg:is([data-ic='search'], [data-ic='edit'], [data-ic='pencil']) { --ic-t-tap: var(--ic-slow); }
+svg:is([data-ic='copy'], [data-ic='clipboard']) { --ic-tap: ic-press; }
+
+/* Части перемешивания: 1–2 — стрелка «вверх» (наконечник + линия), 3–5 — стрелка «вниз».
+   Обе зеркалятся относительно центра рисунка; при scale: 1 -1 рисунок совпадает с исходным */
+svg[data-ic='shuffle'] > *,
+svg[data-ic='repeat'] > * {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+}
 
 /* Стрелки часов вращаются вокруг центра рисунка */
 svg:is([data-ic='clock'], [data-ic='history'], [data-ic='timer']) > :is(polyline, path:last-of-type) {
@@ -83,27 +116,33 @@ svg[data-ic='volume'] > path {
 
   /* Части иконок: точки «⋮/⋯», волны громкости, ползунки, кубик, стрелки часов */
   html:not(.power-save) :is(button, a, label, [role='button'], [role='menuitem'], [role='option'], [role='tab']):not(:disabled):is(:hover, :focus-visible) svg:is([data-ic='more-v'], [data-ic='more-h'], [data-ic='dots']) > circle,
-  html:not(.power-save) svg:is([data-ic='more-v'], [data-ic='more-h'], [data-ic='dots']):hover > circle {
+  html:not(.power-save) svg:is([data-ic='more-v'], [data-ic='more-h'], [data-ic='dots']):hover > circle,
+  html:not(.power-save) svg:is([data-ic='more-v'], [data-ic='more-h'], [data-ic='dots'])[data-ic-pop='tap'] > circle {
     animation: ic-hop var(--ic-dur) var(--ic-spring) var(--ic-d) backwards;
   }
   html:not(.power-save) :is(button, a, label, [role='button'], [role='menuitem'], [role='option'], [role='tab']):not(:disabled):is(:hover, :focus-visible) svg[data-ic='volume'] > path,
-  html:not(.power-save) svg[data-ic='volume']:hover > path {
+  html:not(.power-save) svg[data-ic='volume']:hover > path,
+  html:not(.power-save) svg[data-ic='volume'][data-ic-pop='tap'] > path {
     animation: ic-wave var(--ic-slow) var(--ic-ease) var(--ic-d) backwards;
   }
   html:not(.power-save) :is(button, a, label, [role='button'], [role='menuitem'], [role='option'], [role='tab']):not(:disabled):is(:hover, :focus-visible) svg:is([data-ic='sliders'], [data-ic='equalizer']) > :is(circle, line:nth-child(2n)),
-  html:not(.power-save) svg:is([data-ic='sliders'], [data-ic='equalizer']):hover > :is(circle, line:nth-child(2n)) {
+  html:not(.power-save) svg:is([data-ic='sliders'], [data-ic='equalizer']):hover > :is(circle, line:nth-child(2n)),
+  html:not(.power-save) svg:is([data-ic='sliders'], [data-ic='equalizer'])[data-ic-pop='tap'] > :is(circle, line:nth-child(2n)) {
     animation: ic-slide var(--ic-slow) var(--ic-spring) var(--ic-d) backwards;
   }
   html:not(.power-save) :is(button, a, label, [role='button'], [role='menuitem'], [role='option'], [role='tab']):not(:disabled):is(:hover, :focus-visible) svg[data-ic='dice'] > circle,
-  html:not(.power-save) svg[data-ic='dice']:hover > circle {
+  html:not(.power-save) svg[data-ic='dice']:hover > circle,
+  html:not(.power-save) svg[data-ic='dice'][data-ic-pop='tap'] > circle {
     animation: ic-blink var(--ic-slow) var(--ic-ease) var(--ic-d) backwards;
   }
   html:not(.power-save) :is(button, a, label, [role='button'], [role='menuitem'], [role='option'], [role='tab']):not(:disabled):is(:hover, :focus-visible) svg:is([data-ic='clock'], [data-ic='timer']) > :is(polyline, path:last-of-type),
-  html:not(.power-save) svg:is([data-ic='clock'], [data-ic='timer']):hover > :is(polyline, path:last-of-type) {
+  html:not(.power-save) svg:is([data-ic='clock'], [data-ic='timer']):hover > :is(polyline, path:last-of-type),
+  html:not(.power-save) svg:is([data-ic='clock'], [data-ic='timer'])[data-ic-pop='tap'] > :is(polyline, path:last-of-type) {
     animation: ic-spin var(--ic-slow) var(--ic-ease);
   }
   html:not(.power-save) :is(button, a, label, [role='button'], [role='menuitem'], [role='option'], [role='tab']):not(:disabled):is(:hover, :focus-visible) svg[data-ic='history'] > :is(polyline, path:last-of-type),
-  html:not(.power-save) svg[data-ic='history']:hover > :is(polyline, path:last-of-type) {
+  html:not(.power-save) svg[data-ic='history']:hover > :is(polyline, path:last-of-type),
+  html:not(.power-save) svg[data-ic='history'][data-ic-pop='tap'] > :is(polyline, path:last-of-type) {
     animation: ic-spin-back var(--ic-slow) var(--ic-ease);
   }
   svg[data-ic] > :nth-child(2) { --ic-d: 50ms; }
@@ -117,6 +156,43 @@ svg[data-ic='volume'] > path {
   html:not(.power-save) svg[data-ic][data-ic-pop='on'] { animation: var(--ic-on) var(--ic-t-on, var(--ic-slow)) var(--ic-spring); }
   html:not(.power-save) svg[data-ic][data-ic-pop='off'] { animation: var(--ic-off) var(--ic-slow) var(--ic-spring); }
   html:not(.power-save) svg[data-ic][data-ic-pop='swap'] { animation: ic-swap var(--ic-dur) var(--ic-spring); }
+  html:not(.power-save) svg[data-ic][data-ic-pop='tap'] { animation: var(--ic-tap) var(--ic-t-tap) var(--ic-spring); }
+
+  /* Перемешивание. Наведение: наконечники чуть выдвигаются вперёд */
+  html:not(.power-save) :is(button, a, label, [role='button'], [role='menuitem'], [role='option'], [role='tab']):not(:disabled):is(:hover, :focus-visible) svg[data-ic='shuffle']:not([data-ic-pop]) > :nth-child(1),
+  html:not(.power-save) svg[data-ic='shuffle']:hover:not([data-ic-pop]) > :nth-child(1) {
+    animation: ic-head-ur var(--ic-dur) var(--ic-spring);
+  }
+  html:not(.power-save) :is(button, a, label, [role='button'], [role='menuitem'], [role='option'], [role='tab']):not(:disabled):is(:hover, :focus-visible) svg[data-ic='shuffle']:not([data-ic-pop]) > :nth-child(3),
+  html:not(.power-save) svg[data-ic='shuffle']:hover:not([data-ic-pop]) > :nth-child(3) {
+    animation: ic-head-dr var(--ic-dur) var(--ic-spring);
+  }
+  /* Включение и нажатие: стрелки меняются местами — проходят друг сквозь друга (через «параллельные»)
+     и снова скрещиваются, затем наконечники толкаются вперёд */
+  html:not(.power-save) svg[data-ic='shuffle']:is([data-ic-pop='on'], [data-ic-pop='tap']) > * {
+    animation: ic-cross var(--ic-slow) ease-in-out;
+  }
+  html:not(.power-save) svg[data-ic='shuffle']:is([data-ic-pop='on'], [data-ic-pop='tap']) > :nth-child(1) {
+    animation: ic-cross var(--ic-slow) ease-in-out, ic-head-ur var(--ic-dur) var(--ic-spring) var(--ic-dur) backwards;
+  }
+  html:not(.power-save) svg[data-ic='shuffle']:is([data-ic-pop='on'], [data-ic-pop='tap']) > :nth-child(3) {
+    animation: ic-cross var(--ic-slow) ease-in-out, ic-head-dr var(--ic-dur) var(--ic-spring) var(--ic-dur) backwards;
+  }
+  /* Выключение: стрелки распрямляются в две параллельные и плавно расходятся обратно */
+  html:not(.power-save) svg[data-ic='shuffle'][data-ic-pop='off'] > * {
+    animation: ic-uncross var(--ic-slow) var(--ic-ease);
+  }
+
+  /* Повтор: при включении наконечники толкаются по ходу стрелок, «1» выскакивает пружиной */
+  html:not(.power-save) svg[data-ic='repeat']:is([data-ic-pop='on'], [data-ic-pop='tap']) > :nth-child(1) {
+    animation: ic-head-r var(--ic-dur) var(--ic-spring) var(--ic-dur) backwards;
+  }
+  html:not(.power-save) svg[data-ic='repeat']:is([data-ic-pop='on'], [data-ic-pop='tap']) > :nth-child(3) {
+    animation: ic-head-l var(--ic-dur) var(--ic-spring) var(--ic-dur) backwards;
+  }
+  html:not(.power-save) svg[data-ic='repeat'][data-ic-on='one'][data-ic-pop='on'] ~ :is(span, i) {
+    animation: ic-pop var(--ic-dur) var(--ic-spring) var(--ic-fast) backwards;
+  }
 
   /* Галочка выбора появляется пружиной */
   html:not(.power-save) .checked svg[data-ic='check'],
@@ -147,7 +223,6 @@ svg[data-ic='volume'] > path {
 @keyframes ic-grow { 45% { scale: 1.16; } }
 @keyframes ic-squeeze { 45% { scale: 0.84; } }
 @keyframes ic-tilt { 40% { rotate: -10deg; scale: 1.06; } 75% { rotate: 4deg; } }
-@keyframes ic-shuffle { 25% { rotate: -14deg; translate: -1.5px 0; } 55% { rotate: 12deg; translate: 1.5px 0; } 80% { rotate: -4deg; } }
 @keyframes ic-beat { 0% { scale: 1; } 25% { scale: 1.32; } 45% { scale: 0.9; } 65% { scale: 1.1; } 100% { scale: 1; } }
 @keyframes ic-pop { 0% { scale: 0.55; opacity: 0.4; } 60% { scale: 1.15; opacity: 1; } 100% { scale: 1; } }
 @keyframes ic-pop-off { 40% { scale: 0.78; } }
@@ -156,3 +231,25 @@ svg[data-ic='volume'] > path {
 @keyframes ic-wave { 0% { opacity: 1; } 35% { opacity: 0.15; translate: -1px 0; } 100% { opacity: 1; } }
 @keyframes ic-slide { 45% { translate: 0 -3px; } }
 @keyframes ic-blink { 40% { opacity: 0.15; scale: 0.5; } }
+
+/* Части перемешивания и повтора */
+@keyframes ic-head-ur { 45% { translate: 1.5px -1.5px; } }
+@keyframes ic-head-dr { 45% { translate: 1.5px 1.5px; } }
+@keyframes ic-head-r { 45% { translate: 2px 0; } }
+@keyframes ic-head-l { 45% { translate: -2px 0; } }
+@keyframes ic-cross { from { scale: 1 -1; } 40% { scale: 0.92 0.04; } 75% { scale: 1 1.12; } to { scale: 1 1; } }
+@keyframes ic-uncross { 45% { scale: 0.88 0.12; } }
+@keyframes ic-repeat-on { from { rotate: 0deg; } 60% { scale: 1.1; } to { rotate: 360deg; } }
+@keyframes ic-repeat-one { from { rotate: 0deg; } 50% { scale: 0.9; } to { rotate: 180deg; } }
+@keyframes ic-repeat-off { 40% { rotate: -50deg; scale: 0.86; } }
+/* Нажатие */
+@keyframes ic-skip-r { 35% { translate: 5px 0; opacity: 0; } 36% { translate: -5px 0; opacity: 0; } }
+@keyframes ic-skip-l { 35% { translate: -5px 0; opacity: 0; } 36% { translate: 5px 0; opacity: 0; } }
+@keyframes ic-press { 30% { scale: 0.78; } 65% { scale: 1.1; } }
+@keyframes ic-gear { from { rotate: 0deg; } to { rotate: 180deg; } }
+@keyframes ic-add { from { rotate: 0deg; } 40% { scale: 1.18; } to { rotate: 180deg; } }
+@keyframes ic-trash { 15% { rotate: -14deg; translate: 0 -2px; } 35% { rotate: 10deg; } 55% { rotate: -7deg; } 75% { rotate: 3deg; } }
+@keyframes ic-launch { 40% { translate: 3px -3px; opacity: 0; } 41% { translate: -2px 2px; opacity: 0; } }
+@keyframes ic-shrink-pop { 35% { scale: 0.7; } 70% { scale: 1.1; } }
+@keyframes ic-drop-in { 30% { translate: 0 -3px; } 60% { translate: 0 1px; scale: 1.05; } }
+@keyframes ic-sing { 20% { rotate: -14deg; translate: 0 -2px; scale: 1.1; } 50% { rotate: 12deg; } 80% { rotate: -4deg; } }

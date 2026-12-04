@@ -1,6 +1,6 @@
 /* Единственное место, где версия приложения указана для интерфейса (заставка, «О программе», список изменений).
  * Должна совпадать с package.json - это проверяет npm test. */
-export const APP_VERSION = '2.0.9'
+export const APP_VERSION = '2.1.0'
 
 /** Номер версии для интерфейса */
 export function versionLabel(version = APP_VERSION): string {

@@ -25,7 +25,7 @@
 
 .q-count {
   display: inline-block;
-  margin-left: 6px;
+  margin-inline-start: 6px;
   padding: 1px 7px;
   border-radius: 10px;
   background: var(--element-strong);

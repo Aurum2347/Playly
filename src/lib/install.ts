@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 
 /*
- * Установка без установщика (2.0.9): Playly.exe сам копирует себя в %LOCALAPPDATA%\Playly,
+ * Установка без установщика (2.1): Playly.exe сам копирует себя в %LOCALAPPDATA%\Playly,
  * пишет записи в «Приложения» и привязку .playly (src-tauri/src/install.rs).
  * Сборка для Microsoft Store (store) ставится и обновляется только через Store.
  */

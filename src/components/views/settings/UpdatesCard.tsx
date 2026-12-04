@@ -15,15 +15,13 @@ import {
 import { versionLabel } from '../../../lib/version'
 import { useInstallStatus } from '../../../lib/install'
 
-const localeFor = (lang: string) => (lang === 'ru' ? 'ru-RU' : lang === 'en' ? 'en-US' : navigator.language || 'en-US')
 
 /** «О программе» → «Обновления»: проверка, скачивание с прогрессом, установка сейчас или позже */
 export default function UpdatesCard() {
-  const { t, tm, lang } = useI18n()
+  const { t, tm, locale } = useI18n()
   const u = useUpdater()
   /* «Установить релиз» поверх неизвестной сборки — это откат, поэтому сначала спрашиваем */
   const [confirmRelease, setConfirmRelease] = useState(false)
-  const locale = localeFor(lang)
   const units = tm<string[]>('settings.system.cacheUnits') ?? ['B', 'KB', 'MB', 'GB']
   const pct = u.total > 0 ? Math.min(100, Math.round((u.downloaded / u.total) * 100)) : 0
   const busy = u.status === 'checking' || u.status === 'downloading' || u.status === 'installing'

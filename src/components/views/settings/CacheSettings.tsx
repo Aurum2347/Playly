@@ -7,11 +7,10 @@ interface CacheSettingsProps {
   getReferencedCovers?: () => Set<string>
 }
 
-const localeFor = (lang: string) => (lang === 'ru' ? 'ru-RU' : lang === 'en' ? 'en-US' : navigator.language || 'en-US')
 
 /** «Хранилище»: сколько весит кеш, из чего он состоит, и кнопка «Очистить весь кеш» */
 export default function CacheSettings({ getReferencedCovers }: CacheSettingsProps) {
-  const { t, tm, lang } = useI18n()
+  const { t, tm, locale } = useI18n()
   const [report, setReport] = useState<CacheReport | null>(null)
   const [loading, setLoading] = useState(true)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -19,7 +18,7 @@ export default function CacheSettings({ getReferencedCovers }: CacheSettingsProp
   const [freed, setFreed] = useState<number | null>(null)
 
   const units = tm<string[]>('settings.system.cacheUnits') ?? ['B', 'KB', 'MB', 'GB']
-  const fmt = (n: number) => formatBytes(n, units, localeFor(lang))
+  const fmt = (n: number) => formatBytes(n, units, locale)
 
   const refresh = useCallback(async () => {
     setLoading(true)

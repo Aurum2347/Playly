@@ -22,7 +22,7 @@
   font-family: inherit;
   font-size: 12px;
   line-height: 1.4;
-  text-align: left;
+  text-align: start;
   overflow-wrap: anywhere;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -39,13 +39,13 @@
   margin-left: -4px;
   transform: rotate(45deg);
   background: color-mix(in srgb, var(--bg-elevated, #1c1c20) 94%, var(--text, #fff) 6%);
-  border-right: 1px solid var(--border-soft, rgba(255, 255, 255, 0.1));
+  border-inline-end: 1px solid var(--border-soft, rgba(255, 255, 255, 0.1));
   border-bottom: 1px solid var(--border-soft, rgba(255, 255, 255, 0.1));
 }
 .pl-tip.below .pl-tip-arrow {
   bottom: auto;
   top: -4px;
   border: none;
-  border-left: 1px solid var(--border-soft, rgba(255, 255, 255, 0.1));
+  border-inline-start: 1px solid var(--border-soft, rgba(255, 255, 255, 0.1));
   border-top: 1px solid var(--border-soft, rgba(255, 255, 255, 0.1));
 }

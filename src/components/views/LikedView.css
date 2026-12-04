@@ -150,7 +150,7 @@
   animation: selectionIn 0.2s ease both;
 }
 @keyframes selectionIn {
-  from { opacity: 0; transform: translateX(8px); }
+  from { opacity: 0; transform: translateX(calc(8px * var(--dir, 1))); }
   to { opacity: 1; transform: none; }
 }
 
@@ -210,7 +210,7 @@
 .dropdown-menu {
   position: absolute;
   top: calc(100% + 6px);
-  right: 0;
+  inset-inline-end: 0;
   background: var(--menu);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -250,7 +250,7 @@
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
   transition: background 0.12s ease, color 0.12s ease;
 }
 
@@ -316,7 +316,7 @@
   transition: background 0.2s ease;
 }
 .track-row.playing .tr-title { color: var(--text); }
-.track-row.removing { opacity: 0; transform: translateX(16px) scale(0.98); }
+.track-row.removing { opacity: 0; transform: translateX(calc(16px * var(--dir, 1))) scale(0.98); }
 
 .tr-num {
   font-size: 13px;
@@ -367,9 +367,9 @@
 .tr-dur {
   font-size: 13px;
   color: var(--text-muted);
-  text-align: right;
+  text-align: end;
   font-variant-numeric: tabular-nums;
-  padding-right: 8px;
+  padding-inline-end: 8px;
 }
 
 .tr-like-btn {
@@ -440,7 +440,7 @@
 
 .tr-checkbox {
   position: absolute;
-  left: 12px;
+  inset-inline-start: 12px;
   top: 50%;
   transform: translateY(-50%);
   width: 22px;
@@ -530,7 +530,7 @@
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
   transition: background 0.12s ease, color 0.12s ease;
 }
 
@@ -610,7 +610,7 @@ gap: 6px;
 max-height: 320px;
 overflow-y: auto;
 overflow-x: hidden;
-padding: 2px 8px 2px 0;
+padding-block: 2px; padding-inline: 0 8px;
 margin-bottom: 20px;
 box-sizing: border-box;
 position: relative;
@@ -711,7 +711,7 @@ border-color: var(--border);
 
 .tr-playing-bar {
   position: absolute;
-  left: 4px;
+  inset-inline-start: 4px;
   top: 50%;
   width: 3px;
   height: 0;
@@ -886,8 +886,8 @@ border-color: var(--border);
 .playlist-list-fade-top,
 .playlist-list-fade-bottom {
   position: absolute;
-  left: 0;
-  right: 8px;
+  inset-inline-start: 0;
+  inset-inline-end: 8px;
   height: 24px;
   pointer-events: none;
   z-index: 1;

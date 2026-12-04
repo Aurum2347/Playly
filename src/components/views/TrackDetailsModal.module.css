@@ -89,7 +89,7 @@
 .closeBtn {
   position: absolute;
   top: 14px;
-  right: 14px;
+  inset-inline-end: 14px;
   width: 32px;
   height: 32px;
   border-radius: 10px;
@@ -125,7 +125,7 @@
 .cover img { width: 100%; height: 100%; object-fit: cover; }
 .cover svg { width: 44px; height: 44px; color: var(--text-faint); }
 
-.headInfo { flex: 1; min-width: 0; padding-right: 30px; }
+.headInfo { flex: 1; min-width: 0; padding-inline-end: 30px; }
 
 .kicker {
   font-size: 10.5px;
@@ -229,12 +229,12 @@
   position: absolute;
   top: 4px;
   bottom: 4px;
-  left: 4px;
+  inset-inline-start: 4px;
   width: calc((100% - 8px) / 3);
   border-radius: 9px;
   background: var(--panel);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25), inset 0 0 0 1px var(--border);
-  transform: translateX(calc(var(--tab-index, 0) * 100%));
+  transform: translateX(calc(var(--tab-index, 0) * 100% * var(--dir, 1)));
   transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -332,7 +332,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 12px 12px 14px;
+  padding-block: 12px; padding-inline: 14px 12px;
   border-radius: 14px;
   background: linear-gradient(135deg, var(--element-strong), var(--element));
   border: 1px solid var(--border-soft);
@@ -379,8 +379,14 @@
 
 @media (max-width: 640px) {
   .header { flex-direction: column; align-items: center; text-align: center; }
-  .headInfo { padding-right: 0; width: 100%; }
+  .headInfo { padding-inline-end: 0; width: 100%; }
   .titleRow, .chips { justify-content: center; }
   .grid { grid-template-columns: 1fr; }
   .cover { width: 104px; height: 104px; }
+}
+
+/* Справа налево: название, исполнитель и путь к файлу — порядок символов по самому тексту, прижато вправо */
+:global([dir='rtl']) :is(.title, .artist, .pathName) {
+  unicode-bidi: plaintext;
+  text-align: right;
 }

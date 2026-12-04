@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { useI18n } from '../../../i18n'
+import { getLang, useI18n } from '../../../i18n'
 import Collapse from '../../Collapse'
 import { APP_VERSION } from '../../../lib/version'
 
@@ -52,11 +52,10 @@ interface ChangelogPageProps {
 
 /** Подстраница «О программе»: история изменений по версиям, свежая версия раскрыта */
 export default function ChangelogPage({ onBack }: ChangelogPageProps) {
-  const { t, tm, lang } = useI18n()
+  const { t, tm, lang, locale } = useI18n()
   const entries = readEntries(tm('changelog.entries'))
   const [open, setOpen] = useState<Set<string>>(() => new Set(entries.length > 0 ? [entries[0].version] : []))
 
-  const locale = lang === 'ru' ? 'ru-RU' : lang === 'en' ? 'en-US' : navigator.language || 'en-US'
   const formatDate = (iso: string) => {
     const d = new Date(`${iso}T12:00:00`)
     return isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(d)
@@ -90,6 +89,8 @@ export default function ChangelogPage({ onBack }: ChangelogPageProps) {
       <header className="changelog-head">
         <h1 className="page-title">{t('changelog.title')}</h1>
         <p className="page-subtitle">{t('changelog.subtitle')}</p>
+        {/* Список изменений пишется только на русском и английском */}
+        {getLang(lang) && lang !== 'ru' && lang !== 'en' && <p className="changelog-only-in">{t('changelog.onlyIn')}</p>}
       </header>
 
       <ol className="changelog-list">

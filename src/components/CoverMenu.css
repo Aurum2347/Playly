@@ -39,7 +39,7 @@
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
   transition: background 0.12s ease, color 0.12s ease;
 }
 

@@ -2,7 +2,7 @@
   grid-row: 2 / 3;
   grid-column: 1 / 2;
   background: var(--bg-elevated);
-  border-right: 1px solid var(--border-soft);
+  border-inline-end: 1px solid var(--border-soft);
   display: flex;
   flex-direction: column;
   padding: 16px 12px;
@@ -112,7 +112,7 @@ body.is-dragging, body.is-dragging .playlist-item, body.is-dragging .sb-grip { c
   background: transparent;
   border: none;
   font-family: inherit;
-  text-align: left;
+  text-align: start;
   width: 100%;
   position: relative;
   overflow: hidden;
@@ -121,13 +121,13 @@ body.is-dragging, body.is-dragging .playlist-item, body.is-dragging .sb-grip { c
 .nav-item::before {
   content: '';
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 50%;
   transform: translateY(-50%);
   width: 3px;
   height: 0;
   background: var(--accent);
-  border-radius: 0 3px 3px 0;
+  border-start-start-radius: 0; border-start-end-radius: 3px; border-end-end-radius: 3px; border-end-start-radius: 0;
   transition: height 0.2s ease;
 }
 
@@ -177,7 +177,7 @@ body.is-dragging, body.is-dragging .playlist-item, body.is-dragging .sb-grip { c
   flex-direction: column;
   gap: 4px;
   overflow-y: auto;
-  padding-right: 4px;
+  padding-inline-end: 4px;
   flex: 1;
   border-radius: 10px;
   transition: box-shadow 0.2s ease, background 0.2s ease;
@@ -227,7 +227,9 @@ body.is-dragging, body.is-dragging .playlist-item, body.is-dragging .sb-grip { c
   background: var(--element);
   border: 1px solid var(--border-faint);
   position: relative;
-  will-change: transform;
+  /* Без постоянного will-change: transform — с ним каждый пункт живёт отдельным слоем, и WebView2
+     при масштабе Windows 125–150 % рисует текст и обложки мыльными. Слой нужен только на время
+     перетаскивания (правило ниже) */
   animation: sbSlideIn 0.25s ease backwards;
   transition:
     transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
@@ -237,11 +239,15 @@ body.is-dragging, body.is-dragging .playlist-item, body.is-dragging .sb-grip { c
 }
 
 @keyframes sbSlideIn {
-  from { opacity: 0; transform: translateX(-8px); }
+  from { opacity: 0; transform: translateX(calc(-8px * var(--dir, 1))); }
   to   { opacity: 1; transform: translateX(0); }
 }
 
 .sidebar .playlist-item:hover { background: var(--hover); border-color: var(--border); }
+
+/* Слой для плавного перетаскивания — только пока оно идёт */
+body.is-dragging .sidebar .playlist-item,
+.sidebar .playlist-item.dropping { will-change: transform; }
 
 .sidebar .playlist-item.dragging {
   z-index: 10;
@@ -370,7 +376,7 @@ body.is-dragging, body.is-dragging .playlist-item, body.is-dragging .sb-grip { c
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
   transition: background 0.12s ease, color 0.12s ease;
 }
 

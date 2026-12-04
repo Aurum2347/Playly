@@ -41,7 +41,7 @@ export default function LikedView({
   onCopyTitle, onCopyArtist, onCopyPath, onRevealInDir,
   onAddToQueue, onSetCovers,
 }: LikedViewProps) {
-  const { t, lang } = useI18n()
+  const { t, locale } = useI18n()
 
   const [removingIds, setRemovingIds] = useState<Set<number>>(new Set())
   const [selectedTrackIds, setSelectedTrackIds] = useState<Set<number>>(new Set())
@@ -86,7 +86,7 @@ export default function LikedView({
     if (diff < 3600000) return t('views.liked.minAgo', { n: Math.floor(diff / 60000) })
     if (diff < 86400000) return t('views.liked.hAgo', { n: Math.floor(diff / 3600000) })
     if (diff < 604800000) return t('views.liked.dAgo', { n: Math.floor(diff / 86400000) })
-    return d.toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-US', { day: 'numeric', month: 'short' })
+    return d.toLocaleDateString(locale, { day: 'numeric', month: 'short' })
   }
 
   const likedTracks = tracks

@@ -7,7 +7,7 @@ import type { ViewType, Playlist, CoverPick, Track } from '../../App'
 import { copyCover } from '../../lib/trackLoader'
 import CoverPicker from '../CoverPicker'
 import BannerEditor from '../BannerEditor'
-import { usePresence } from '../views/shared'
+import { menuLeftAt, usePresence } from '../views/shared'
 import { useI18n } from '../../i18n'
 import type { ImageFrame } from '../../lib/imageFrame'
 import { lookVisible, type ProfileLook } from '../../lib/profile'
@@ -253,7 +253,7 @@ export default function Sidebar({
     e.preventDefault()
     e.stopPropagation()
     setCtxMenu({
-      x: Math.min(e.clientX, window.innerWidth - 220),
+      x: menuLeftAt(e.clientX, 220),
       y: Math.min(e.clientY, window.innerHeight - 160),
       id,
     })

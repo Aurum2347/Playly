@@ -88,13 +88,13 @@ export default function CoverPicker({ open, tracks, excludeId, onPick, onClose }
         {pageCount > 1 && (
           <div className="modal-buttons">
             <button className="btn" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} aria-label={t('history.prev')}>
-              ←
+              <span className="rtl-flip">←</span>
             </button>
             <span>
               {shownPage} / {pageCount}
             </span>
             <button className="btn" disabled={shownPage >= pageCount} onClick={() => setPage((p) => p + 1)} aria-label={t('history.next')}>
-              →
+              <span className="rtl-flip">→</span>
             </button>
           </div>
         )}

@@ -1,0 +1,255 @@
+/* ===== Окно «Playly обновился» =====
+ * Основа — общее окно плеера (.frame-modal.player-dialog): фон, рамка, появление и закрытие.
+ * Здесь своя раскладка: шапка со знаком и версиями, карточка с главным из новой версии, кнопки.
+ * Высота окна ограничена экраном: сжимается список пунктов (он прокручивается), шапка и кнопки на месте.
+ */
+.frame-modal.wn {
+  max-width: 480px;
+  padding: 0;
+  gap: 0;
+  isolation: isolate;
+}
+
+/* ===== Шапка ===== */
+.wn-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 22px 20px;
+  flex-shrink: 0;
+}
+
+.wn-glow {
+  position: absolute;
+  top: -70px;
+  inset-inline-start: -50px;
+  width: 260px;
+  height: 220px;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--text) 9%, transparent), transparent);
+  pointer-events: none;
+}
+
+.wn-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, var(--element-strong), var(--element));
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 24px var(--shadow);
+  color: var(--text);
+}
+
+.wn-logo svg { width: 32px; height: 28px; display: block; }
+
+.wn-hero-text { min-width: 0; }
+
+.wn-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.wn-versions {
+  margin: 8px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.wn-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text-muted);
+  background: var(--element);
+  border: 1px solid var(--border-soft);
+}
+
+.wn-badge.strong {
+  color: var(--accent-text);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.wn-arrow { width: 14px; height: 14px; flex-shrink: 0; color: var(--text-faint); }
+
+/* Крестик — по верхнему краю шапки, на одной линии с заголовком */
+.wn-close { align-self: start; margin-block: -4px 0; margin-inline: 0 -6px; }
+
+/* ===== Главное в новой версии ===== */
+.wn-card {
+  display: flex;
+  flex-direction: column;
+  /* Не ниже своего минимума: в совсем низком окне дальше прокручивается само окно */
+  min-height: 132px;
+  flex: 0 1 auto;
+  margin: 0 22px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--element);
+  border: 1px solid var(--border-soft);
+}
+
+/* Прокручивается содержимое карточки, рамка и фон остаются на месте */
+.wn-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 420px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 16px 14px;
+  outline: none;
+}
+
+.wn-scroll:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); border-radius: 13px; }
+
+/* Есть что прокрутить — край растворяется */
+.wn-scroll.fade-bottom { mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent); }
+.wn-scroll.fade-top { mask-image: linear-gradient(to bottom, transparent, #000 32px); }
+.wn-scroll.fade-top.fade-bottom { mask-image: linear-gradient(to bottom, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
+
+.wn-card-head { display: flex; flex-direction: column; gap: 4px; }
+
+.wn-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.wn-date { font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-faint); }
+.wn-date::before { content: '·'; margin-inline-end: 8px; }
+
+.wn-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.wn-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wn-list > li {
+  position: relative;
+  padding-inline-start: 18px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Точка по центру первой строки */
+.wn-list > li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 2px;
+  top: calc(0.775em - 3px);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.wn-list strong { color: var(--text); font-weight: 600; }
+
+.wn-more {
+  margin: 12px 0 0;
+  padding-top: 11px;
+  border-top: 1px solid var(--border-soft);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+/* Списка изменений нет (например, свой перевод без него) — просто текст */
+.wn-text {
+  margin: 0 22px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+/* ===== Кнопки ===== */
+/* Прилипают к низу: если окно всё же прокручивается (очень мелкое окно, крупный масштаб), кнопки на виду */
+.wn-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: linear-gradient(to bottom, transparent, var(--panel-solid) 14px);
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 22px 22px;
+  flex-shrink: 0;
+}
+
+.wn-actions .btn { min-width: 104px; }
+
+/* ===== Узкое и низкое окно, крупный масштаб интерфейса ===== */
+@media (max-width: 450px) {
+  .wn-hero { gap: 14px; padding: 18px 18px 16px; }
+  .wn-logo { width: 48px; height: 48px; border-radius: 14px; }
+  .wn-logo svg { width: 27px; height: 24px; }
+  .wn-title { font-size: 17px; }
+  .wn-card { margin: 0 18px; }
+  .wn-scroll { padding: 14px 14px 12px; }
+  .wn-text { margin: 0 18px; }
+  .wn-actions { padding: 16px 18px 18px; }
+  .wn-actions .btn { flex: 1 1 0; min-width: 0; }
+}
+
+@media (max-height: 520px) {
+  .wn-hero { padding-top: 16px; padding-bottom: 14px; }
+  .wn-actions { padding-top: 14px; padding-bottom: 16px; }
+  .wn-card { min-height: 112px; }
+}
+
+/* ===== Появление: знак и пункты по очереди, вслед за окном ===== */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.power-save) .wn-logo { animation: wn-logo-in var(--ic-slow, 480ms) var(--ic-spring, ease) 60ms backwards; }
+  html:not(.power-save) .wn-list > li { animation: wn-item-in var(--ic-dur, 280ms) var(--ic-ease, ease) backwards; animation-delay: calc(140ms + var(--i, 0) * 50ms); }
+}
+
+@keyframes wn-logo-in {
+  from { opacity: 0; transform: scale(0.8) rotate(-8deg); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes wn-item-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}

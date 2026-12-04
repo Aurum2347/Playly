@@ -131,7 +131,8 @@ function useRowScroll(tracksLen: number) {
   const sync = () => {
     const row = rowRef.current
     if (!row) return
-    const sl = row.scrollLeft
+    /* Справа налево scrollLeft идёт от 0 в минус: берём расстояние от начала ряда */
+    const sl = Math.abs(row.scrollLeft)
     const max = row.scrollWidth - row.clientWidth
     setCanLeft(sl > 3)
     setCanRight(sl < max - 3)
@@ -150,7 +151,9 @@ function useRowScroll(tracksLen: number) {
   useLayoutEffect(() => { sync() })
   const scrollStep = (dir: number) => {
     const row = rowRef.current
-    if (row) row.scrollBy({ left: dir * Math.max(240, row.clientWidth * 0.7), behavior: 'smooth' })
+    if (!row) return
+    const toEnd = getComputedStyle(row).direction === 'rtl' ? -1 : 1
+    row.scrollBy({ left: dir * toEnd * Math.max(240, row.clientWidth * 0.7), behavior: 'smooth' })
   }
   return { rowRef, canLeft, canRight, scrollStep, sync }
 }

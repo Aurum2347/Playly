@@ -4,7 +4,7 @@
   grid-template-columns: 1fr minmax(0, auto) 1fr;
   align-items: center;
   gap: 12px;
-  padding: 0 6px 0 12px;
+  padding-block: 0; padding-inline: 12px 6px;
   transition: color 0.2s ease;
 }
 
@@ -16,7 +16,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  margin-right: 8px;
+  margin-inline-end: 8px;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.01em;
@@ -67,7 +67,7 @@
   gap: 8px;
   max-width: min(460px, 42vw);
   height: 26px;
-  padding: 0 12px 0 10px;
+  padding-block: 0; padding-inline: 10px 12px;
   border-radius: 999px;
   border: 1px solid var(--border-soft);
   background: var(--element);
@@ -82,7 +82,7 @@
 .tb-now:hover { background: var(--element-strong); border-color: var(--border); color: var(--text); }
 .tb-now-title { font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tb-now-artist { color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tb-now-artist::before { content: "·"; margin-right: 8px; color: var(--text-faint); }
+.tb-now-artist::before { content: "·"; margin-inline-end: 8px; color: var(--text-faint); }
 
 /* Маленький эквалайзер: пляшет, пока играет музыка */
 .tb-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; flex-shrink: 0; }

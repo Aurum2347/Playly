@@ -42,7 +42,7 @@ body,
 
 .app.immersive .sidebar {
   opacity: 0;
-  transform: translateX(-40px);
+  transform: translateX(calc(-40px * var(--dir, 1)));
   pointer-events: none;
 }
 
@@ -518,7 +518,7 @@ img {
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
   transition: background 0.12s ease, color 0.12s ease;
 }
 
@@ -554,8 +554,8 @@ img {
 
 @keyframes trackDelete {
   0%   { opacity: 1; transform: translateX(0) scale(1); max-height: 80px; }
-  60%  { opacity: 0.2; transform: translateX(40px) scale(0.96); }
-  100% { opacity: 0; transform: translateX(80px) scale(0.9); max-height: 0; padding-top: 0; padding-bottom: 0; margin-bottom: 0; overflow: hidden; }
+  60%  { opacity: 0.2; transform: translateX(calc(40px * var(--dir, 1))) scale(0.96); }
+  100% { opacity: 0; transform: translateX(calc(80px * var(--dir, 1))) scale(0.9); max-height: 0; padding-top: 0; padding-bottom: 0; margin-bottom: 0; overflow: hidden; }
 }
 
 .emoji-char {

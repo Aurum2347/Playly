@@ -79,7 +79,7 @@
 
 .banner-editor-sample {
   position: absolute;
-  left: 22px;
+  inset-inline-start: 22px;
   bottom: 18px;
   z-index: 2;
   pointer-events: none;

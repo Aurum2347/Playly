@@ -328,7 +328,7 @@
 
 .tem-gif-badge {
   position: absolute;
-  right: 6px;
+  inset-inline-end: 6px;
   bottom: 6px;
   padding: 2px 6px;
   border-radius: 6px;
@@ -399,7 +399,7 @@
   background: var(--element);
   color: var(--text-secondary);
   font-family: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
 }
@@ -472,7 +472,7 @@ button.tem-tile:focus-visible,
   background: transparent;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -492,7 +492,7 @@ button.tem-tile:focus-visible,
 
 .tem-tile-reset {
   align-self: flex-start;
-  margin: -4px 12px 10px 60px;
+  margin-block: -4px 10px; margin-inline: 60px 12px;
   padding: 4px 10px;
   border-radius: 8px;
   border: 1px solid var(--border-soft);
@@ -510,3 +510,6 @@ button.tem-tile:focus-visible,
 @media (max-width: 520px) {
   .tem-extra { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Справа налево: стрелка плитки отражена (rtl.css) — и сдвигается влево */
+[dir="rtl"] .tem-tile:hover .tem-tile-arrow { transform: translateX(-2px) scaleX(-1); }

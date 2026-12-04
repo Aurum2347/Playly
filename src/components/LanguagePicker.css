@@ -1,0 +1,93 @@
+/* ===== Список языков с поиском (настройки и приветствие) ===== */
+.language-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.language-picker .language-search {
+  width: 100%;
+}
+.language-picker .language-list {
+  margin-bottom: 0;
+  max-height: min(360px, 46vh);
+}
+.language-group {
+  padding: 10px 12px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.language-group:first-child {
+  padding-top: 4px;
+}
+/* Названия на разных письменностях: каждое со своим направлением (иврит в английском списке и наоборот) */
+.language-picker .language-name,
+.language-picker .language-native {
+  unicode-bidi: plaintext;
+}
+.language-picker .language-native {
+  white-space: nowrap;
+}
+.language-empty {
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-faint);
+}
+
+/* ===== Выбор языка в приветствии ===== */
+.onboarding-lang {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-soft);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.onboarding-lang:hover {
+  background: var(--hover);
+  border-color: var(--border);
+}
+.onboarding-lang-label {
+  color: var(--text-faint);
+}
+.onboarding-lang-value {
+  margin-inline-start: auto;
+  color: var(--text);
+  font-weight: 500;
+  unicode-bidi: plaintext;
+}
+.onboarding-lang .chevron {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  transition: rotate 0.2s ease;
+}
+.onboarding-lang[aria-expanded='true'] .chevron {
+  rotate: 180deg;
+}
+.onboarding-lang-list {
+  width: 100%;
+  margin-top: 10px;
+  text-align: start;
+}
+.onboarding-lang-list .language-picker {
+  margin-bottom: 0;
+}
+.onboarding-lang-list .language-list {
+  max-height: min(260px, 34vh);
+}
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-lang .chevron { transition: none; }
+}

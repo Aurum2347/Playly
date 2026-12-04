@@ -73,7 +73,7 @@
   gap: 6px;
   width: auto;
   height: 36px;
-  padding: 0 16px 0 10px;
+  padding-block: 0; padding-inline: 10px 16px;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
   background: color-mix(in srgb, var(--panel-solid) 70%, transparent);
@@ -184,6 +184,8 @@
 .np-view.no-lyrics .np-meta { grid-area: meta; align-self: end; }
 .np-view.no-lyrics .np-seek { grid-area: seek; }
 .np-view.no-lyrics .np-controls { grid-area: controls; justify-content: flex-start; }
+/* Кнопки идут слева направо всегда (rtl.css), но справа налево прижаты к правому краю, как текст */
+[dir="rtl"] .np-view.no-lyrics .np-controls { justify-content: flex-end; }
 .np-view.no-lyrics .np-toolbar { grid-area: toolbar; align-self: start; }
 
 .np-cover {
@@ -455,7 +457,7 @@
   font-weight: 600;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  text-align: end;
 }
 
 /* Переключатель визуализатора: мини-«эквалайзер» + подпись + тумблер */
@@ -464,7 +466,7 @@
   align-items: center;
   gap: 9px;
   height: 34px;
-  padding: 0 8px 0 10px;
+  padding-block: 0; padding-inline: 10px 8px;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
   background: color-mix(in srgb, var(--panel) 60%, transparent);
@@ -520,7 +522,7 @@
 .np-viz-switch-track span {
   position: absolute;
   top: 2px;
-  left: 2px;
+  inset-inline-start: 2px;
   width: 12px;
   height: 12px;
   border-radius: 50%;
@@ -529,7 +531,7 @@
 }
 
 .np-viz-switch.on .np-viz-switch-track { background: var(--accent); }
-.np-viz-switch.on .np-viz-switch-track span { transform: translateX(12px); background: var(--accent-text); }
+.np-viz-switch.on .np-viz-switch-track span { transform: translateX(calc(12px * var(--dir, 1))); background: var(--accent-text); }
 
 .np-play {
   width: 60px;
@@ -623,7 +625,7 @@
   font-weight: 700;
   line-height: 1.3;
   letter-spacing: -0.01em;
-  text-align: left;
+  text-align: start;
   color: var(--text);
   opacity: 0.32;
   cursor: pointer;
@@ -700,13 +702,14 @@
   .np-view.with-lyrics .np-card {
     grid-template-columns: 120px 1fr;
     justify-items: start;
-    text-align: left;
+    text-align: start;
     padding: 16px;
     gap: 12px 18px;
   }
 
   .np-view.with-lyrics .np-cover { grid-row: span 4; max-width: 120px; }
   .np-view.with-lyrics .np-controls { justify-content: flex-start; }
+  [dir="rtl"] .np-view.with-lyrics .np-controls { justify-content: flex-end; }
   .np-view.with-lyrics .np-visualizer { height: 70px; }
   .np-lyrics-scroll.synced { padding: 12vh 0 20vh; }
   .np-line { font-size: 19px; }
@@ -721,5 +724,12 @@
   }
   .np-view.no-lyrics .np-cover { max-width: 220px; }
   .np-view.no-lyrics .np-controls { justify-content: center; }
+  [dir="rtl"] .np-view.no-lyrics .np-controls { justify-content: center; }
+  [dir="rtl"] .np-view.no-lyrics :is(.np-title, .np-artist, .np-album) { text-align: center; }
   .np-body { padding: 8px 18px 18px; }
 }
+
+/* Справа налево: стрелка «назад» отражена (rtl.css) — сдвиг при наведении тоже в другую сторону;
+   строки текста песни растут от правого края */
+[dir="rtl"] .np-back:hover svg { transform: translateX(2px) scaleX(-1); }
+[dir="rtl"] .np-line { transform-origin: right center; }

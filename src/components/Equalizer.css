@@ -114,7 +114,7 @@
 
 .eq-chip-edit {
   display: inline-flex;
-  margin-right: -4px;
+  margin-inline-end: -4px;
   opacity: 0.7;
 }
 
@@ -151,7 +151,7 @@
 .eqe-board {
   display: flex;
   gap: 8px;
-  padding: 14px 12px 12px 8px;
+  padding-block: 14px 12px; padding-inline: 8px 12px;
   border-radius: 16px;
   background:
     radial-gradient(120% 100% at 50% 0%, rgba(255, 255, 255, 0.04), transparent 70%),
@@ -175,7 +175,7 @@
   font-weight: 600;
   color: var(--text-faint);
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  text-align: end;
 }
 
 .eqe-scale span {
@@ -297,7 +297,7 @@
 }
 
 .eqe-presets-label {
-  margin-right: 4px;
+  margin-inline-end: 4px;
   font-size: 12px;
   font-weight: 600;
   color: var(--text-muted);

@@ -1,0 +1,56 @@
+/* Письмо справа налево (ar / fa / he): i18n ставит <html dir="rtl">.
+   Раскладка зеркалится сама — в CSS логические свойства (margin-inline-*, inset-inline-* и т.п.),
+   а сдвиги по X умножаются на --dir (1 слева направо, -1 справа налево).
+   Здесь — то, что общее для всех окон; частные правки лежат рядом со своими стилями. */
+
+:root { --dir: 1; }
+[dir='rtl'] { --dir: -1; }
+
+/* Не зеркалим (как Spotify / YouTube Music): кнопки воспроизведения, перемотка и время, громкость,
+   эквалайзер, шкала видео — время и звук всегда идут слева направо */
+[dir='rtl'] :is(
+  .p-center, .p-vol,
+  .np-seek, .np-controls, .np-volume,
+  .eq-card-preview, .eqe-board,
+  .mini-progress, .mini-controls, .mini-volume-row,
+  .vg-timeline-wrap, .home-hero-bar,
+  input[type='range']
+) {
+  direction: ltr;
+  --dir: 1;
+}
+
+/* Стрелки «назад / вперёд» и «→» показывают направление — отражаем.
+   transform, а не scale: scale занят нажатием (iconMotion.css), translate — покачиванием. */
+[dir='rtl'] svg:is([data-ic='chevron-left'], [data-ic='chevron-right'], [data-ic='arrow-up-right']),
+[dir='rtl'] .rtl-flip {
+  transform: scaleX(-1);
+}
+[dir='rtl'] .rtl-flip { display: inline-block; }
+/* Покачивание при наведении — туда, куда стрелка смотрит после отражения */
+[dir='rtl'] svg[data-ic='chevron-right'] { --ic-hover: ic-nudge-l; }
+[dir='rtl'] svg[data-ic='chevron-left'] { --ic-hover: ic-nudge-r; }
+[dir='rtl'] svg[data-ic='arrow-up-right'] { --ic-hover: ic-nudge-ul; }
+@keyframes ic-nudge-ul { 45% { translate: -2px -2px; } }
+
+/* Поля ввода — направление по тексту (как dir="auto"): латиница слева, арабский справа */
+[dir='rtl'] :is(input:not([type]), input[type='text'], input[type='search'], textarea) {
+  unicode-bidi: plaintext;
+}
+
+/* Названия треков, исполнители, плейлисты, ник: порядок символов по самому тексту (латиница со скобками
+   и точками не разваливается), а прижаты — к правому краю, как весь интерфейс */
+[dir='rtl'] :is(
+  .p-name, .p-artist, .tr-title, .tr-artist, .playlist-name, .q-title, .q-artist,
+  .home-list-title, .home-list-artist, .home-hero-title, .home-hero-artist, .home-nick,
+  .home-card-title, .home-card-artist, .history-title, .history-artist, .history-album,
+  .pm-name, .pm-track-title, .pm-track-artist, .pm-artist-name, .profile-nickname,
+  .dup-title, .dup-artist, .cp-item-title, .cp-item-artist, .atm-row-title, .atm-row-artist,
+  .rule-track-title, .rule-track-artist, .mini-title, .mini-artist, .tray-now-title, .tray-now-artist,
+  .np-title, .np-artist, .np-album, .language-name
+) {
+  unicode-bidi: plaintext;
+  text-align: right;
+}
+/* В шапке трек по центру — только порядок символов */
+[dir='rtl'] :is(.tb-now-title, .tb-now-artist) { unicode-bidi: plaintext; }

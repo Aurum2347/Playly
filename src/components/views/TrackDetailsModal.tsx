@@ -98,7 +98,7 @@ export default function TrackDetailsModal({
   onCopyPath,
   onRevealInDir,
 }: TrackDetailsModalProps) {
-  const { t, lang } = useI18n()
+  const { t, locale } = useI18n()
   const [activeTab, setActiveTab] = useState<Tab>('file')
   const [coverMenu, setCoverMenu] = useState<CoverMenuTarget | null>(null)
   const isCoverMenuOpen = coverMenu !== null
@@ -156,7 +156,9 @@ export default function TrackDetailsModal({
       } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault()
         e.stopPropagation()
-        const dir = e.key === 'ArrowLeft' ? -1 : 1
+        /* Справа налево вкладки идут от правого края: стрелка влево — к следующей */
+        const rtl = document.documentElement.dir === 'rtl'
+        const dir = (e.key === 'ArrowLeft') !== rtl ? -1 : 1
         setActiveTab((prev) => TABS[(TABS.indexOf(prev) + dir + TABS.length) % TABS.length])
       }
     }
@@ -168,7 +170,7 @@ export default function TrackDetailsModal({
 
   const formatDate = (ts?: number) => {
     if (!ts) return <span className={styles.empty}>-</span>
-    return new Date(ts).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US', {
+    return new Date(ts).toLocaleString(locale, {
       day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
     })
   }

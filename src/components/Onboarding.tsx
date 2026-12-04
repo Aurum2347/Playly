@@ -3,7 +3,9 @@ import { writeSettingsRaw } from './views/settings/helpers'
 import { useState } from 'react'
 import { appDataDir, join } from '@tauri-apps/api/path'
 import { writeTextFile, mkdir } from '@tauri-apps/plugin-fs'
-import { useI18n } from '../i18n'
+import { getLang, useI18n } from '../i18n'
+import LanguageList from './LanguagePicker'
+import Twemoji from './Twemoji'
 import './Onboarding.css'
 import Logo from './Logo'
 
@@ -12,7 +14,10 @@ interface OnboardingProps {
 }
 
 export default function Onboarding({ onComplete }: OnboardingProps) {
-  const { t } = useI18n()
+  const { t, lang, setLang } = useI18n()
+  /* Язык определён по системе; здесь его можно сразу сменить */
+  const [langOpen, setLangOpen] = useState(false)
+  const current = getLang(lang)
   const [step, setStep] = useState<'welcome' | 'profile'>('welcome')
   const [nickname, setNickname] = useState('')
   const [isSaving, setIsSaving] = useState(false)
@@ -57,6 +62,31 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
               <button className="btn btn-primary" onClick={() => setStep('profile')}>
                 {t('onboarding.continue')}
               </button>
+              <button
+                type="button"
+                className="onboarding-lang"
+                aria-expanded={langOpen}
+                onClick={() => setLangOpen((v) => !v)}
+              >
+                <span className="onboarding-lang-label">{t('onboarding.language')}</span>
+                <span className="onboarding-lang-value">
+                  <Twemoji text={`${current?.flag ?? '🏳️'} ${current?.title ?? lang}`} />
+                </span>
+                <svg data-ic="chevron-down" className="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+              {langOpen && (
+                <div className="onboarding-lang-list">
+                  <LanguageList
+                    selected={lang}
+                    onSelect={(id) => {
+                      setLang(id)
+                      setLangOpen(false)
+                    }}
+                  />
+                </div>
+              )}
             </div>
           </div>
         </div>

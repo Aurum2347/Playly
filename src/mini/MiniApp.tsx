@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { emitTo, listen } from '@tauri-apps/api/event'
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window'
-import { I18nProvider, useI18n } from '../i18n'
+import { I18nProvider, isBuiltInLang, useI18n } from '../i18n'
 import Logo from '../components/Logo'
 import { loadCoverUrl, formatDuration } from '../lib/trackLoader'
 import { useCoverColor } from '../lib/coverColor'
@@ -17,6 +17,7 @@ import {
 } from '../lib/miniBridge'
 import './MiniPlayer.css'
 import IconState from '../components/IconState'
+import { useMiniPresence } from './useMiniPresence'
 
 /* Размер окна мини-плеера между запусками */
 const SIZE_KEY = 'playly-mini-size'
@@ -91,6 +92,9 @@ function MiniPlayer() {
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLSpanElement>(null)
+  /* Появление и уход окна — анимирует сам мини-плеер (см. useMiniPresence) */
+  const rootRef = useRef<HTMLDivElement>(null)
+  const phase = useMiniPresence(rootRef)
   /* Небольшое окно — громкость прячется в кнопку; широкое — обложка крупнее */
   const [size, setSize] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }))
   const [volumeOpen, setVolumeOpen] = useState(false)
@@ -147,7 +151,12 @@ function MiniPlayer() {
 
   /* ===== Связь с главным окном ===== */
   useEffect(() => {
-    const un = listen<MiniState>(MINI_STATE_EVENT, (e) => setState(e.payload))
+    const un = listen<MiniState>(MINI_STATE_EVENT, (e) => {
+      setState(e.payload)
+      if (typeof e.payload.powerSave === 'boolean') {
+        document.documentElement.classList.toggle('power-save', e.payload.powerSave)
+      }
+    })
     emitTo('main', MINI_HELLO_EVENT).catch(() => {})
     /* Окно прячется и показывается без перезагрузки — при каждом показе просим свежее состояние */
     const onVisible = () => {
@@ -165,7 +174,7 @@ function MiniPlayer() {
   /* Язык — как в главном окне */
   useEffect(() => {
     if (!state || state.lang === lang) return
-    if (state.lang === 'ru' || state.lang === 'en') setLang(state.lang)
+    if (isBuiltInLang(state.lang)) setLang(state.lang)
     else void selectCustom(state.lang)
   }, [state, lang, setLang, selectCustom])
 
@@ -286,6 +295,8 @@ function MiniPlayer() {
 
   return (
     <div
+      ref={rootRef}
+      data-phase={phase}
       className={`mini ${state?.appearance?.background === 'dark' ? 'mini-solid' : ''} ${pinned ? 'pinned' : ''} ${compact ? 'compact' : ''} ${narrow ? 'narrow' : ''} ${wide ? 'wide' : ''}`}
       style={{ '--tint': tint, '--mini-dim': state?.appearance?.dim ?? .4 } as CSSProperties}
       onWheel={(e) => {

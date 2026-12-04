@@ -37,7 +37,6 @@ interface ProfileModalProps {
 }
 
 /* Встроенные языки знаем точно, для своих переводов берём язык системы */
-const localeFor = (lang: string) => (lang === 'ru' ? 'ru-RU' : lang === 'en' ? 'en-US' : navigator.language || 'en-US')
 
 const MusicIcon = () => (
   <svg data-ic="note" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -81,7 +80,7 @@ function ProfileModalContent({
   onEditProfile,
   onPlayTrack,
 }: ProfileModalProps & { closing: boolean }) {
-  const { t, lang } = useI18n()
+  const { t, locale } = useI18n()
   const [stats, revision] = useListeningStats()
   const [period, setPeriod] = useState<StatsPeriod>('week')
 
@@ -120,7 +119,6 @@ function ProfileModalContent({
     return t('profile.timeS', { s })
   }
 
-  const locale = localeFor(lang)
   const firstSeen = stats?.firstSeen ?? null
   const daysTogether = firstSeen === null ? 0 : daysSince(firstSeen)
   const isNew = !!stats && !stats.restored && daysTogether < 7

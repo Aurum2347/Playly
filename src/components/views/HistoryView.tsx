@@ -54,8 +54,7 @@ const startOfDay = (time: number) => {
 
 /** История прослушивания: каждое начало трека, по дням, новые сверху */
 export default function HistoryView({ tracks, onSelectTrack, playingTrackId, isPlaying, onPlayToggle }: HistoryViewProps) {
-  const { lang, t } = useI18n()
-  const locale = lang === 'en' ? 'en' : 'ru'
+  const { t, locale } = useI18n()
   const events = usePlayEvents()
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)

@@ -619,6 +619,12 @@ const MINI_BLUR_CHECK: Duration = Duration::from_millis(150);
 const MINI_INTERACTION_GRACE: Duration = Duration::from_millis(600);
 /// Окно перестало двигаться — пора вернуть его в границы экрана
 const MINI_SETTLE: Duration = Duration::from_millis(250);
+/// Анимация ухода мини-плеера: WebView сам просит спрятать окно (mini_hide_ready), когда доиграет.
+/// Не ответил за это время (страница ещё грузится, зависла) — прячем сами
+const MINI_HIDE_FALLBACK: Duration = Duration::from_millis(450);
+/// События для WebView мини-плеера: «окно показано — играй появление» и «сейчас спрячем — играй уход»
+const MINI_SHOW_EVENT: &str = "mini:show";
+const MINI_HIDE_EVENT: &str = "mini:hide";
 
 #[derive(Default)]
 struct MiniState {
@@ -636,6 +642,9 @@ struct MiniState {
     armed: std::sync::atomic::AtomicBool,
     /* Номер последнего перемещения: окно встаёт в границы экрана, только когда движение закончилось */
     move_seq: std::sync::atomic::AtomicU64,
+    /* Номер идущей анимации ухода (0 — окно не прячется) и счётчик таких номеров */
+    hiding: std::sync::atomic::AtomicU64,
+    hide_seq: std::sync::atomic::AtomicU64,
 }
 
 impl MiniState {
@@ -744,7 +753,7 @@ fn watch_mini_blur(app: tauri::AppHandle, w: tauri::WebviewWindow) {
                 let _ = w.set_focus();
                 continue;
             }
-            let _ = w.hide();
+            hide_mini_window(&app, &w);
             *state.hidden_at.lock().unwrap() = Some(Instant::now());
             break;
         }
@@ -800,7 +809,7 @@ fn mini_window(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
         }
         tauri::WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
-            let _ = win.hide();
+            hide_mini_window(&handle, &win);
         }
         _ => {}
     });
@@ -879,8 +888,10 @@ fn toggle_mini_window(app: &tauri::AppHandle, w: &tauri::WebviewWindow, anchor: 
         .unwrap()
         .take()
         .is_some_and(|t| t.elapsed() < Duration::from_millis(350));
-    if just_hidden || w.is_visible().unwrap_or(false) {
-        let _ = w.hide();
+    /* Окно, которое уже уходит, считается спрятанным: повторный клик возвращает его */
+    let hiding = state.hiding.load(std::sync::atomic::Ordering::Acquire) != 0;
+    if just_hidden || (w.is_visible().unwrap_or(false) && !hiding) {
+        hide_mini_window(app, w);
         return;
     }
     show_mini_window(app, w, anchor);
@@ -888,15 +899,20 @@ fn toggle_mini_window(app: &tauri::AppHandle, w: &tauri::WebviewWindow, anchor: 
 
 fn show_mini_window(app: &tauri::AppHandle, w: &tauri::WebviewWindow, anchor: Option<tauri::PhysicalPosition<f64>>) {
     let state = app.state::<MiniState>();
-    if w.is_visible().unwrap_or(false) {
+    /* Окно ещё доигрывает уход — передумали: отменяем, и оно возвращается с того же места */
+    let was_hiding = state.hiding.swap(0, std::sync::atomic::Ordering::AcqRel) != 0;
+    if w.is_visible().unwrap_or(false) && !was_hiding {
         let _ = w.set_focus();
         return;
     }
-    if !state.user_placed.load(std::sync::atomic::Ordering::Relaxed) {
+    if !was_hiding && !state.user_placed.load(std::sync::atomic::Ordering::Relaxed) {
         place_mini(app, w, anchor);
     }
     let _ = w.show();
     let _ = w.set_focus();
+    /* Появление играет WebView: до показа он стоит прозрачным (так его оставил уход), поэтому
+       прежний кадр не мелькает. Событие — после show(): у спрятанного окна анимации не идут */
+    let _ = w.emit_to(MINI_LABEL, MINI_SHOW_EVENT, ());
     state.armed.store(false, std::sync::atomic::Ordering::Relaxed);
     watch_mini_blur(app.clone(), w.clone());
 }
@@ -925,7 +941,51 @@ fn toggle_mini_player(app: tauri::AppHandle) {
 #[command]
 fn hide_mini_player(app: tauri::AppHandle) {
     if let Some(w) = app.get_webview_window(MINI_LABEL) {
+        hide_mini_window(&app, &w);
+    }
+}
+
+/// Спрятать мини-плеер с анимацией: WebView проигрывает уход и вызывает mini_hide_ready;
+/// окно пропадает по-настоящему только тогда (или через MINI_HIDE_FALLBACK, если ответа нет)
+fn hide_mini_window(app: &tauri::AppHandle, w: &tauri::WebviewWindow) {
+    if !w.is_visible().unwrap_or(false) {
+        return;
+    }
+    let state = app.state::<MiniState>();
+    let seq = state.hide_seq.fetch_add(1, std::sync::atomic::Ordering::AcqRel) + 1;
+    /* Уход уже идёт — второй не начинаем */
+    if state
+        .hiding
+        .compare_exchange(0, seq, std::sync::atomic::Ordering::AcqRel, std::sync::atomic::Ordering::Acquire)
+        .is_err()
+    {
+        return;
+    }
+    let _ = w.emit_to(MINI_LABEL, MINI_HIDE_EVENT, seq);
+    let (app, w) = (app.clone(), w.clone());
+    thread::spawn(move || {
+        thread::sleep(MINI_HIDE_FALLBACK);
+        finish_mini_hide(&app, &w, seq);
+    });
+}
+
+/// Уход доигран: прячем окно, если его за это время не показали снова
+fn finish_mini_hide(app: &tauri::AppHandle, w: &tauri::WebviewWindow, seq: u64) {
+    let state = app.state::<MiniState>();
+    if state
+        .hiding
+        .compare_exchange(seq, 0, std::sync::atomic::Ordering::AcqRel, std::sync::atomic::Ordering::Acquire)
+        .is_ok()
+    {
         let _ = w.hide();
+    }
+}
+
+/// WebView мини-плеера доиграл анимацию ухода (seq — номер из события mini:hide)
+#[command]
+fn mini_hide_ready(app: tauri::AppHandle, seq: u64) {
+    if let Some(w) = app.get_webview_window(MINI_LABEL) {
+        finish_mini_hide(&app, &w, seq);
     }
 }
 
@@ -970,7 +1030,7 @@ fn show_main_window(app: tauri::AppHandle) {
 
 /* ===== Обновление подменой .exe ===== */
 /*
- * С 2.0.9 установщика нет (src/install.rs): Playly.exe ставит себя сам, и любая копия для Windows —
+ * С 2.1 установщика нет (src/install.rs): Playly.exe ставит себя сам, и любая копия для Windows —
  * установленная или просто скачанная — обновляется одинаково:
  *   1. из latest.json берётся запись PORTABLE_TARGET — новый .exe с подписью;
  *   2. он скачивается и проверяется ключом обновлений и кладётся рядом как *.update.exe;
@@ -1458,6 +1518,7 @@ fn main() {
             schedule_webview_cache_wipe,
             toggle_mini_player,
             hide_mini_player,
+            mini_hide_ready,
             set_mini_pinned,
             show_main_window,
             mini_user_moved,

@@ -1,7 +1,7 @@
 import { exists } from '@tauri-apps/plugin-fs'
 import { join } from '@tauri-apps/api/path'
 import { useEffect, useState } from 'react'
-import PlayerDialog from './PlayerDialog'
+import WhatsNewModal from './WhatsNewModal'
 import { applyIconSvg, normalizeAppIcon } from '../lib/appIcon'
 import { appIconSvg } from '../lib/appIconAssets'
 import {
@@ -15,7 +15,6 @@ import {
   loadThemeSetting,
 } from './views/settings/helpers'
 import { APP_VERSION } from '../lib/version'
-import { useI18n } from '../i18n'
 
 /* Каждый шаг сам по себе: не загрузился шрифт — тема и иконка всё равно применяются */
 async function step(name: string, run: () => Promise<void>) {
@@ -31,8 +30,9 @@ async function step(name: string, run: () => Promise<void>) {
  * а после обновления — предложение посмотреть список изменений.
  */
 export default function PersonalizationHost({ onOpenChanges }: { onOpenChanges: () => void }) {
-  const { t } = useI18n()
   const [updated, setUpdated] = useState(false)
+  /* Версия до обновления — для «2.0.8 → 2.1.0» в окне; null, если неизвестна */
+  const [fromVersion, setFromVersion] = useState<string | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -65,6 +65,7 @@ export default function PersonalizationHost({ onOpenChanges }: { onOpenChanges: 
       /* Первый запуск после онбординга версию уже записал — окно не появится */
       const seen = settings.lastSeenVersion
       const changed = settings.pendingUpdateVersion === APP_VERSION || (typeof seen === 'string' && seen !== APP_VERSION)
+      setFromVersion(typeof seen === 'string' && seen !== APP_VERSION ? seen : null)
       setUpdated(changed)
       if (seen !== APP_VERSION || settings.pendingUpdateVersion != null) {
         await writeSettingsRaw({ lastSeenVersion: APP_VERSION, pendingUpdateVersion: null, pendingUpdateNotes: null })
@@ -76,33 +77,14 @@ export default function PersonalizationHost({ onOpenChanges }: { onOpenChanges: 
   }, [])
 
   return (
-    <>
-      <PlayerDialog
-        open={updated}
-        title={t('whatsNew.title')}
-        subtitle={t('whatsNew.version', { v: APP_VERSION })}
-        onClose={() => setUpdated(false)}
-      >
-        <div className="update-welcome">
-          <span className="update-welcome-icon" aria-hidden="true">
-            <svg data-ic="sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z" /><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" /></svg>
-          </span>
-          <p className="player-dialog-copy">{t('whatsNew.text')}</p>
-        </div>
-        <footer className="frame-modal-actions">
-          <button className="btn" onClick={() => setUpdated(false)}>{t('whatsNew.later')}</button>
-          <button
-            data-initial-focus
-            className="btn btn-primary"
-            onClick={() => {
-              setUpdated(false)
-              onOpenChanges()
-            }}
-          >
-            {t('whatsNew.open')}
-          </button>
-        </footer>
-      </PlayerDialog>
-    </>
+    <WhatsNewModal
+      open={updated}
+      from={fromVersion}
+      onClose={() => setUpdated(false)}
+      onOpenChanges={() => {
+        setUpdated(false)
+        onOpenChanges()
+      }}
+    />
   )
 }

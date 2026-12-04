@@ -88,7 +88,7 @@
   grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
   gap: 10px;
   overflow-y: auto;
-  padding-right: 4px;
+  padding-inline-end: 4px;
 }
 
 .cp-item {
@@ -100,7 +100,7 @@
   border: 1px solid transparent;
   background: transparent;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
   font-family: inherit;
   min-width: 0;
   transition: background 0.12s ease, border-color 0.12s ease, transform 0.12s ease;

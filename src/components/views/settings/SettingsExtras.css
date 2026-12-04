@@ -17,7 +17,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 11px 6px 7px;
+  padding-block: 6px; padding-inline: 7px 11px;
   border-radius: 999px;
   border: 1px solid var(--border-soft);
   background: var(--element);
@@ -152,7 +152,7 @@
 /* Полоса — доля этой части в общем кеше */
 .cache-bar {
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 0;
   bottom: 0;
   background: var(--element-strong);
@@ -160,7 +160,7 @@
 }
 
 .cache-item-name { position: relative; flex: 1; color: var(--text-secondary); font-weight: 500; }
-.cache-item-meta { margin-left: 8px; color: var(--text-faint); font-weight: 400; }
+.cache-item-meta { margin-inline-start: 8px; color: var(--text-faint); font-weight: 400; }
 .cache-item-size { position: relative; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .cache-data-note { padding: 2px 2px 0; font-size: 12px; color: var(--text-faint); }
 
@@ -195,7 +195,7 @@
 
 .bd-mock > div { background: rgba(var(--bg-elevated-rgb), var(--ui-alpha)); backdrop-filter: blur(8px); }
 .bd-mock-top { grid-column: 1 / -1; border-bottom: 1px solid var(--border-faint); }
-.bd-mock-side { display: flex; flex-direction: column; gap: 8%; padding: 10% 12%; border-right: 1px solid var(--border-faint); }
+.bd-mock-side { display: flex; flex-direction: column; gap: 8%; padding: 10% 12%; border-inline-end: 1px solid var(--border-faint); }
 .bd-mock-side i { display: block; height: 6px; border-radius: 3px; background: var(--element-strong); }
 .bd-mock-side i:first-child { height: 18px; border-radius: 6px; margin-bottom: 6%; }
 
@@ -293,7 +293,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 8px 8px 12px;
+  padding-block: 8px; padding-inline: 12px 8px;
   border-radius: 12px;
   background: var(--element);
   border: 1px solid var(--border-soft);
@@ -412,7 +412,7 @@
 .particle-kind-edit {
   position: absolute;
   top: 5px;
-  right: 5px;
+  inset-inline-end: 5px;
   width: 22px;
   height: 22px;
   border-radius: 7px;
@@ -502,7 +502,7 @@
 
 .cp-preview-label {
   position: absolute;
-  left: 12px;
+  inset-inline-start: 12px;
   top: 10px;
   font-size: 10px;
   font-weight: 700;

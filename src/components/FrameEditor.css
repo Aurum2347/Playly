@@ -34,7 +34,7 @@ body.is-panning * { cursor: grabbing !important; }
   font-weight: 600;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  text-align: end;
 }
 
 .zoom-control-reset { height: 32px; padding: 0 10px; }

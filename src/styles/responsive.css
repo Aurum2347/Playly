@@ -64,7 +64,7 @@
 .sidebar { min-height: 0; overflow-y: auto; }
 @media (max-width: 820px) {
   .settings-content { flex-direction: column; }
-  .settings-nav-sidebar { width: 100%; padding: 4px 0; border-right: 0; border-bottom: 1px solid var(--border); }
+  .settings-nav-sidebar { width: 100%; padding: 4px 0; border-inline-end: 0; border-bottom: 1px solid var(--border); }
   .settings-nav { flex-direction: row; overflow-x: auto; gap: 4px; }
   .settings-nav .nav-section-label { display: none; }
   .settings-nav .nav-item { flex: 0 0 auto; white-space: nowrap; padding: 10px 12px; }

@@ -58,6 +58,7 @@ export const en = {
     nickname: 'Nickname',
     nicknamePlaceholder: 'Enter your nickname',
     saving: 'Saving...',
+    language: 'Interface language',
     saveError: 'Failed to save the profile. Check access permissions.',
   },
   titlebar: {
@@ -393,6 +394,19 @@ export const en = {
       langNames: {
         ru: 'Russian',
         en: 'English',
+        'pirate-ru': 'Pirate (Russian)',
+        'pirate-en': 'Pirate (English)',
+        'lolcat-ru': 'LOLCAT (Russian)',
+        'lolcat-en': 'LOLCAT (English)',
+        morse: 'Morse code',
+        la: 'Latin',
+      },
+      langSearch: 'Find a language',
+      langNothing: 'Nothing found',
+      langGroups: {
+        official: 'Languages',
+        fun: 'Just for fun',
+        custom: 'Your translations',
       },
       customTitle: 'Custom translation',
       customText:
@@ -630,22 +644,50 @@ export const en = {
     back: 'About',
     current: 'Current version',
     expand: 'Details',
+    onlyIn: 'The list of changes is available only in English and Russian.',
     collapse: 'Collapse',
     entries: [
       {
-        version: '2.0.9',
+        version: '2.1.0',
         date: '2026-12-04',
-        title: 'Playly without an installer',
+        title: 'Playly in 38 languages, no installer',
         sections: [
+          {
+            title: 'Languages',
+            groups: [
+              {
+                items: [
+                  'The interface is translated into 38 languages: Ukrainian, Belarusian, Kazakh, German, French, Spanish, Portuguese, Turkish, Japanese, Chinese, Korean and many more. Pick one in Settings → Language & system, the list has search.',
+                  'On first launch Playly switches to the language of Windows.',
+                  'Arabic, Persian and Hebrew are written right to left: the interface is mirrored, while the player buttons, seek bar and time stay as usual.',
+                  'Fun languages: Pirate (Russian and English), LOLCAT (Russian and English), Morse code and Latin.',
+                  'The list of changes is still written in English and Russian.',
+                ],
+              },
+            ],
+          },
           {
             title: 'Installation',
             groups: [
               {
                 items: [
-                  'The setup program is gone: GitHub now ships a single Playly.exe. Run it as is, or install it with the button on first launch or in Settings → System → Installation.',
+                  'The setup program is gone: GitHub now ships a single Playly.exe. Run it as is, or install it in Settings → Language & system → Installation.',
                   'Installed Playly shows up in the Start menu and in Windows Apps, opens .playly files, and can be removed from there or from Settings - optionally together with settings and the library.',
                   'Copies installed by the old setup move to the new scheme on update: the folder, shortcuts and autostart are kept.',
                   'A Microsoft Store version is prepared: the Store installs and updates it.',
+                ],
+              },
+            ],
+          },
+          {
+            title: 'Interface',
+            groups: [
+              {
+                items: [
+                  'The “Playly updated” window is redesigned.',
+                  'Icons come alive on click, not only on hover: the shuffle arrows swap places, repeat spins.',
+                  'The tray mini player now fades in smoothly, not only out.',
+                  'The playlist list in the sidebar is no longer blurry.',
                 ],
               },
             ],
@@ -1410,6 +1452,9 @@ export const en = {
   whatsNew: {
     title: 'Playly has been updated',
     version: 'Version {v}',
+    fromTo: 'Updated from version {from} to version {to}',
+    highlights: 'Highlights of {v}',
+    more: { one: '{n} more change in the full list', other: '{n} more changes in the full list' },
     text: 'New features and fixes are already in place. Want to see what changed?',
     later: 'Later',
     open: 'What’s new',
@@ -1584,7 +1629,7 @@ export const en = {
     desc: 'Turns off animations, animated covers, avatars and banners, and particles; shows 25 tracks per page and uses system context menus. Your settings come back when you turn it off.',
     promptTitle: 'Turn on power saving?',
     promptBody: 'This device looks low-powered ({ram} GB RAM, {cpu} CPU threads). Power saving turns off heavy effects so Playly runs smoother.',
-    promptLater: 'This is only a rough estimate. You can change it anytime in Settings → System.',
+    promptLater: 'This is only a rough estimate. You can change it anytime in Settings → Language & system.',
     promptNo: 'No, thanks',
     promptYes: 'Turn on',
   },
@@ -1659,8 +1704,5 @@ export const en = {
     removeData: 'Also delete settings and library',
     removeDataDesc: 'Playly playlists, covers, history and settings. Music files in your folders stay',
     uninstallYes: 'Uninstall',
-    promptTitle: 'Install Playly?',
-    promptSub: 'It will appear in the Start menu and Apps, and .playly files will open in it',
-    promptLater: 'Not now',
   },
 }

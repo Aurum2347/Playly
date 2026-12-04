@@ -66,7 +66,7 @@
   align-items: center;
   gap: 7px;
   height: 34px;
-  padding: 0 14px 0 5px;
+  padding-block: 0; padding-inline: 5px 14px;
   border-radius: 999px;
   background: var(--element);
   border: 1px solid var(--border-soft);
@@ -132,7 +132,7 @@
 
 .home-hero-backdrop img {
   position: absolute;
-  right: -10%;
+  inset-inline-end: -10%;
   top: 50%;
   width: 70%;
   aspect-ratio: 1;
@@ -176,7 +176,7 @@
 }
 
 @keyframes heroInfoIn {
-  from { opacity: 0; transform: translateX(-8px); }
+  from { opacity: 0; transform: translateX(calc(-8px * var(--dir, 1))); }
   to   { opacity: 1; transform: none; }
 }
 
@@ -251,7 +251,7 @@
   min-width: 32px;
 }
 
-.home-hero-time:last-child { text-align: right; }
+.home-hero-time:last-child { text-align: end; }
 
 .home-hero-bar {
   flex: 1;
@@ -343,8 +343,11 @@
   transition: opacity 0.25s ease;
 }
 
-.home-row-wrap::before { left: 0; background: linear-gradient(to right, var(--bg), transparent); }
-.home-row-wrap::after { right: 0; background: linear-gradient(to left, var(--bg), transparent); }
+.home-row-wrap::before { inset-inline-start: 0; background: linear-gradient(to right, var(--bg), transparent); }
+.home-row-wrap::after { inset-inline-end: 0; background: linear-gradient(to left, var(--bg), transparent); }
+/* Справа налево: начало ряда справа, затемнения меняются направлением */
+[dir="rtl"] .home-row-wrap::before { background: linear-gradient(to left, var(--bg), transparent); }
+[dir="rtl"] .home-row-wrap::after { background: linear-gradient(to right, var(--bg), transparent); }
 .home-row-wrap.fade-left::before,
 .home-row-wrap.fade-right::after { opacity: 1; }
 
@@ -398,7 +401,7 @@
 
 .home-card-play {
   position: absolute;
-  right: 8px;
+  inset-inline-end: 8px;
   bottom: 8px;
   width: 38px;
   height: 38px;
@@ -419,7 +422,7 @@
 
 .home-card-eq {
   position: absolute;
-  left: 8px;
+  inset-inline-start: 8px;
   bottom: 8px;
   display: flex;
   align-items: flex-end;
@@ -476,7 +479,7 @@
 
 @keyframes homeCardLeave {
   from { opacity: 1; transform: none; }
-  to   { opacity: 0; transform: translateX(-24px) scale(0.92); }
+  to   { opacity: 0; transform: translateX(calc(-24px * var(--dir, 1))) scale(0.92); }
 }
 
 /* ===== Недавно добавленные ===== */
@@ -499,7 +502,7 @@
   background: transparent;
   color: inherit;
   font-family: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease;
   animation: homeCardIn 0.4s ease backwards;

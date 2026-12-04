@@ -23,14 +23,30 @@ html.mini-window #root {
   background: #121214;
   color: #f2f2f4;
   user-select: none;
-  animation: miniIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 :root[data-theme='light'] .mini { border-color: rgba(0, 0, 0, 0.12); }
 
-@keyframes miniIn {
-  from { opacity: 0; transform: translateY(8px) scale(0.98); }
-  to   { opacity: 1; transform: none; }
+/* Появление и уход окна (useMiniPresence): спрятанное окно остаётся прозрачным, поэтому при показе
+   не мелькает прежний кадр. Переходы, а не keyframes: показ во время ухода разворачивает движение
+   с того же места. Экономия ресурсов и «уменьшить движение» — мгновенно */
+.mini[data-phase='out'] {
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.power-save) .mini {
+    transition:
+      opacity var(--ic-dur, 280ms) var(--ic-ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+      transform var(--ic-dur, 280ms) var(--ic-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+  }
+  /* Уход короче и с разгоном — как у системного исчезновения окна */
+  html:not(.power-save) .mini[data-phase='out'] {
+    transition-duration: var(--ic-fast, 160ms);
+    transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+  }
 }
 
 /* Фон: размытая обложка в цвет трека */
@@ -66,7 +82,7 @@ html.mini-window #root {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 8px 0 14px;
+  padding-block: 8px 0; padding-inline: 14px 8px;
   height: 34px;
   flex-shrink: 0;
   cursor: grab;
@@ -112,7 +128,7 @@ html.mini-window #root {
 .mini-menu {
   position: fixed;
   top: 38px;
-  right: 8px;
+  inset-inline-end: 8px;
   z-index: 20;
   min-width: 190px;
   max-width: calc(100vw - 16px);
@@ -146,7 +162,7 @@ html.mini-window #root {
   font-family: inherit;
   font-size: 12px;
   font-weight: 500;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   transition: background-color 0.12s ease, color 0.12s ease;
 }
@@ -283,7 +299,7 @@ html.mini-window #root {
   position: absolute;
   width: 11px;
   height: 11px;
-  margin-left: -5.5px;
+  margin-inline-start: -5.5px;
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
@@ -395,7 +411,7 @@ html.mini-window #root {
 
 .mini-volume-value {
   width: 26px;
-  text-align: right;
+  text-align: end;
   font-size: 10px;
   font-weight: 600;
   color: rgba(255, 255, 255, 0.6);
@@ -407,7 +423,7 @@ html.mini-window #root {
 
 .mini-volume-pop {
   position: absolute;
-  right: 0;
+  inset-inline-end: 0;
   bottom: calc(100% + 6px);
   width: 190px;
   padding: 8px 10px;
@@ -422,7 +438,7 @@ html.mini-window #root {
 .mini.wide .mini-volume-row { max-width: 380px; }
 
 /* ===== Узкое окно ===== */
-.mini.narrow .mini-body { gap: 12px; padding-left: 12px; padding-right: 12px; }
+.mini.narrow .mini-body { gap: 12px; padding-inline-start: 12px; padding-inline-end: 12px; }
 .mini.narrow .mini-cover { max-width: 40%; }
 
 /* ===== Низкое окно: название и кнопки рядом с обложкой, тонкая полоса прогресса по низу ===== */
@@ -450,7 +466,7 @@ html.mini-window #root {
 
 /* В низком окне меню раскладывается в две колонки, чтобы влезть без прокрутки */
 .mini.compact .mini-menu {
-  left: 8px;
+  inset-inline-start: 8px;
   min-width: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -493,3 +509,7 @@ html.mini-window #root {
 .mini.mini-solid .mini-bg img { opacity: 0; }
 .mini.mini-solid .mini-bg::after { background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 60%); }
 .mini-bg img { transition: opacity 0.4s ease; }
+
+/* Справа налево: меню у левого края и раскрывается от своего угла */
+[dir="rtl"] .mini-menu { transform-origin: top left; }
+[dir="rtl"] .mini-volume-pop { transform-origin: bottom left; }

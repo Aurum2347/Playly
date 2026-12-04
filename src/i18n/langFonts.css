@@ -1,0 +1,27 @@
+/* ===== Шрифты для письменностей, которых нет в Inter =====
+ * Inter (в сборке) покрывает латиницу, кириллицу, греческий и вьетнамский. Для остальных языков после
+ * Inter идут системные шрифты Windows этой письменности: латиница внутри текста остаётся в Inter.
+ * Атрибут lang ставит I18nProvider (<html lang>), правила действуют во всех окнах Playly.
+ */
+html:lang(zh-CN) body {
+  font-family: 'Inter', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+}
+html:lang(zh-TW) body {
+  font-family: 'Inter', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'Segoe UI', sans-serif;
+}
+html:lang(ja) body {
+  font-family: 'Inter', 'Yu Gothic UI', 'Meiryo UI', 'Meiryo', 'Segoe UI', sans-serif;
+}
+html:lang(ko) body {
+  font-family: 'Inter', 'Malgun Gothic', 'Segoe UI', sans-serif;
+}
+html:lang(th) body {
+  font-family: 'Inter', 'Leelawadee UI', 'Segoe UI', sans-serif;
+}
+html:lang(hi) body {
+  font-family: 'Inter', 'Nirmala UI', 'Segoe UI', sans-serif;
+}
+html:lang(ar) body, html:lang(fa) body, html:lang(he) body,
+html:lang(ka) body, html:lang(hy) body {
+  font-family: 'Inter', 'Segoe UI', 'Segoe UI Historic', sans-serif;
+}

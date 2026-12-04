@@ -22,7 +22,7 @@ html.notice-window #root {
   width: 100%;
   display: flex;
   gap: 12px;
-  padding: 12px 34px 12px 12px;
+  padding-block: 12px; padding-inline: 12px 34px;
   border-radius: 14px;
   color: #f2f2f4;
   background: linear-gradient(180deg, rgba(28, 28, 33, 0.97), rgba(16, 16, 19, 0.98));
@@ -71,7 +71,7 @@ html.notice-window #root {
 .notice-close {
   position: absolute;
   top: 8px;
-  right: 8px;
+  inset-inline-end: 8px;
   width: 22px;
   height: 22px;
   border-radius: 6px;

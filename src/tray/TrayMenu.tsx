@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { emitTo, listen } from '@tauri-apps/api/event'
 import { invoke } from '@tauri-apps/api/core'
-import { I18nProvider, useI18n } from '../i18n'
+import { I18nProvider, isBuiltInLang, useI18n } from '../i18n'
 import Logo from '../components/Logo'
 import { loadCoverUrl } from '../lib/trackLoader'
 import { useCoverColor } from '../lib/coverColor'
@@ -79,7 +79,7 @@ function TrayMenu() {
   /* Язык — как в главном окне */
   useEffect(() => {
     if (!state || state.lang === lang) return
-    if (state.lang === 'ru' || state.lang === 'en') setLang(state.lang)
+    if (isBuiltInLang(state.lang)) setLang(state.lang)
     else void selectCustom(state.lang)
   }, [state, lang, setLang, selectCustom])
 

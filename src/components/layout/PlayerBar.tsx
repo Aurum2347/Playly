@@ -5,7 +5,7 @@ import type { Track } from '../../App'
 import { useI18n } from '../../i18n'
 import CoverMenu from '../CoverMenu'
 import type { CoverMenuTarget } from '../CoverMenu'
-import { usePresence } from '../views/shared'
+import { menuLeftAt, usePresence } from '../views/shared'
 import './PlayerBar.css'
 import { QueueButton, SpeedControl } from './PlayerExtras'
 
@@ -145,7 +145,7 @@ export default function PlayerBar({
     if (!target.classList.contains('p-name') && !target.classList.contains('p-artist')) return
     setCoverMenu(null)
     setCtxMenu({
-      x: Math.min(e.clientX, window.innerWidth - 240),
+      x: menuLeftAt(e.clientX, 240),
       y: Math.min(e.clientY, window.innerHeight - 140),
     })
   }

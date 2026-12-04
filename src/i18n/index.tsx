@@ -14,6 +14,9 @@ import { invoke } from '@tauri-apps/api/core'
 import { readSettingsRaw, writeSettingsRaw } from '../components/views/settings/helpers'
 import { ru } from './ru'
 import { en } from './en'
+import { morseDict } from './morse'
+import './langFonts.css'
+import { detectLanguage, getLang, intlLocale, isBuiltInLang, pluralForm } from './registry'
 import {
   INTERNAL_KEYS,
   hasReportIssues,
@@ -27,21 +30,54 @@ import {
   type Dict,
 } from './customLang'
 
-/* ===== Встроенные переводы ===== */
+/* ===== Встроенные переводы: ru и en в сборке, остальные — по требованию ===== */
 const builtIn: Record<BaseLang, Dict> = { ru, en }
+const loaders = import.meta.glob<{ default: Dict }>('./locales/*.json')
+const loaded = new Map<string, Dict>([
+  ['ru', ru],
+  ['en', en],
+])
+
+/* Словарь встроенного языка (с подгрузкой). null — такого языка нет или файл не загрузился */
+async function loadBuiltIn(id: string): Promise<Dict | null> {
+  const ready = loaded.get(id)
+  if (ready) return ready
+  if (!isBuiltInLang(id)) return null
+  let dict: Dict
+  if (id === 'morse') dict = morseDict(en as Dict)
+  else {
+    const load = loaders[`./locales/${id}.json`]
+    if (!load) return null
+    try {
+      dict = (await load()).default
+    } catch (e) {
+      console.error(`[i18n] Не удалось загрузить язык ${id}:`, e)
+      return null
+    }
+  }
+  loaded.set(id, dict)
+  return dict
+}
 
 /*
- * Список изменений и «Что нового» — только встроенные (русский и английский): свой перевод их не меняет
- * и в шаблон перевода они не попадают. Пока выбран свой перевод, эти тексты показываются на том
- * встроенном языке, который был включён последним. Проверка своих переводов — в customLang.ts.
+ * Список изменений (changelog.entries) есть только на русском и английском: для остальных языков он
+ * берётся из базового языка перевода. Свой перевод из папки languages не меняет ни список изменений,
+ * ни «Что нового» — пока он выбран, эти тексты показываются на последнем включённом базовом языке.
+ * Проверка своих переводов — в customLang.ts.
  */
+const isEntriesKey = (key: string) => key === 'changelog.entries' || key.startsWith('changelog.entries.')
 
-/* ===== Список встроенных языков ===== */
+/* ===== Список встроенных языков (для выбора) ===== */
 // eslint-disable-next-line react-refresh/only-export-components
-export const LANGS: Array<{ id: string; flag: string; title: string }> = [
-  { id: 'ru', flag: ru.config.iconemoji, title: ru.config.title },
-  { id: 'en', flag: en.config.iconemoji, title: en.config.title },
-]
+export { LANGUAGES, isBuiltInLang, getLang, intlLocale, type LangInfo } from './registry'
+
+/* Языки системы по порядку предпочтения */
+function systemLanguages(): string[] {
+  const list = navigator.languages?.length ? [...navigator.languages] : []
+  if (navigator.language) list.push(navigator.language)
+  return list
+}
+const detectLang = () => detectLanguage(systemLanguages())
 
 export interface CustomLangMeta {
   id: string // имя файла
@@ -66,25 +102,6 @@ export interface LangWarning {
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e ?? ''))
-
-/* ===== Автоопределение языка ОС: ru/be → русский, иначе английский ===== */
-function detectLang(): string {
-  const nav = (navigator.language || '').toLowerCase()
-  if (nav.startsWith('ru') || nav.startsWith('be')) return 'ru'
-  return 'en'
-}
-
-/* ===== Плюрализация ===== */
-function pluralForm(lang: string, n: number): string {
-  if (lang.startsWith('ru') || lang.startsWith('be')) {
-    const m10 = n % 10
-    const m100 = n % 100
-    if (m10 === 1 && m100 !== 11) return 'one'
-    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'few'
-    return 'many'
-  }
-  return n === 1 ? 'one' : 'other'
-}
 
 /* ===== Поиск ключа "a.b.c" в словаре ===== */
 function lookup(dict: Dict | undefined, key: string): unknown {
@@ -143,6 +160,10 @@ interface I18nContextValue {
   langError: LangError | null
   langWarning: LangWarning | null
   clearLangNotices: () => void
+  /* Язык для дат и чисел (Intl) у текущего интерфейса */
+  locale: string
+  /* Название встроенного языка на языке интерфейса («Немецкий», «German»…) */
+  langName: (id: string) => string
 }
 
 const I18nContext = createContext<I18nContextValue | null>(null)
@@ -156,7 +177,15 @@ export function I18nProvider({ children, persist = true }: { children: ReactNode
   const saveLang = useCallback((language: string) => {
     if (persistRef.current) writeSettingsRaw({ language }).catch(() => {})
   }, [])
-  const [lang, setLangState] = useState<string>(() => detectLang())
+  /* Пока определённый язык подгружается, интерфейс на его базовом языке (ru/en) */
+  const [lang, setLangState] = useState<string>(() => {
+    const detected = detectLang()
+    return loaded.has(detected) ? detected : getLang(detected)?.base ?? 'en'
+  })
+  /* Словарь текущего встроенного языка */
+  const [active, setActive] = useState<{ id: string; dict: Dict } | null>(null)
+  /* Последний запрошенный язык: ответ подгрузки, которая опоздала, не применяем */
+  const requestRef = useRef<string | null>(null)
   const [custom, setCustom] = useState<{ lang: string; dict: Dict; base: 'ru' | 'en' } | null>(null)
   const [customLangs, setCustomLangs] = useState<CustomLangMeta[]>([])
   const [langError, setLangError] = useState<LangError | null>(null)
@@ -178,6 +207,7 @@ export function I18nProvider({ children, persist = true }: { children: ReactNode
   const applyCustom = useCallback((langId: string, result: Extract<CustomLangResult, { ok: true }>) => {
     const r = result.report
     const hasIssues = hasReportIssues(r)
+    requestRef.current = langId
     setCustom({ lang: langId, dict: result.dict, base: result.config.base })
     setLangState(langId)
     setLangError(null)
@@ -188,25 +218,43 @@ export function I18nProvider({ children, persist = true }: { children: ReactNode
   /* ===== Свой перевод не загрузился: остаёмся на встроенном языке и объясняем почему ===== */
   const failCustom = useCallback((file: string, kind: CustomLangErrorKind, detail?: string) => {
     console.warn(`[i18n] Перевод "${file}" не загружен: ${kind}`, detail ?? '')
-    const fallback: BaseLang = lastBuiltInRef.current ?? (detectLang() === 'ru' ? 'ru' : 'en')
+    const fallback: BaseLang = lastBuiltInRef.current ?? getLang(detectLang())?.base ?? 'en'
+    requestRef.current = fallback
     setCustom(null)
+    setActive(null)
     setLangState(fallback)
     setLangError({ kind, file, detail })
     setLangWarning(null)
     saveLang(fallback)
   }, [saveLang])
 
-  /* ===== Переключить на встроенный язык ===== */
-  const setLang = useCallback((next: string) => {
-    if (next === 'ru' || next === 'en') {
+  /* ===== Переключить на встроенный язык (подгружает словарь, если он ещё не загружен) ===== */
+  const switchBuiltIn = useCallback(
+    async (next: string, save: boolean): Promise<boolean> => {
+      requestRef.current = next
+      const dict = await loadBuiltIn(next)
+      /* Пока грузилось, выбрали другой язык */
+      if (requestRef.current !== next || !dict) return false
       setCustom(null)
+      setActive({ id: next, dict })
       setLangState(next)
       setLangError(null)
       setLangWarning(null)
-      saveLang(next)
-      rememberBuiltIn(next)
-    }
-  }, [saveLang, rememberBuiltIn])
+      if (save) {
+        saveLang(next)
+        rememberBuiltIn(getLang(next)?.base ?? 'en')
+      }
+      return true
+    },
+    [saveLang, rememberBuiltIn]
+  )
+
+  const setLang = useCallback(
+    (next: string) => {
+      if (isBuiltInLang(next)) void switchBuiltIn(next, true)
+    },
+    [switchBuiltIn]
+  )
 
   /* ===== Сканируем папку languages ===== */
   const refreshCustomLangs = useCallback(async () => {
@@ -301,10 +349,11 @@ export function I18nProvider({ children, persist = true }: { children: ReactNode
         setLastBuiltIn(savedChangelog)
       }
 
-      /* Встроенные языки есть всегда */
-      if (saved === 'ru' || saved === 'en') {
-        setLangState(saved)
-        if (savedChangelog !== saved) rememberBuiltIn(saved)
+      /* Встроенный язык: подгружаем словарь; не загрузился — его базовый язык */
+      if (isBuiltInLang(saved)) {
+        const base = getLang(saved)?.base ?? 'en'
+        if (savedChangelog !== base) rememberBuiltIn(base)
+        if (!(await switchBuiltIn(saved, false)) && requestRef.current === saved) await switchBuiltIn(base, false)
         return
       }
 
@@ -314,7 +363,12 @@ export function I18nProvider({ children, persist = true }: { children: ReactNode
         if (cancelled) return
         if (result.ok) applyCustom(saved, result)
         else failCustom(saved, result.kind, result.detail)
+        return
       }
+
+      /* Язык ещё не выбирали: язык системы (если он не ru/en, его словарь подгружается сейчас) */
+      const detected = detectLang()
+      if (!requestRef.current && !loaded.has(detected)) await switchBuiltIn(detected, false)
     })()
     /* Список своих переводов читается асинхронно — состояние меняется уже после await */
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -322,44 +376,61 @@ export function I18nProvider({ children, persist = true }: { children: ReactNode
     return () => {
       cancelled = true
     }
-  }, [applyCustom, failCustom, refreshCustomLangs, rememberBuiltIn])
+  }, [applyCustom, failCustom, refreshCustomLangs, rememberBuiltIn, switchBuiltIn])
 
-  /* Цепочка словарей: свой перевод → его базовый язык → русский */
+  const isCustomActive = !!custom && custom.lang === lang
+
+  /*
+   * Цепочка словарей. Свой перевод → его базовый язык → русский (список изменений и «Что нового» —
+   * из последнего встроенного ru/en). Встроенный язык → его базовый язык → русский (список
+   * изменений — всегда из базового). pluralLang — по правилам какого языка выбирать форму числа.
+   */
   const resolve = useCallback(
     (key: string) => {
-      const isCustomActive = !!custom && custom.lang === lang
-      const internal = isInternalKey(key)
-      /* Список изменений: свой перевод пропускаем, язык — последний встроенный (или базовый у перевода) */
-      const rawBase = isCustomActive ? (internal ? lastBuiltIn ?? custom.base : custom.base) : lang
-      const baseLang: BaseLang = rawBase === 'en' || rawBase === 'ru' ? rawBase : 'ru' // защита от неизвестного языка
-      const dicts = [isCustomActive && !internal ? custom.dict : undefined, builtIn[baseLang], builtIn.ru]
-
-      let value: unknown
-      for (const d of dicts) {
-        value = lookup(d, key)
-        if (value !== undefined) break
+      let chain: Array<[Dict | undefined, string]>
+      if (custom && custom.lang === lang) {
+        const internal = isInternalKey(key)
+        const rawBase = internal ? lastBuiltIn ?? custom.base : custom.base
+        const baseLang: BaseLang = rawBase === 'en' || rawBase === 'ru' ? rawBase : 'ru' // защита от неизвестного языка
+        chain = [
+          [internal ? undefined : custom.dict, baseLang],
+          [builtIn[baseLang], baseLang],
+        ]
+      } else {
+        const base = getLang(lang)?.base ?? 'en'
+        const own = active?.id === lang ? active.dict : loaded.get(lang)
+        chain = [
+          [isEntriesKey(key) ? undefined : own, lang],
+          [builtIn[base], base],
+        ]
       }
-      return { value, baseLang }
+      chain.push([builtIn.ru, 'ru'])
+
+      for (const [dict, pluralLang] of chain) {
+        const value = lookup(dict, key)
+        if (value !== undefined) return { value, pluralLang }
+      }
+      return { value: undefined, pluralLang: 'ru' }
     },
-    [lang, custom, lastBuiltIn]
+    [lang, custom, active, lastBuiltIn]
   )
 
   const tm = useCallback(<T,>(key: string) => resolve(key).value as T | undefined, [resolve])
 
   const t = useCallback(
     (key: string, vars?: Record<string, unknown>) => {
-      const { value, baseLang } = resolve(key)
+      const { value, pluralLang } = resolve(key)
 
       if (value !== null && typeof value === 'object') {
         /* Берём только строки: значение не того типа показывается ключом, а не роняет интерфейс */
         const obj = value as Record<string, unknown>
         const str = (v: unknown) => (typeof v === 'string' ? v : undefined)
         const count = Number(vars?.count ?? vars?.n ?? 0)
-        const form = pluralForm(baseLang, Number.isFinite(count) ? count : 0)
+        const form = pluralForm(pluralLang, Number.isFinite(count) ? count : 0)
         const template =
           str(obj[form]) ??
-          str(baseLang === 'ru' ? obj.many : obj.other) ??
           str(obj.other) ??
+          str(obj.many) ??
           str(obj.one) ??
           Object.values(obj).map(str).find((v) => v !== undefined) ??
           key
@@ -370,6 +441,34 @@ export function I18nProvider({ children, persist = true }: { children: ReactNode
       return key
     },
     [resolve]
+  )
+
+  /* ===== Язык и направление письма окна: <html lang dir> ===== */
+  const uiLang = isCustomActive ? custom.base : lang
+  const locale = intlLocale(uiLang)
+  useEffect(() => {
+    const info = getLang(uiLang)
+    const root = document.documentElement
+    root.lang = info?.locale ?? 'en'
+    root.dir = info?.rtl ? 'rtl' : 'ltr'
+  }, [uiLang])
+
+  /* ===== Название языка на языке интерфейса ===== */
+  const langName = useCallback(
+    (id: string) => {
+      const info = getLang(id)
+      if (!info) return id
+      if (info.kind === 'fun') return t(`settings.system.langNames.${id}`)
+      const code = id === 'zh-CN' ? 'zh-Hans' : id === 'zh-TW' ? 'zh-Hant' : id
+      try {
+        const name = new Intl.DisplayNames([locale], { type: 'language' }).of(code)
+        if (name && name !== code) return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1)
+      } catch {
+        /* Нет данных Intl — ниже название на самом языке */
+      }
+      return info.title
+    },
+    [locale, t]
   )
 
   const value = useMemo<I18nContextValue>(
@@ -386,8 +485,10 @@ export function I18nProvider({ children, persist = true }: { children: ReactNode
       langError,
       langWarning,
       clearLangNotices,
+      locale,
+      langName,
     }),
-    [lang, setLang, t, tm, customLangs, refreshCustomLangs, createTemplate, selectCustom, openLanguagesFolder, langError, langWarning, clearLangNotices]
+    [lang, setLang, t, tm, customLangs, refreshCustomLangs, createTemplate, selectCustom, openLanguagesFolder, langError, langWarning, clearLangNotices, locale, langName]
   )
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>

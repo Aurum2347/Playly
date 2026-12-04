@@ -10,8 +10,8 @@
 .settings-nav-sidebar {
   width: 220px;
   flex-shrink: 0;
-  border-right: 1px solid var(--border-faint);
-  padding: 12px 12px 1px 0px;
+  border-inline-end: 1px solid var(--border-faint);
+  padding-block: 12px 1px; padding-inline: 0px 12px;
   display: flex;
   flex-direction: column;
 }
@@ -45,7 +45,7 @@
   border: none;
   background: transparent;
   font-family: inherit;
-  text-align: left;
+  text-align: start;
   width: 100%;
   position: relative;
   overflow: hidden;
@@ -68,13 +68,13 @@
 .nav-item.active::before {
   content: '';
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 50%;
   transform: translateY(-50%);
   width: 3px;
   height: 16px;
   background: var(--accent);
-  border-radius: 0 2px 2px 0;
+  border-start-start-radius: 0; border-start-end-radius: 2px; border-end-end-radius: 2px; border-end-start-radius: 0;
   animation: slideIn 0.2s ease;
 }
 
@@ -210,7 +210,7 @@
   position: absolute;
   width: 18px;
   height: 18px;
-  left: 3px;
+  inset-inline-start: 3px;
   top: 3px;
   background: var(--text-muted);
   border-radius: 50%;
@@ -222,7 +222,7 @@
 }
 
 .toggle input:checked + .toggle-slider::before {
-  transform: translateX(18px);
+  transform: translateX(calc(18px * var(--dir, 1)));
   background: var(--accent-text);
 }
 
@@ -334,7 +334,7 @@ input[type="range"]:active::-webkit-slider-thumb {
 .dropdown-menu {
   position: absolute;
   top: calc(100% + 6px);
-  right: 0;
+  inset-inline-end: 0;
   background: var(--menu);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -368,7 +368,7 @@ input[type="range"]:active::-webkit-slider-thumb {
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
   transition: background 0.12s ease, color 0.12s ease;
 }
 
@@ -387,7 +387,7 @@ input[type="range"]:active::-webkit-slider-thumb {
   height: 14px;
   color: var(--text);
   opacity: 0;
-  margin-left: auto;
+  margin-inline-start: auto;
   transition: opacity 0.15s ease;
   flex-shrink: 0;
 }
@@ -546,7 +546,7 @@ input[type="range"]:active::-webkit-slider-thumb {
 .radio-desc {
   font-size: 12px;
   color: var(--text-faint);
-  margin-left: 26px;
+  margin-inline-start: 26px;
   margin-top: -2px;
   margin-bottom: 4px;
 }
@@ -844,7 +844,7 @@ border-radius: 3px;
 
 .language-item:hover {
   background: var(--hover);
-  transform: translateX(2px);
+  transform: translateX(calc(2px * var(--dir, 1)));
 }
 
 .language-item.selected {
@@ -866,7 +866,7 @@ border-radius: 3px;
 .language-native {
   font-size: 12px;
   color: var(--text-faint);
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 
@@ -1014,7 +1014,7 @@ border-radius: 3px;
 
 .toast-bar {
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   bottom: 0;
   height: 3px;
   width: 100%;
@@ -1050,7 +1050,7 @@ border-radius: 3px;
 img.emoji {
   height: 1em;
   width: 1em;
-  margin: 0 0.05em 0 0.1em;
+  margin-block: 0; margin-inline: 0.1em 0.05em;
   vertical-align: -0.1em;
   display: inline-block;
 }
@@ -1059,7 +1059,7 @@ img.emoji {
 .btn-label img.emoji {
   width: 16px;
   height: 16px;
-  margin: 0 6px 0 0;
+  margin-block: 0; margin-inline: 0 6px;
   vertical-align: -2.5px;
 }
 
@@ -1125,3 +1125,6 @@ img.emoji {
 .language-item.broken .language-native {
   color: #ff8a8a;
 }
+
+/* Справа налево: полоска времени тоста убывает к правому краю */
+[dir="rtl"] .toast-bar { transform-origin: right; }

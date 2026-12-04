@@ -7,7 +7,8 @@ import {
 } from '@tauri-apps/plugin-autostart'
 import Twemoji from '../../../components/Twemoji'
 import Collapse from '../../Collapse'
-import { useI18n, LANGS } from '../../../i18n'
+import { useI18n, getLang } from '../../../i18n'
+import LanguageList from '../../LanguagePicker'
 import { LangNotices } from './LangNotices'
 import { DEFAULT_DISCORD_PARTS, DISCORD_PART_KEYS, type DiscordParts } from '../../../lib/discord'
 import DiscordPreview from './DiscordPreview'
@@ -84,14 +85,13 @@ export default function SystemSection({
   }
 
   /* Что показывать на кнопке выбора языка */
-  const currentMeta =
-    LANGS.find((l) => l.id === lang) ??
-    customLangs.find((c) => c.id === lang) ??
-    LANGS[0]
-  const currentFlag = 'flag' in currentMeta ? currentMeta.flag : currentMeta.iconemoji
+  const builtInMeta = getLang(lang)
+  const customMeta = customLangs.find((c) => c.id === lang)
+  const currentFlag = builtInMeta?.flag ?? customMeta?.iconemoji ?? '🏳️'
+  const currentTitle = builtInMeta?.title ?? customMeta?.title ?? lang
 
   const handleApply = async () => {
-    if (tempLang === 'ru' || tempLang === 'en') {
+    if (getLang(tempLang)) {
       setLang(tempLang)
       setIsLangModalOpen(false)
       return
@@ -122,7 +122,7 @@ export default function SystemSection({
               }}
             >
               <span className="btn-label">
-                <Twemoji text={`${currentFlag} ${currentMeta.title}`} />
+                <Twemoji text={`${currentFlag} ${currentTitle}`} />
               </span>
               <svg data-ic="chevron-down"
                 className="chevron"
@@ -281,38 +281,7 @@ export default function SystemSection({
               </a>
             </div>
 
-            <div className="language-list">
-              {/* Встроенные языки */}
-              {LANGS.map((l) => (
-                <div
-                  key={l.id}
-                  className={`language-item ${tempLang === l.id ? 'selected' : ''}`}
-                  onClick={() => setTempLang(l.id)}
-                >
-                  <span className="language-flag">
-                    <Twemoji text={l.flag} />
-                  </span>
-                  <span className="language-name">{t(`settings.system.langNames.${l.id}`)}</span>
-                  <span className="language-native">{l.title}</span>
-                </div>
-              ))}
-
-              {/* Кастомные языки из папки languages */}
-              {customLangs.map((cl) => (
-                <div
-                  key={cl.id}
-                  className={`language-item ${tempLang === cl.id ? 'selected' : ''} ${cl.error ? 'broken' : ''}`}
-                  onClick={() => setTempLang(cl.id)}
-                  title={cl.error ? t('settings.system.langBroken') : undefined}
-                >
-                  <span className="language-flag">
-                    <Twemoji text={cl.iconemoji} />
-                  </span>
-                  <span className="language-name">{cl.title}</span>
-                  <span className="language-native">{cl.error ? t('settings.system.langBroken') : cl.id}</span>
-                </div>
-              ))}
-            </div>
+            <LanguageList selected={tempLang} onSelect={setTempLang} showCustom />
 
             {/* ===== Свой перевод: шаблон + папка ===== */}
             <div className="lang-info-card">
@@ -321,7 +290,7 @@ export default function SystemSection({
               <div style={{ display: 'flex', gap: 8 }}>
                 <button
                   className="btn"
-                  onClick={() => createTemplate(tempLang === 'ru' ? 'ru' : 'en')}
+                  onClick={() => createTemplate(getLang(tempLang)?.base ?? (tempLang === 'ru' ? 'ru' : 'en'))}
                 >
                   {t('settings.system.createTemplate')}
                 </button>

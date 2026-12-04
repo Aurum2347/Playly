@@ -53,7 +53,7 @@ assert.ok(icon.colorIconSvg({ background: '#112233', foreground: '#445566', roun
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)))
 const conf = JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url)))
-assert.equal(pkg.version, '2.0.9')
+assert.equal(pkg.version, '2.1.0')
 assert.equal(conf.version, pkg.version)
 /* Версия для интерфейса (заставка, «О программе», «Что нового») должна совпадать с package.json */
 assert.equal(/APP_VERSION = '([^']+)'/.exec(readFileSync(new URL('../src/lib/version.ts', import.meta.url), 'utf8'))?.[1], pkg.version)
@@ -152,4 +152,81 @@ const cl = await moduleAt('src/i18n/customLang.ts')
   assert.equal(cl.parseCustomTranslation('{"zzz":"1"}', 'x.json', builtIn).kind, 'empty')
   assert.ok(cl.isInternalKey('changelog.entries') && !cl.isInternalKey('changelogger'))
 }
-console.log('Regression checks passed: equalizer, lyrics, scaling, app icon, versions, startup update preference, library matching, custom translations.')
+/* ===== Встроенные языки: автоопределение, формы числа, Морзе, полнота каждого перевода ===== */
+const reg = await moduleAt('src/i18n/registry.ts')
+{
+  const d = reg.detectLanguage
+  assert.equal(d(['de-DE', 'en-US']), 'de')
+  assert.equal(d(['pt']), 'pt-BR')
+  assert.equal(d(['pt-PT']), 'pt-PT')
+  assert.equal(d(['zh-Hant-HK']), 'zh-TW')
+  assert.equal(d(['zh']), 'zh-CN')
+  assert.equal(d(['iw-IL']), 'he')
+  assert.equal(d(['da-DK', 'sv-SE']), 'sv')
+  assert.equal(d(['ky-KG']), 'ru')
+  assert.equal(d(['da-DK']), 'en')
+  assert.equal(d([]), 'en')
+  assert.equal(d(['uk-UA', 'ru-RU']), 'uk')
+  /* Шуточные языки автоопределение не выбирает */
+  assert.equal(d(['la', 'morse', 'pirate-en']), 'en')
+  assert.equal(reg.pluralForm('ru', 3), 'few')
+  assert.equal(reg.pluralForm('ru', 5), 'many')
+  assert.equal(reg.pluralForm('ar', 2), 'two')
+  assert.equal(reg.pluralForm('ja', 1), 'other')
+  assert.equal(reg.pluralForm('pirate-ru', 21), 'one')
+  assert.equal(reg.pluralForm('la', 21), 'other')
+  assert.equal(new Set(reg.LANGUAGES.map((l) => l.id)).size, reg.LANGUAGES.length)
+  assert.equal(reg.LANGUAGES.filter((l) => l.kind === 'official').length, 38)
+  assert.equal(reg.LANGUAGES.filter((l) => l.kind === 'fun').length, 6)
+  assert.deepEqual(reg.LANGUAGES.filter((l) => l.rtl).map((l) => l.id), ['ar', 'fa', 'he'])
+}
+const morse = await moduleAt('src/i18n/morse.ts')
+{
+  assert.equal(morse.toMorse('SOS'), '··· −−− ···')
+  assert.equal(morse.toMorse('Hi {name}!'), '···· ·· {name} −·−·−−')
+  assert.equal(morse.toMorse('a b\nc'), '·− / −···\n−·−·')
+  assert.deepEqual(morse.morseDict({ x: { one: 'e', other: 't' }, l: ['e'] }), { x: { one: '·', other: '−' }, l: ['·'] })
+}
+{
+  const { readdirSync } = await import('node:fs')
+  const { en } = await moduleAt('src/i18n/en.ts')
+  const { ru } = await moduleAt('src/i18n/ru.ts')
+  const dir = new URL('../src/i18n/locales/', import.meta.url)
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort()
+  const needed = reg.LANGUAGES.filter((l) => !['ru', 'en', 'morse'].includes(l.id)).map((l) => l.id).sort()
+  assert.deepEqual(files, needed, 'файл перевода для каждого встроенного языка и ничего лишнего')
+  const isPlural = (v) => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0 &&
+    Object.keys(v).every((k) => ['zero', 'one', 'two', 'few', 'many', 'other'].includes(k))
+  const ph = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join()
+  for (const id of files) {
+    const info = reg.getLang(id)
+    const ref = info.base === 'ru' && info.kind === 'fun' ? ru : en
+    const dict = JSON.parse(readFileSync(new URL(`${id}.json`, dir), 'utf8'))
+    const cats = new Intl.PluralRules(reg.pluralLocale(id)).resolvedOptions().pluralCategories
+    const problems = []
+    const walk = (r, v, path) => {
+      for (const k of Object.keys(v ?? {})) if (!(k in r)) problems.push(`лишний ключ ${path}${k}`)
+      for (const [k, x] of Object.entries(r)) {
+        const p = path + k
+        if (p === 'config' || p === 'changelog.entries') continue
+        const y = v?.[k]
+        if (typeof x === 'string') {
+          if (typeof y !== 'string' || !y.trim()) problems.push(`нет строки ${p}`)
+          else if (ph(x) !== ph(y)) problems.push(`другие {переменные} в ${p}`)
+        } else if (isPlural(x)) {
+          if (!isPlural(y) && typeof y !== 'string') problems.push(`нет форм числа ${p}`)
+          else if (isPlural(y)) for (const c of cats) if (!(c in y)) problems.push(`нет формы ${c} в ${p}`)
+        } else if (Array.isArray(x)) {
+          if (!Array.isArray(y) || y.length !== x.length) problems.push(`другой список ${p}`)
+        } else walk(x, y, p + '.')
+      }
+    }
+    walk(ref, dict, '')
+    assert.deepEqual(problems.slice(0, 10), [], `перевод ${id}`)
+    /* Встроенный перевод проходит и проверку своих переводов без единого замечания */
+    const report = { accepted: 0, unknown: [], invalid: [], placeholders: [], internalIgnored: false }
+    cl.sanitizeAgainst(ref, dict, report)
+    assert.deepEqual([report.unknown, report.invalid, report.placeholders], [[], [], []], `перевод ${id}: sanitize`)
+  }
+}
+console.log('Regression checks passed: equalizer, lyrics, scaling, app icon, versions, startup update preference, library matching, custom translations, built-in languages.')
