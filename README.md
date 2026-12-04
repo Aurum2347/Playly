@@ -63,24 +63,37 @@ npm run tauri dev     # запуск в режиме разработки
 npm run tauri build   # сборка установщиков
 ```
 
-### Linux (экспериментально)
+### Linux
 
-Системные библиотеки (Debian / Ubuntu 22.04+):
+Пакеты `.AppImage`, `.deb` и `.rpm` (x86_64) собираются в Docker с любой ОС - ставить зависимости WebKitGTK на свою машину не нужно:
+
+```bash
+npm run build:linux              # пакеты в release-linux/ (сборка в Ubuntu 22.04)
+npm run build:linux -- --check   # только cargo clippy и cargo test под Linux
+npm run test:linux -- --distro ubuntu-24.04 --pkg deb --runs 2
+```
+
+`test:linux` ставит пакет в чистый контейнер дистрибутива и проверяет запуск под Xvfb, окно, трей, повторный запуск, интерфейс и IPC через WebDriver, звук всех форматов (MP3, FLAC, M4A, OGG, Opus, WAV), MPRIS, арабский и CJK, удаление пакета. Проверены: Ubuntu 22.04 и 24.04, Debian 12 (`.deb`), Fedora и openSUSE Tumbleweed (`.rpm`), AppImage на них же и на Arch. Список: `npm run test:linux -- --list`.
+
+Сборка на самой Linux-машине (Debian / Ubuntu 22.04+):
 
 ```bash
 sudo apt install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
   libssl-dev libxdo-dev build-essential curl wget file \
   gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
+npm run tauri build
 ```
 
 Fedora: `webkit2gtk4.1-devel libayatana-appindicator-gtk3-devel librsvg2-devel openssl-devel libxdo-devel gstreamer1-plugins-base gstreamer1-plugins-good`.
 
-`npm run tauri build` соберёт `.AppImage`, `.deb` и `.rpm` в `src-tauri/target/release/bundle/`. Звук в WebKitGTK идёт через GStreamer: без пакетов `gstreamer*-plugins-*` часть форматов (MP3, AAC/M4A) не заиграет.
+Звук в WebKitGTK идёт через GStreamer: `.deb` и `.rpm` ставят нужные плагины зависимостями (без `gstreamer*-plugins-*` и libav часть форматов - MP3, AAC/M4A - не заиграет), AppImage везёт плагины с собой. AppImage рассчитан на рабочий стол с GTK3 и Mesa (libEGL, libgbm): на голой системе без них он не запустится.
 
 Особенности Linux-версии:
-- у иконки в трее меню («Открыть Playly», «Мини-плеер», «Выйти») - щелчков по иконке Linux не передаёт; в GNOME для трея нужно расширение AppIndicator;
-- обновляется сама только AppImage, `.deb` и `.rpm` - вручную со страницы релиза;
-- выбор устройства вывода звука WebKitGTK не поддерживает - звук идёт в системное устройство по умолчанию.
+- у иконки в трее меню («Открыть Playly», «Мини-плеер», «Выйти») - щелчков по иконке Linux не передаёт; в GNOME для трея нужно расширение AppIndicator, без него закрытие окна сворачивает Playly;
+- обновляется сама только AppImage, `.deb` и `.rpm` - вручную со страницы релиза (Playly покажет ссылку);
+- выбор устройства вывода звука WebKitGTK не поддерживает - звук идёт в системное устройство по умолчанию;
+- «Сейчас играет» и медиаклавиши - через MPRIS (плеер Playly). WebKitGTK публикует и свой плеер для `<audio>` - в апплете он может стоять вторым, выключить его нельзя;
+- для китайского, японского и корейского нужны системные шрифты CJK: `.deb` и `.rpm` их рекомендуют (fonts-noto-cjk), с AppImage - поставить самому.
 
 ---
 
