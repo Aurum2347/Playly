@@ -74,6 +74,8 @@ interface Deck {
   expectPause: number
   expectPlay: number
   url: string | null
+  /* Расшифрованный ffmpeg WAV, который дека играет прямо с диска (Linux): удаляется, когда дека его отпустит */
+  tempFile: string | null
   trackId: number | null
   /* Растёт при каждой новой загрузке — устаревшие загрузки по нему отбрасываются */
   token: number
@@ -95,6 +97,14 @@ interface Transition {
  * через граф идёт тишина.
  */
 const SUSPEND_ON_PAUSE = !isLinux
+
+/*
+ * Откуда <audio> берёт файл. На Linux — по http://127.0.0.1 (src-tauri/src/media_stream.rs), а не blob:-адресом:
+ * у blob WebKitGTK не буферизует файл на диск, и GStreamer читает файлы больше ~2 МБ со сдвигом — после
+ * перемотки, повторного запуска трека, а порой и с самого старта звучал кусок дальше нужного
+ * (у коротких треков — их конец), позиция в плеере врала. asset:// WebKitGTK для медиа не открывает.
+ */
+const STREAM_MEDIA = isLinux
 
 /* Плавная пауза/старт, сек */
 const PAUSE_FADE = 0.14
@@ -237,6 +247,8 @@ export class AudioEngine {
     for (let i = 0; i < 2; i++) {
       const el = new Audio()
       el.preload = 'auto'
+      /* Адрес 127.0.0.1 — другой источник: без CORS Web Audio получил бы от элемента тишину */
+      if (STREAM_MEDIA) el.crossOrigin = 'anonymous'
       /* Скорость меняется без изменения тональности */
       el.preservesPitch = true
       /* WebKitGTK (Linux) знает только старое имя свойства */
@@ -248,7 +260,7 @@ export class AudioEngine {
       this.ctx.createMediaElementSource(el).connect(gain)
       gain.connect(channels)
       channels.connect(this.fader)
-      this.decks.push({ el, gain, channels, baseRate: 1, expectPause: 0, expectPlay: 0, url: null, trackId: null, token: 0, pending: null })
+      this.decks.push({ el, gain, channels, baseRate: 1, expectPause: 0, expectPlay: 0, url: null, tempFile: null, trackId: null, token: 0, pending: null })
       this.bindDeck(i)
     }
   }
@@ -527,8 +539,7 @@ export class AudioEngine {
       this.silence(i)
       d.el.removeAttribute('src')
       d.el.load()
-      if (d.url) URL.revokeObjectURL(d.url)
-      d.url = null
+      this.releaseSource(d)
     })
     this.setPlaying(false)
     this.events.onTime(0)
@@ -663,28 +674,36 @@ export class AudioEngine {
     this.silence(idx)
     const job = (async () => {
       try {
-        const bytes = await readFile(track.filePath)
-        if (deck.token !== token) return false
-        const url = URL.createObjectURL(
-          new Blob([bytes as unknown as BlobPart], { type: audioMime(track.filePath) })
-        )
-        if (deck.url) URL.revokeObjectURL(deck.url)
+        const url = await this.sourceUrl(track.filePath, audioMime(track.filePath))
+        if (deck.token !== token) {
+          if (!STREAM_MEDIA) URL.revokeObjectURL(url)
+          return false
+        }
+        this.releaseSource(deck)
         deck.url = url
         deck.el.src = url
         let ok = await waitReady(deck.el)
         if (!ok && deck.token === token) {
           // FFmpeg decodes only for playback; the imported source file stays untouched.
           const decoded = await invoke<string>('decode_media_audio', { path: track.filePath })
+          /* На Linux дека играет WAV прямо с диска — файл удалит releaseSource */
+          let kept = false
           try {
             if (deck.token !== token) return false
-            const pcm = await readFile(decoded)
-            if (deck.token !== token) return false
-            const decodedUrl = URL.createObjectURL(new Blob([pcm as unknown as BlobPart], { type: 'audio/wav' }))
-            if (deck.url) URL.revokeObjectURL(deck.url)
+            const decodedUrl = await this.sourceUrl(decoded, 'audio/wav')
+            if (deck.token !== token) {
+              if (!STREAM_MEDIA) URL.revokeObjectURL(decodedUrl)
+              return false
+            }
+            this.releaseSource(deck)
             deck.url = decodedUrl
+            if (STREAM_MEDIA) {
+              deck.tempFile = decoded
+              kept = true
+            }
             deck.el.src = decodedUrl
             ok = await waitReady(deck.el)
-          } finally { await remove(decoded).catch(() => {}) }
+          } finally { if (!kept) await remove(decoded).catch(() => {}) }
         }
         return ok && deck.token === token
       } catch (e) {
@@ -775,6 +794,21 @@ export class AudioEngine {
       this.setNow(out.gain.gain, 0)
       this.setNow(inGain, 1)
     }
+  }
+
+  /** Адрес файла для <audio>: на Linux — http://127.0.0.1 (см. STREAM_MEDIA), иначе blob: из прочитанных байтов */
+  private async sourceUrl(path: string, type: string): Promise<string> {
+    if (STREAM_MEDIA) return invoke<string>('media_stream_url', { path })
+    const bytes = await readFile(path)
+    return URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type }))
+  }
+
+  /** Дека отпускает свой файл: blob:-адрес освобождается, временный WAV удаляется */
+  private releaseSource(d: Deck) {
+    if (d.url?.startsWith('blob:')) URL.revokeObjectURL(d.url)
+    d.url = null
+    if (d.tempFile) void remove(d.tempFile).catch(() => {})
+    d.tempFile = null
   }
 
   private silence(idx: number) {

@@ -136,14 +136,24 @@
   margin-bottom: 16px;
 }
 
-.header-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 10px; min-width: 0; }
-/* Без выделения панели нет совсем; с выделением кнопки не обрезаются, а переносятся */
+.header-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 10px; flex: 1 1 auto; min-width: 0; }
+/* Без выделения панели нет совсем. С выделением - одна строка: панель занимает свободное
+ * место шапки, подписи сжимаются с многоточием, а в узкой панели остаются одни значки
+ * (полный текст - в подсказке). min-width - пять кнопок-значков, чуть сжатых. */
 .selection-actions {
   display: none;
   align-items: center;
   justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 8px 10px;
+  gap: 8px;
+  flex: 1 1 0;
+  min-width: 176px;
+  container: selbar / inline-size;
+}
+.selection-actions .btn { flex: 0 1 auto; min-width: 0; }
+.selection-actions .sel-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@container selbar (max-width: 560px) {
+  .selection-actions .sel-label { display: none; }
+  .selection-actions .btn { width: var(--btn-h, 36px); padding: 0; justify-content: center; }
 }
 .selection-actions.visible {
   display: flex;

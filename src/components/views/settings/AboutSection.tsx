@@ -112,7 +112,6 @@ export default function AboutSection() {
         <div className="about2-links">
           <LinkCard featured href="https://github.com/aurum2347/playly" kind="github" title={t('settings.about.link4')} sub={t('settings.about.link4Sub')} />
           <LinkCard href="https://t.me/aurums2347" kind="telegram" title={t('settings.about.link1')} sub="t.me/aurums2347" />
-          <LinkCard href="https://t.me/thermodynamicprogrammer" kind="telegram" title={t('settings.about.link2')} sub="t.me/thermodynamicprogrammer" />
           <LinkCard href="https://github.com/aurum2347" kind="github" title={t('settings.about.link3')} sub="github.com/aurum2347" />
         </div>
       </section>

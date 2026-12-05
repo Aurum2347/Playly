@@ -4,6 +4,7 @@
 mod install;
 mod library_fs;
 mod media_audio;
+mod media_stream;
 mod mpris;
 mod pack;
 mod storage;
@@ -1593,6 +1594,7 @@ fn main() {
                 cleanup_portable_update();
             }
             install::on_startup();
+            media_audio::clean_stale(app.handle());
 
             // Трей: левый клик — открыть Playly, правый — своё меню (Показать плеер / Мини-плеер / Выйти).
             // На Linux кликов нет — там меню (см. tray_with_menu)
@@ -1676,6 +1678,7 @@ fn main() {
             system::take_tray_notice,
             system::hide_tray_notice,
             media_audio::cancel_media_decode,
+            media_stream::media_stream_url,
             storage::save_track_lyrics,
             set_mini_enabled,
             storage::set_application_icon,

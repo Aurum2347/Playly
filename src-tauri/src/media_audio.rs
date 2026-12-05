@@ -23,7 +23,7 @@ fn decode_dir(app: &tauri::AppHandle) -> PathBuf {
             if let Some(scope) = app.try_fs_scope() {
                 let _ = scope.allow_directory(&dir, false);
             }
-            /* Остатки после аварийного выхода других запусков: окно удаляет файл сразу после чтения */
+            /* Остатки других запусков: дека удаляет свой WAV при смене трека, после выхода он остаётся */
             let own = format!("playly-decoded-{}-", std::process::id());
             for entry in fs::read_dir(&dir).into_iter().flatten().flatten() {
                 let name = entry.file_name();
@@ -39,6 +39,20 @@ fn decode_dir(app: &tauri::AppHandle) -> PathBuf {
     let _ = app;
     std::env::temp_dir()
 }
+/// Linux: убрать WAV прошлых запусков. Дека играет свой WAV с диска до смены трека, и после выхода
+/// он остаётся в кэше — иначе его удалило бы только следующее декодирование
+pub fn clean_stale(app: &tauri::AppHandle) {
+    #[cfg(target_os = "linux")]
+    {
+        let app = app.clone();
+        std::thread::spawn(move || {
+            let _ = decode_dir(&app);
+        });
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = app;
+}
+
 #[tauri::command]
 pub fn cancel_media_decode() {
     GENERATION.fetch_add(1, Ordering::SeqCst);

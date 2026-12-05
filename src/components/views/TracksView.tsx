@@ -278,33 +278,33 @@ export default function TracksView({
         <h1 className={styles.pageTitle}>{t('views.tracks.title')}</h1>
         <div className={styles.headerActions}>
           <div className={cx(styles.selectionActions, selectedCount > 0 && styles.visible)}>
-            <button className={cx(styles.btn, styles.btnDanger)} onClick={handleDeleteSelected}>
+            <button title={t('views.tracks.deleteSelected', { n: selectedCount })} className={cx(styles.btn, styles.btnDanger)} onClick={handleDeleteSelected}>
               <svg data-ic="trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                 <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
               </svg>
-              {t('views.tracks.deleteSelected', { n: selectedCount })}
+              <span className={styles.selLabel}>{t('views.tracks.deleteSelected', { n: selectedCount })}</span>
             </button>
-            <button className={styles.btn} onClick={() => openPlaylistModal(Array.from(selectedTrackIds))}>
+            <button title={t('views.tracks.addToPlaylist')} className={styles.btn} onClick={() => openPlaylistModal(Array.from(selectedTrackIds))}>
               <svg data-ic="folder-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                 <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" />
                 <line x1="12" y1="11" x2="12" y2="17" /><line x1="9" y1="14" x2="15" y2="14" />
               </svg>
-              {t('views.tracks.addToPlaylist')}
+              <span className={styles.selLabel}>{t('views.tracks.addToPlaylist')}</span>
             </button>
             {onAddToQueue && (
-              <button className={styles.btn} onClick={() => { onAddToQueue(selectedInOrder()); exitSelectionMode() }}>
+              <button title={t('queue.addSelected')} className={styles.btn} onClick={() => { onAddToQueue(selectedInOrder()); exitSelectionMode() }}>
                 <QueueIcon />
-                {t('queue.addSelected')}
-            <button className={styles.btn} onClick={() => { requestPackExport(selectedInOrder(), undefined); exitSelectionMode() }}>
-              <svg data-ic="share" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" /></svg>
-              {t('pack.share')}
-            </button>
+                <span className={styles.selLabel}>{t('queue.addSelected')}</span>
               </button>
             )}
+            <button title={t('pack.share')} className={styles.btn} onClick={() => { requestPackExport(selectedInOrder(), undefined); exitSelectionMode() }}>
+              <svg data-ic="share" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" /></svg>
+              <span className={styles.selLabel}>{t('pack.share')}</span>
+            </button>
             {onSetCovers && (
-              <button className={styles.btn} onClick={() => { void onSetCovers(selectedInOrder(), (n) => window.confirm(t('views.tracks.confirmSetCovers', { n }))).then(() => exitSelectionMode()) }}>
+              <button title={t('views.tracks.setCover')} className={styles.btn} onClick={() => { void onSetCovers(selectedInOrder(), (n) => window.confirm(t('views.tracks.confirmSetCovers', { n }))).then(() => exitSelectionMode()) }}>
                 <CoverIcon />
-                {t('views.tracks.setCover')}
+                <span className={styles.selLabel}>{t('views.tracks.setCover')}</span>
               </button>
             )}
           </div>
@@ -316,27 +316,32 @@ export default function TracksView({
             </button>
           )}
 
-          <SortSelect
-            label={t('views.tracks.sort')}
-            value={currentSort}
-            onChange={handleSortChange}
-            options={[
-              { value: 'date-new', label: t('sort.dateNew'), icon: sortIcons.dateNew, group: t('sort.groupDate') },
-              { value: 'date-old', label: t('sort.dateOld'), icon: sortIcons.dateOld, group: t('sort.groupDate') },
-              { value: 'name-az', label: t('sort.nameAz'), icon: sortIcons.nameAsc, group: t('sort.groupName') },
-              { value: 'name-za', label: t('sort.nameZa'), icon: sortIcons.nameDesc, group: t('sort.groupName') },
-              { value: 'dur-desc', label: t('sort.durDesc'), icon: sortIcons.durDesc, group: t('sort.groupDuration') },
-              { value: 'dur-asc', label: t('sort.durAsc'), icon: sortIcons.durAsc, group: t('sort.groupDuration') },
-            ]}
-          />
+          {/* С выделением сортировки и добавления нет, как и кнопки дубликатов: место шапки - панели выделения */}
+          {selectedCount === 0 && (
+            <>
+              <SortSelect
+                label={t('views.tracks.sort')}
+                value={currentSort}
+                onChange={handleSortChange}
+                options={[
+                  { value: 'date-new', label: t('sort.dateNew'), icon: sortIcons.dateNew, group: t('sort.groupDate') },
+                  { value: 'date-old', label: t('sort.dateOld'), icon: sortIcons.dateOld, group: t('sort.groupDate') },
+                  { value: 'name-az', label: t('sort.nameAz'), icon: sortIcons.nameAsc, group: t('sort.groupName') },
+                  { value: 'name-za', label: t('sort.nameZa'), icon: sortIcons.nameDesc, group: t('sort.groupName') },
+                  { value: 'dur-desc', label: t('sort.durDesc'), icon: sortIcons.durDesc, group: t('sort.groupDuration') },
+                  { value: 'dur-asc', label: t('sort.durAsc'), icon: sortIcons.durAsc, group: t('sort.groupDuration') },
+                ]}
+              />
 
-          {onAddTracks && (
-            <button className={cx(styles.btn, styles.btnPrimary)} onClick={onAddTracks}>
-              <svg data-ic="plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
-              </svg>
-              {t('views.tracks.addTrack')}
-            </button>
+              {onAddTracks && (
+                <button className={cx(styles.btn, styles.btnPrimary)} onClick={onAddTracks}>
+                  <svg data-ic="plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                    <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+                  </svg>
+                  {t('views.tracks.addTrack')}
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>

@@ -240,54 +240,57 @@ export default function PlaylistView({
           </button>
           <div className="hero-right">
           <div className={`selection-actions ${selectedTrackIds.size > 0 ? 'visible' : ''}`}>
-            <button className="btn btn-danger" onClick={() => { if (playlist) { onRemoveFromPlaylist?.(playlist.id, Array.from(selectedTrackIds)); exitSelectionMode() } }}>
+            <button title={t('views.tracks.deleteSelected', { n: selectedTrackIds.size })} className="btn btn-danger" onClick={() => { if (playlist) { onRemoveFromPlaylist?.(playlist.id, Array.from(selectedTrackIds)); exitSelectionMode() } }}>
               <svg data-ic="trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
-              {t('views.tracks.deleteSelected', { n: selectedTrackIds.size })}
+              <span className="sel-label">{t('views.tracks.deleteSelected', { n: selectedTrackIds.size })}</span>
             </button>
-            <button className="btn" onClick={() => { openPlaylistModal(Array.from(selectedTrackIds)); exitSelectionMode() }}>
+            <button title={t('views.tracks.addToPlaylist')} className="btn" onClick={() => { openPlaylistModal(Array.from(selectedTrackIds)); exitSelectionMode() }}>
               <svg data-ic="folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" /></svg>
-              {t('views.tracks.addToPlaylist')}
+              <span className="sel-label">{t('views.tracks.addToPlaylist')}</span>
             </button>
             {onAddToQueue && (
-              <button className="btn" onClick={() => { onAddToQueue(items.map((tr) => tr.id).filter((id) => selectedTrackIds.has(id))); exitSelectionMode() }}>
+              <button title={t('queue.addSelected')} className="btn" onClick={() => { onAddToQueue(items.map((tr) => tr.id).filter((id) => selectedTrackIds.has(id))); exitSelectionMode() }}>
                 <QueueIcon />
-                {t('queue.addSelected')}
-            <button className="btn" onClick={() => { requestPackExport(items.map((tr) => tr.id).filter((id) => selectedTrackIds.has(id)), playlist?.name); exitSelectionMode() }}>
-              <svg data-ic="share" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" /></svg>
-              {t('pack.share')}
-            </button>
+                <span className="sel-label">{t('queue.addSelected')}</span>
               </button>
             )}
+            <button title={t('pack.share')} className="btn" onClick={() => { requestPackExport(items.map((tr) => tr.id).filter((id) => selectedTrackIds.has(id)), playlist?.name); exitSelectionMode() }}>
+              <svg data-ic="share" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" /></svg>
+              <span className="sel-label">{t('pack.share')}</span>
+            </button>
             {onSetCovers && (
-              <button className="btn" onClick={() => { void onSetCovers(items.map((tr) => tr.id).filter((id) => selectedTrackIds.has(id)), (n) => window.confirm(t('views.tracks.confirmSetCovers', { n }))).then(() => exitSelectionMode()) }}>
+              <button title={t('views.tracks.setCover')} className="btn" onClick={() => { void onSetCovers(items.map((tr) => tr.id).filter((id) => selectedTrackIds.has(id)), (n) => window.confirm(t('views.tracks.confirmSetCovers', { n }))).then(() => exitSelectionMode()) }}>
                 <CoverIcon />
-                {t('views.tracks.setCover')}
+                <span className="sel-label">{t('views.tracks.setCover')}</span>
               </button>
             )}
           </div>
           {/* Сортировка сверху, под ней — добавление треков */}
-          <div className="hero-tools">
-            <SortSelect
-              label={t('views.liked.sort')}
-              value={currentSort}
-              onChange={handleSort}
-              options={[
-                { value: 'default', label: t('sort.playlistOrder'), icon: sortIcons.order },
-                { value: 'name-az', label: t('sort.nameAz'), icon: sortIcons.nameAsc, group: t('sort.groupName') },
-                { value: 'name-za', label: t('sort.nameZa'), icon: sortIcons.nameDesc, group: t('sort.groupName') },
-                { value: 'dur-desc', label: t('sort.durDesc'), icon: sortIcons.durDesc, group: t('sort.groupDuration') },
-                { value: 'dur-asc', label: t('sort.durAsc'), icon: sortIcons.durAsc, group: t('sort.groupDuration') },
-              ]}
-            />
-            {onAddToPlaylist && (
-              <button className="btn btn-primary hero-add-tracks" onClick={() => setIsAddTracksOpen(true)}>
-                <svg data-ic="plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                  <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
-                </svg>
-                {t('views.playlist.addTracks')}
-              </button>
-            )}
-          </div>
+          {/* С выделением сортировки и добавления нет, как и кнопки дубликатов: место шапки - панели выделения */}
+          {selectedTrackIds.size === 0 && (
+            <div className="hero-tools">
+              <SortSelect
+                label={t('views.liked.sort')}
+                value={currentSort}
+                onChange={handleSort}
+                options={[
+                  { value: 'default', label: t('sort.playlistOrder'), icon: sortIcons.order },
+                  { value: 'name-az', label: t('sort.nameAz'), icon: sortIcons.nameAsc, group: t('sort.groupName') },
+                  { value: 'name-za', label: t('sort.nameZa'), icon: sortIcons.nameDesc, group: t('sort.groupName') },
+                  { value: 'dur-desc', label: t('sort.durDesc'), icon: sortIcons.durDesc, group: t('sort.groupDuration') },
+                  { value: 'dur-asc', label: t('sort.durAsc'), icon: sortIcons.durAsc, group: t('sort.groupDuration') },
+                ]}
+              />
+              {onAddToPlaylist && (
+                <button className="btn btn-primary hero-add-tracks" onClick={() => setIsAddTracksOpen(true)}>
+                  <svg data-ic="plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                    <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+                  </svg>
+                  {t('views.playlist.addTracks')}
+                </button>
+              )}
+            </div>
+          )}
           </div>
         </div>
       </div>

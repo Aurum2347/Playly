@@ -309,49 +309,52 @@ export default function LikedView({
       <div className="view-header">
         <div className="header-actions">
             <div className={`selection-actions ${selectedTrackIds.size > 0 ? 'visible' : ''}`}>
-              <button className="btn btn-danger" onClick={handleUnlikeSelected}>
+              <button title={t('views.liked.unlikeSelected', { n: selectedTrackIds.size })} className="btn btn-danger" onClick={handleUnlikeSelected}>
                 <svg data-ic="heart" data-ic-on="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
                 </svg>
-                {t('views.liked.unlikeSelected', { n: selectedTrackIds.size })}
+                <span className="sel-label">{t('views.liked.unlikeSelected', { n: selectedTrackIds.size })}</span>
               </button>
-              <button className="btn" onClick={() => openPlaylistModal(Array.from(selectedTrackIds))}>
+              <button title={t('views.liked.toPlaylist')} className="btn" onClick={() => openPlaylistModal(Array.from(selectedTrackIds))}>
                 <svg data-ic="folder-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                   <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" /><line x1="12" y1="11" x2="12" y2="17" /><line x1="9" y1="14" x2="15" y2="14" />
                 </svg>
-                {t('views.liked.toPlaylist')}
+                <span className="sel-label">{t('views.liked.toPlaylist')}</span>
               </button>
             {onAddToQueue && (
-              <button className="btn" onClick={() => { onAddToQueue(filteredTracks.map((tr) => tr.id).filter((id) => selectedTrackIds.has(id))); exitSelectionMode() }}>
+              <button title={t('queue.addSelected')} className="btn" onClick={() => { onAddToQueue(filteredTracks.map((tr) => tr.id).filter((id) => selectedTrackIds.has(id))); exitSelectionMode() }}>
                 <QueueIcon />
-                {t('queue.addSelected')}
-            <button className="btn" onClick={() => { requestPackExport(filteredTracks.map((tr) => tr.id).filter((id) => selectedTrackIds.has(id)), undefined); exitSelectionMode() }}>
-              <svg data-ic="share" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" /></svg>
-              {t('pack.share')}
-            </button>
+                <span className="sel-label">{t('queue.addSelected')}</span>
               </button>
             )}
+            <button title={t('pack.share')} className="btn" onClick={() => { requestPackExport(filteredTracks.map((tr) => tr.id).filter((id) => selectedTrackIds.has(id)), undefined); exitSelectionMode() }}>
+              <svg data-ic="share" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" /></svg>
+              <span className="sel-label">{t('pack.share')}</span>
+            </button>
             {onSetCovers && (
-              <button className="btn" onClick={() => { void onSetCovers(filteredTracks.map((tr) => tr.id).filter((id) => selectedTrackIds.has(id)), (n) => window.confirm(t('views.tracks.confirmSetCovers', { n }))).then(() => exitSelectionMode()) }}>
+              <button title={t('views.tracks.setCover')} className="btn" onClick={() => { void onSetCovers(filteredTracks.map((tr) => tr.id).filter((id) => selectedTrackIds.has(id)), (n) => window.confirm(t('views.tracks.confirmSetCovers', { n }))).then(() => exitSelectionMode()) }}>
                 <CoverIcon />
-                {t('views.tracks.setCover')}
+                <span className="sel-label">{t('views.tracks.setCover')}</span>
               </button>
             )}
             </div>
-          <SortSelect
-            label={t('views.liked.sort')}
-            value={shuffleActive ? null : currentSort}
-            placeholder={t('sort.shuffled')}
-            onChange={handleSort}
-            options={[
-              { value: 'date-new', label: t('sort.addedNew'), icon: sortIcons.dateNew, group: t('sort.groupAdded') },
-              { value: 'date-old', label: t('sort.addedOld'), icon: sortIcons.dateOld, group: t('sort.groupAdded') },
-              { value: 'name-az', label: t('sort.nameAz'), icon: sortIcons.nameAsc, group: t('sort.groupName') },
-              { value: 'name-za', label: t('sort.nameZa'), icon: sortIcons.nameDesc, group: t('sort.groupName') },
-              { value: 'dur-desc', label: t('sort.durDesc'), icon: sortIcons.durDesc, group: t('sort.groupDuration') },
-              { value: 'dur-asc', label: t('sort.durAsc'), icon: sortIcons.durAsc, group: t('sort.groupDuration') },
-            ]}
-          />
+          {/* С выделением сортировки нет, как и в «Все треки»: место шапки - панели выделения */}
+          {selectedTrackIds.size === 0 && (
+            <SortSelect
+              label={t('views.liked.sort')}
+              value={shuffleActive ? null : currentSort}
+              placeholder={t('sort.shuffled')}
+              onChange={handleSort}
+              options={[
+                { value: 'date-new', label: t('sort.addedNew'), icon: sortIcons.dateNew, group: t('sort.groupAdded') },
+                { value: 'date-old', label: t('sort.addedOld'), icon: sortIcons.dateOld, group: t('sort.groupAdded') },
+                { value: 'name-az', label: t('sort.nameAz'), icon: sortIcons.nameAsc, group: t('sort.groupName') },
+                { value: 'name-za', label: t('sort.nameZa'), icon: sortIcons.nameDesc, group: t('sort.groupName') },
+                { value: 'dur-desc', label: t('sort.durDesc'), icon: sortIcons.durDesc, group: t('sort.groupDuration') },
+                { value: 'dur-asc', label: t('sort.durAsc'), icon: sortIcons.durAsc, group: t('sort.groupDuration') },
+              ]}
+            />
+          )}
         </div>
       </div>
 
