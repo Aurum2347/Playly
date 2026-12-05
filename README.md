@@ -1,102 +1,125 @@
 <div align="center">
 
-# 🎧 Playly
+<img src="app-icon.png" alt="Иконка Playly" width="112">
 
-Аудиоплее�- для локальной музыкальной библиотеки под Windows и Linux.
-Восп�-оизведение локальных файлов �-аботает без инте�-нета. �-ля п�-ове�-ки обновлений нужен инте�-нет.
+# Playly
 
-[-��️ Скачать последний �-елиз](https://github.com/Aurum2347/Playly/releases/latest) --� [🌐 Под�-обнее о п�-оекте](https://aurum2347.github.io/Playly/) --� [💬 Telegram-канал](https://t.me/aurums2347)
+**Аудиоплеер для локальной музыкальной библиотеки под Windows и Linux.**<br>
+Твоя музыка, твои плейлисты и твоя статистика — всё хранится на твоём компьютере.
+
+[![Последний релиз](https://img.shields.io/github/v/release/Aurum2347/Playly?style=for-the-badge&label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7&color=8b5cf6)](https://github.com/Aurum2347/Playly/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Aurum2347/Playly/releases/latest)
+[![Linux](https://img.shields.io/badge/Linux-AppImage%20%7C%20deb%20%7C%20rpm-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/Aurum2347/Playly/releases/latest)
+
+[⬇️ Скачать](https://github.com/Aurum2347/Playly/releases/latest) • [🌐 Сайт проекта](https://aurum2347.github.io/Playly/) • [💬 Telegram-канал](https://t.me/aurums2347)
+
+<br>
+
+<img src=".github/screenshots/2.1/nowplaying.webp" alt="Экран «Сейчас играет»: обложка, фон в цветах обложки и визуализатор" width="100%">
 
 </div>
 
 ---
 
-## 🖥 Инте�-фейс
+## ✨ Возможности
+
+- 🎵 **Локальная библиотека** — MP3, FLAC, M4A, AAC, OGG, Opus, WAV, AIFF. Редкие форматы и звук из видео проигрываются через FFmpeg, исходный файл не меняется.
+- 📃 **Плейлисты** — свои обложки и баннеры, сортировка, поиск и действия сразу с несколькими треками.
+- 🎤 **Тексты песен** — синхронные LRC-тексты, текущая строка подсвечивается в такт музыке.
+- 🎚 **Эквалайзер на 15 полос** — готовые пресеты и свои настройки. Кроссфейд и плавные переходы между треками.
+- 🪟 **Мини-плеер** — компактное окно, чтобы управлять музыкой, не открывая Playly.
+- 🎨 **Оформление** — светлая и тёмная тема, цвет акцента, фоны с картинкой, GIF или видео.
+- 👤 **Профиль и статистика** — время прослушивания, история, серия дней подряд, Discord Rich Presence и режим стримера.
+- 📦 **Перенос треков** — файл `.playly` переносит треки с обложками и текстами на другой компьютер.
+- 🌍 **44 языка интерфейса** — 38 официальных и 6 шуточных, с поддержкой письма справа налево.
+- 🔄 **Без установщика** — `Playly.exe` сам устанавливается и сам обновляется.
+
+## 🖥 Интерфейс
 
 <table>
   <tr>
-    <td align="center"><b>�-лавная</b><br>Быст�-ый доступ к последнему т�-еку</td>
-    <td align="center"><b>Все т�-еки</b><br>Полный конт�-оль, со�-ти�-овки и поиск</td>
+    <td width="50%"><img src=".github/screenshots/2.1/home.webp" alt="Главная: недавно прослушанное и любимые подборки"></td>
+    <td width="50%"><img src=".github/screenshots/2.1/tracks.webp" alt="Все треки: поиск, сортировка и выделение нескольких треков"></td>
   </tr>
   <tr>
-    <td><img src="https://github.com/user-attachments/assets/fe4d96d6-bc29-4ab2-b94b-80ba66a0ea75" alt="�-лавная ст�-аница Playly" width="100%"></td>
-    <td><img src="https://github.com/user-attachments/assets/1785d8f5-b737-4be6-8237-bf5f0c4843ac" alt="Все т�-еки Playly" width="100%"></td>
+    <td><img src=".github/screenshots/2.1/playlist.webp" alt="Плейлист с обложкой и баннером"></td>
+    <td><img src=".github/screenshots/2.1/lyrics.webp" alt="Синхронный текст песни"></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><b>Пон�-авившиеся</b><br>Твои изб�-анные т�-еки со статистикой</td>
+    <td><img src=".github/screenshots/2.1/equalizer.webp" alt="Эквалайзер и пресеты"></td>
+    <td><img src=".github/screenshots/2.1/mini.webp" alt="Мини-плеер"></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="https://github.com/user-attachments/assets/24215edd-c68a-47b3-b014-ca721bea9932" alt="Пон�-авившиеся т�-еки Playly" width="100%"></td>
+    <td><img src=".github/screenshots/2.1/themes.webp" alt="Светлая тема и выбор оформления"></td>
+    <td><img src=".github/screenshots/2.1/languages.webp" alt="Английский интерфейс и выбор языка"></td>
   </tr>
 </table>
 
----
-
-## �-� П�-иватность и данные
-
-Playly уважает твою п�-иватность. Вся библиотека, плейлисты, наст�-ойки и п�-офиль лежат **только на твоём ПК**.
-
-> **Путь к данным:** `%AppData%\com.playly.player\playly` (Windows), `~/.local/share/com.playly.player/playly` (Linux)
-> 
-> Хочешь начать с чистого листа или удалить все следы? П�-осто удали эту папку.
+<sub>Треки на скриншотах — старые записи, тексты песен на них заменены выдуманными строками.</sub>
 
 ---
 
+## 🚀 Установка
 
-## �- Как запустить
+**Windows 10 и 11**
 
-1. Пе�-ейди в �-аздел [Releases](https://github.com/Aurum2347/Playly/releases/latest).
-2. Скачай `Playly.exe`.
-3. Запусти двойным кликом. �-отово!
+1. Скачай `Playly.exe` со страницы [последнего релиза](https://github.com/Aurum2347/Playly/releases/latest).
+2. Запусти его. Playly установится сам, отдельный установщик не нужен.
+3. Дальше Playly обновляется сам.
 
-*(Т�-ебуется Windows 10 или 11. WebView2 обычно уже вст�-оен в систему).*
+*WebView2 обычно уже есть в системе.*
+
+**Linux (x86_64)**
+
+Скачай со страницы релиза пакет под свой дистрибутив:
+
+| Пакет | Для каких систем | Обновления |
+|---|---|---|
+| `.AppImage` | любой дистрибутив с GTK3 | обновляется сам |
+| `.deb` | Ubuntu 22.04+, Debian 12+ | вручную со страницы релиза |
+| `.rpm` | Fedora, openSUSE Tumbleweed | вручную со страницы релиза |
+
+Особенности Linux-версии и сборка пакетов описаны в README ветки [`linux`](https://github.com/Aurum2347/Playly/tree/linux#linux).
+
+## 🔒 Приватность и данные
+
+Playly не собирает данные и не требует аккаунта. Библиотека, плейлисты, настройки и профиль хранятся **только на твоём компьютере**. Интернет нужен лишь для проверки обновлений и Discord Rich Presence.
+
+> **Где лежат данные:**
+> - Windows: `%AppData%\com.playly.player\playly`
+> - Linux: `~/.local/share/com.playly.player/playly`
+>
+> Хочешь начать с чистого листа или удалить все следы — просто удали эту папку.
 
 ---
 
-## 🛠 Сбо�-ка из исходников
+## 🛠 Сборка из исходников
 
 Нужны [Node.js](https://nodejs.org) 20+ и [Rust](https://rustup.rs) (stable).
 
 ```bash
 npm install
-npm run tauri dev     # запуск в �-ежиме �-аз�-аботки
-npm run tauri build   # сбо�-ка установщиков
+npm run tauri dev     # запуск в режиме разработки
+npm run tauri build   # релизная сборка
 ```
 
-### Linux (экспе�-иментально)
+<details>
+<summary><b>Проверки и технические детали</b></summary>
 
-Системные библиотеки (Debian / Ubuntu 22.04+):
+<br>
 
-```bash
-sudo apt install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
-  libssl-dev libxdo-dev build-essential curl wget file \
-  gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
-```
+- `npm test` — регрессии миграции EQ, LRC, масштаба и версии; `npm run lint` и `npm run build` проверяют frontend.
+- `cargo test --manifest-path src-tauri/Cargo.toml --bin app` — атомарная замена JSON, сохранность файла при ошибке тегов, Unicode-теги.
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-update.ps1` — восстановление после неудачного обновления на Windows. Тест запускает изолированные фиктивные приложения: исправный запуск подтверждает обновление, неисправный exe заменяется резервной копией. Реальные файлы приложения тест не трогает.
+- История хранит последние 10 000 запусков треков. Ctrl+0 возвращает масштаб к 100%.
+- Для форматов, которые WebView не воспроизводит, FFmpeg создаёт временный WAV только для воспроизведения и удаляет его после чтения. Декодирование ограничено двумя минутами.
 
-Fedora: `webkit2gtk4.1-devel libayatana-appindicator-gtk3-devel librsvg2-devel openssl-devel libxdo-devel gstreamer1-plugins-base gstreamer1-plugins-good`.
-
-`npm run tauri build` собе�-ёт `.AppImage`, `.deb` и `.rpm` в `src-tauri/target/release/bundle/`. Звук в WebKitGTK идёт че�-ез GStreamer: без пакетов `gstreamer*-plugins-*` часть фо�-матов (MP3, AAC/M4A) не заиг�-ает.
-
-Особенности Linux-ве�-сии:
-- у иконки в т�-ее меню («Отк�-ыть Playly», «Мини-плее�-», «Выйти») --- щелчков по иконке Linux не пе�-едаёт; в GNOME для т�-ея нужно �-асши�-ение AppIndicator;
-- обновляется сама только AppImage, `.deb` и `.rpm` --- в�-учную со ст�-аницы �-елиза;
-- выбо�- уст�-ойства вывода звука WebKitGTK не подде�-живает --- звук идёт в системное уст�-ойство по умолчанию.
+</details>
 
 ---
 
 <div align="center">
 
-[![Telegram](https://img.shields.io/badge/Telegram-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/aurums2347) 
+[![Telegram](https://img.shields.io/badge/Telegram-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/aurums2347)
 
 </div>
-
-
-## П�-ове�-ки
-
-`npm test` --- �-ег�-ессии миг�-ации EQ, LRC, масштаба и ве�-сии. `npm run lint` и `npm run build` п�-ове�-яют frontend. `cargo test --manifest-path src-tauri/Cargo.toml --bin app` п�-ове�-яет атома�-ную замену JSON, сох�-анность файла п�-и ошибке тегов, Unicode-теги.
-
-Исто�-ия х�-анит последние 10 000 запусков т�-еков; ста�-ые данные «недавно п�-ослушанных» пе�-еносятся как последние известные п�-ослушивания. Ctrl+0 возв�-ащает масштаб к 100%. Зак�-еплённый в Windows я�-лык может пот�-ебовать повто�-ного зак�-епления после смены иконки.
-
-�-ля контейне�-ов и кодеков, кото�-ые WebView не восп�-оизводит, FFmpeg создаёт в�-еменный WAV только для восп�-оизведения. Исходный аудио- или видеофайл не меняется. В�-еменный WAV удаляется после чтения; очень длинные файлы могут т�-ебовать много памяти, декоди�-ование ог�-аничено двумя минутами.
-
-П�-ове�-ка восстановления portable-обновления на Windows: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-update.ps1`. Тест запускает изоли�-ованные фиктивные п�-иложения: исп�-авный запуск подтве�-ждает обновление, неисп�-авный exe заменяется �-езе�-вной копией. Реальные файлы п�-иложения тест не меняет.
