@@ -1,19 +1,105 @@
+<div align="center">
+
+<img src="app-icon.png" alt="Иконка Playly" width="112">
+
 # Playly для Android
 
-Офлайн-плеер для Android 9 и новее. Приложение открывает выбранные в системном диалоге аудиофайлы, сохраняет доступ к ним между запусками и читает встроенные обложки. Библиотека, избранное и плейлисты хранятся на устройстве. Воспроизведением управляют приложение, системная медиапанель и экран блокировки. В настройках есть пресеты эквалайзера для баса, вокала и высоких частот. Можно также открыть системный эквалайзер, если производитель его предоставляет.
+**Офлайн-плеер для музыки, которая лежит на телефоне.**<br>
+Без аккаунта, без рекламы и без интернета — у приложения нет даже разрешения на выход в сеть.
 
-## Сборка на Windows
+[![Android](https://img.shields.io/badge/Android-9%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-установка)
+[![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](#-сборка-из-исходников)
+[![Версия](https://img.shields.io/badge/%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F-2.1-8b5cf6?style=for-the-badge)](#-возможности)
 
-Нужны JDK 17+, Android SDK Platform 36.1 и Build Tools 36.0.0. Укажите `JAVA_HOME` и `ANDROID_HOME`. Запустите `npm run build` или `.\scripts\android.ps1`. Установка npm-зависимостей для APK не требуется. Команда `npm run dev` собирает и запускает APK на подключённом устройстве или эмуляторе (при нескольких устройствах задайте `ANDROID_SERIAL`). Полученный `android/build/Playly-debug.apk` можно установить через `adb install -r android/build/Playly-debug.apk`. Отладочный ключ хранится в игнорируемом каталоге сборки. Идентификатор приложения — `com.playly.player`.
+[🖥 Версия для ПК](https://github.com/Aurum2347/Playly) • [🌐 Сайт проекта](https://aurum2347.github.io/Playly/) • [💬 Telegram-канал](https://t.me/aurums2347)
 
-Исходники мобильного плеера находятся в `android/src`, локальный интерфейс — в `android/assets`. Сборка использует иконки Playly из `src-tauri/icons/android` и версию из `package.json`.
+<br>
 
-## Проверка на эмуляторе
+<img src=".github/screenshots/android-2.1/home.webp" alt="Главная Playly для Android" width="440">
 
-В тестовой медиатеке импортируйте через системный диалог минутный WAV с именем `Playly-test.wav`. Для debug-сборки пробросьте сокет WebView командой `adb forward tcp:9222 localabstract:webview_devtools_remote_<PID>`, где PID выдаёт `adb shell pidof com.playly.player`. Затем выполните `npm run test:android` (Node.js 22+). Тест управляет плеером и создаёт тестовый плейлист на эмуляторе.
+</div>
 
-## Обновления APK
+---
 
-Для релиза задайте `PLAYLY_KEYSTORE`, `PLAYLY_KEY_ALIAS`, `PLAYLY_STORE_PASS` и `PLAYLY_KEY_PASS`, увеличьте версию в `package.json` и запустите `npm run release`. Сохраняйте один релизный ключ для всех версий. Код версии равен major × 10000 + minor × 100 + patch (minor и patch от 0 до 99).
+## ✨ Возможности
 
-Загрузите подписанный `Playly-android-<код версии>.apk` в GitHub Release репозитория Aurum2347/Playly с постоянным тегом `android`. Проверка выполняется при открытии приложения максимум раз в сутки после успешного запроса и вручную из настроек. Для более новой версии Playly предлагает скачать APK в браузере. Установку подтверждает пользователь в Android. Публикация и подпись релиза выполняются владельцем ключа.
+- 📁 **Своя медиатека** — выбери одну или несколько папок с музыкой, Playly сам найдёт треки, обложки и теги.
+- ▶️ **Плеер с обложками** — визуализатор, жесты по обложке, управление из шторки уведомлений, с экрана блокировки и с виджета.
+- 🎤 **Тексты песен** — встроенные и синхронные LRC-тексты, полноэкранный режим и редактор текста.
+- 🎚 **Эквалайзер на 15 полос** — готовые пресеты, своя кривая и живой спектр. Кроссфейд между треками.
+- ⏱ **Таймер сна и скорость** — музыка плавно стихает в конце, скорость меняется без смены высоты тона.
+- 📃 **Плейлисты и избранное** — свой порядок, обложки, поиск с историей, выделение и действия с несколькими треками сразу.
+- 🏷 **Порядок в библиотеке** — редактор тегов и поиск дубликатов.
+- 📊 **Статистика** — что и сколько ты слушаешь.
+- 🎨 **Оформление** — темы, свой цвет или градиент акцента, обои и частицы на фоне.
+- 📦 **Перенос треков** — файл `.playly` переносит треки с обложками и текстами между телефоном и ПК.
+- 🌍 **44 языка интерфейса** — 38 официальных и 6 шуточных, язык меняется без перезапуска.
+
+## 📱 Интерфейс
+
+<table>
+  <tr>
+    <td width="50%"><img src=".github/screenshots/android-2.1/player.webp" alt="Плеер с обложкой"></td>
+    <td width="50%"><img src=".github/screenshots/android-2.1/lyrics.webp" alt="Синхронный текст песни"></td>
+  </tr>
+  <tr>
+    <td><img src=".github/screenshots/android-2.1/equalizer.webp" alt="Эквалайзер на 15 полос"></td>
+    <td><img src=".github/screenshots/android-2.1/tracks.webp" alt="Все треки"></td>
+  </tr>
+  <tr>
+    <td><img src=".github/screenshots/android-2.1/playlists.webp" alt="Плейлисты"></td>
+    <td><img src=".github/screenshots/android-2.1/themes.webp" alt="Темы оформления"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src=".github/screenshots/android-2.1/languages.webp" alt="Выбор языка интерфейса" width="50%"></td>
+  </tr>
+</table>
+
+<sub>Треки на скриншотах — старые записи, тексты песен на них заменены выдуманными строками.</sub>
+
+---
+
+## 🚀 Установка
+
+Нужен Android 9 или новее.
+
+Готовый APK выйдет вместе с релизом 2.1. До этого приложение можно собрать из исходников, см. ниже.
+
+## 🔒 Приватность и данные
+
+Медиатека, плейлисты, избранное, статистика и настройки хранятся **только на телефоне**. Playly читает лишь те папки, которые ты сам выбрал, и ничего никуда не отправляет. Разрешения на интернет у приложения нет.
+
+---
+
+## 🛠 Сборка из исходников
+
+Приложение лежит в папке [`android-app/`](android-app): Kotlin, Jetpack Compose и Media3.
+
+Нужны JDK 17 и Android SDK (compileSdk 37). Путь к SDK укажи в `ANDROID_HOME` или в `android-app/local.properties`.
+
+```bash
+cd android-app
+./gradlew assembleDebug        # отладочный APK: app/build/outputs/apk/debug/
+./gradlew testDebugUnitTest    # unit-тесты
+./gradlew lintDebug            # проверка Android Lint
+```
+
+<details>
+<summary><b>Что ещё лежит в этой ветке</b></summary>
+
+<br>
+
+- `android-app/` — Android-приложение Playly 2.1, о нём этот README.
+- `android-app/tools/check_strings.py` — проверка переводов всех 44 языков.
+- `android/` и `scripts/android.ps1` — первая версия Android-плеера на WebView. Её больше не развивают.
+- `src/`, `src-tauri/` — код версии для ПК. Свежая версия для ПК — в ветке [`main`](https://github.com/Aurum2347/Playly).
+
+</details>
+
+---
+
+<div align="center">
+
+[![Telegram](https://img.shields.io/badge/Telegram-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/aurums2347)
+
+</div>
