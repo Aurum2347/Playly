@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Playly 2.1 — музыкальный плеер для Windows, Linux и Android</title>
-<meta name="description" content="Playly — бесплатный офлайн-плеер для вашей музыкальной библиотеки. Windows, Linux и Android, 44 языка, режим стримера, тексты песен, эквалайзер на 15 полос.">
+<title>Playly</title>
+<meta name="description" data-i18n-content="meta.desc" content="Playly — бесплатный плеер для вашей музыки на Windows, Linux и Android. Без рекламы, без аккаунта, работает без интернета.">
 <meta name="theme-color" content="#0a0a0a">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Playly 2.1 — ваша музыка на всех устройствах">
-<meta property="og:description" content="Бесплатный офлайн-плеер для Windows, Linux и Android. Без рекламы и без аккаунта.">
+<meta property="og:title" content="Playly">
+<meta property="og:description" data-i18n-content="meta.og" content="Бесплатный плеер для вашей музыки. Windows, Linux и Android.">
 <meta property="og:image" content="https://aurum2347.github.io/Playly/img/app/nowplaying.webp">
 <meta property="og:url" content="https://aurum2347.github.io/Playly/">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
@@ -19,26 +19,34 @@
 <link rel="preload" as="image" href="img/app/nowplaying.webp">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/sections.css">
+<link rel="stylesheet" href="css/interactive.css">
+<link rel="stylesheet" href="css/illustrations.css">
 <script>document.documentElement.classList.add('js')</script>
+<script src="js/i18n.js"></script>
 </head>
 <body>
-<a class="skip" href="#main">К содержимому</a>
+<a class="skip" href="#main" data-i18n="skip">К содержимому</a>
 <div class="progress" aria-hidden="true"></div>
 <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
 <div class="grain" aria-hidden="true"></div>
 
 <header class="header" id="top">
   <div class="wrap">
-    <a class="brand" href="#top" aria-label="Playly, наверх"><img src="img/logo.svg" alt="" width="30" height="26">Playly</a>
-    <nav class="nav" id="nav" aria-label="Разделы">
-      <a href="#new">Что нового</a>
-      <a href="#gallery">Скриншоты</a>
-      <a href="#android">Android</a>
-      <a href="#download">Скачать</a>
-      <a href="#plans">Планы</a>
+    <a class="brand" href="#top" data-i18n-aria="brand.aria" aria-label="Playly, наверх"><img src="img/logo.svg" alt="" width="30" height="26">Playly</a>
+    <nav class="nav" id="nav" data-i18n-aria="nav.aria" aria-label="Разделы">
+      <a href="#features" data-i18n="nav.features">Возможности</a>
+      <a href="#demo" data-i18n="nav.demo">Попробовать</a>
+      <a href="#gallery" data-i18n="nav.gallery">Скриншоты</a>
+      <a href="#download" data-i18n="nav.download">Скачать</a>
+      <a href="#faq" data-i18n="nav.faq">Вопросы</a>
     </nav>
-    <a class="btn btn-primary" href="#download">Скачать</a>
-    <button class="menu-btn" type="button" aria-controls="nav" aria-expanded="false" aria-label="Меню"><span></span><span></span><span></span></button>
+    <div class="lang-switch" role="group" data-i18n-aria="lang.aria" aria-label="Язык сайта">
+      <span class="lang-pill" aria-hidden="true"></span>
+      <button type="button" data-lang="ru" aria-pressed="true">RU</button>
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
+    </div>
+    <a class="btn btn-primary head-dl" href="#download" data-i18n="nav.cta">Скачать</a>
+    <button class="menu-btn" type="button" aria-controls="nav" aria-expanded="false" data-i18n-aria="menu" aria-label="Меню"><span></span><span></span><span></span></button>
   </div>
 </header>
 
@@ -48,109 +56,222 @@
     <canvas id="particles" aria-hidden="true"></canvas>
     <div class="wrap">
       <div class="intro">
-        <a class="badge" href="https://github.com/Aurum2347/Playly/releases/tag/06.12.2026"><b>НОВОЕ</b> Вышла версия 2.1 — сразу после 2.0.6</a>
+        <span class="badge os-badge">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.3l7.4-1v7.2H3zm8.4-1.2L21 2.7v8.8h-9.6zM3 12.5h7.4v7.2l-7.4-1zm8.4 0H21v8.8l-9.6-1.4z"/></svg>Windows
+          <i aria-hidden="true"></i>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c-2.5 0-3.5 2.2-3.5 4.5 0 1.6-.6 2.6-1.6 3.9C5.7 13 4.5 14.8 4.5 17c0 .9.4 1.6 1.2 2h12.6c.8-.4 1.2-1.1 1.2-2 0-2.2-1.2-4-2.4-5.6-1-1.3-1.6-2.3-1.6-3.9C15.5 5.2 14.5 3 12 3z"/></svg>Linux
+          <i aria-hidden="true"></i>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>Android
+        </span>
         <h1 id="hero-title">
-          <span class="line"><span style="--i:0">Ваша музыка.</span></span>
-          <span class="line"><span style="--i:1" class="grad-text">Ваши правила.</span></span>
+          <span class="line"><span style="--i:0" data-i18n="hero.l1">Ваша музыка.</span></span>
+          <span class="line"><span style="--i:1" class="grad-text" data-i18n="hero.l2">Ваши правила.</span></span>
         </h1>
-        <p class="lead">Playly — бесплатный плеер для музыки, которая лежит у вас на компьютере и телефоне. Без рекламы, без аккаунта и без интернета. Теперь на Windows, Linux и Android.</p>
+        <p class="lead" data-i18n="hero.lead">Playly — бесплатный плеер для музыки, которая хранится у вас. Красивый, быстрый и работает без интернета. Без рекламы, аккаунтов и подписок.</p>
         <div class="hero-cta">
-          <a class="btn btn-primary" id="hero-download" href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Windows-x64.exe">
+          <a class="btn btn-primary magnetic" id="hero-download" href="#download">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>
-            <span id="hero-download-label">Скачать для Windows</span>
+            <span id="hero-download-label" data-i18n="hero.dl">Скачать Playly</span>
           </a>
-          <a class="btn" href="#download">Все платформы</a>
+          <a class="btn magnetic" href="#demo">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 001.5.9l10.4-6.5a1 1 0 000-1.8L9.5 4.6A1 1 0 008 5.5z"/></svg>
+            <span data-i18n="hero.try">Попробовать в браузере</span>
+          </a>
         </div>
-        <div class="hero-meta"><span>Бесплатно</span><span>Работает офлайн</span><span>Открытый код</span></div>
+        <div class="hero-meta"><span data-i18n="hero.m1">Бесплатно</span><span data-i18n="hero.m2">Работает офлайн</span><span data-i18n="hero.m3">Открытый код</span></div>
       </div>
 
       <div class="stage" id="stage">
         <div class="stage-inner">
           <div class="glow" aria-hidden="true"></div>
           <div class="window">
-            <img src="img/app/nowplaying.webp" width="1600" height="1000" alt="Playly на ПК: экран «Сейчас играет» с обложкой, текстом и визуализатором" fetchpriority="high">
+            <img src="img/app/nowplaying.webp" width="1600" height="1000" data-i18n-alt="hero.alt1" alt="Playly на компьютере: экран «Сейчас играет» с обложкой и визуализатором" fetchpriority="high">
           </div>
-          <div class="phone"><img src="img/mobile/player.webp" width="540" height="1136" alt="Playly на Android: экран плеера"></div>
-          <div class="chip chip-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg> 44 языка</div>
-          <div class="chip chip-2" aria-hidden="true"><span class="eqbars"><b></b><b></b><b></b><b></b><b></b></span> Эквалайзер на 15 полос</div>
-          <div class="chip chip-3" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="M16 10l5-3v10l-5-3M3 3l18 18"/></svg> Режим стримера</div>
+          <div class="phone"><img src="img/mobile/player.webp" width="540" height="1136" data-i18n-alt="hero.alt2" alt="Playly на Android: экран плеера"></div>
+          <div class="chip chip-1" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg> <span data-i18n="chip.1">44 языка</span></div>
+          <div class="chip chip-2" aria-hidden="true"><span class="eqbars"><b></b><b></b><b></b><b></b><b></b></span> <span data-i18n="chip.2">Эквалайзер на 15 полос</span></div>
+          <div class="chip chip-3" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="M16 10l5-3v10l-5-3M3 3l18 18"/></svg> <span data-i18n="chip.3">Режим стримера</span></div>
         </div>
       </div>
     </div>
     <span class="scroll-hint" aria-hidden="true"></span>
   </section>
 
+  <!-- ===== ФОРМАТЫ ===== -->
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-track">
+      <span>MP3</span><span>FLAC</span><span>M4A</span><span>AAC</span><span>OGG</span><span>Opus</span><span>WAV</span><span>AIFF</span><span data-i18n="marq.video">звук из видео</span><span>LRC</span><span>.playly</span>
+      <span>MP3</span><span>FLAC</span><span>M4A</span><span>AAC</span><span>OGG</span><span>Opus</span><span>WAV</span><span>AIFF</span><span data-i18n="marq.video">звук из видео</span><span>LRC</span><span>.playly</span>
+    </div>
+  </div>
+
   <!-- ===== ЦИФРЫ ===== -->
-  <section class="stats" aria-label="Playly в цифрах">
+  <section class="stats" data-i18n-aria="stats.aria" aria-label="Playly в цифрах">
     <div class="wrap">
-      <div class="stat reveal"><b data-count="44">44</b><span>языка интерфейса</span></div>
-      <div class="stat reveal" style="--d:.08s"><b data-count="3">3</b><span>платформы</span></div>
-      <div class="stat reveal" style="--d:.16s"><b data-count="15">15</b><span>полос эквалайзера</span></div>
-      <div class="stat reveal" style="--d:.24s"><b>0</b><span>рекламы и слежки</span></div>
+      <div class="stat reveal"><b data-count="44">44</b><span data-i18n="stats.1">языка интерфейса</span></div>
+      <div class="stat reveal" style="--d:.08s"><b data-count="3">3</b><span data-i18n="stats.2">платформы</span></div>
+      <div class="stat reveal" style="--d:.16s"><b data-count="15">15</b><span data-i18n="stats.3">полос эквалайзера</span></div>
+      <div class="stat reveal" style="--d:.24s"><b>0</b><span data-i18n="stats.4">рекламы и слежки</span></div>
     </div>
   </section>
 
-  <!-- ===== ЧТО НОВОГО ===== -->
-  <section class="section" id="new" aria-labelledby="new-title">
+  <!-- ===== ДЕМО ===== -->
+  <section class="section" id="demo" aria-labelledby="demo-title">
     <div class="wrap">
       <div class="section-head reveal">
-        <span class="eyebrow">Что нового в 2.1</span>
-        <h2 id="new-title">Большой скачок вперёд</h2>
-        <p>Между 2.0.6 и 2.1 были ещё версии 2.0.7, 2.0.8 и 2.0.9, но отдельно они не выходили. Поэтому новинок накопилось очень много. Вот самое главное.</p>
+        <span class="eyebrow" data-i18n="demo.eyebrow">Попробуйте прямо здесь</span>
+        <h2 id="demo-title" data-i18n="demo.title">Нажмите play и покрутите эквалайзер</h2>
+        <p data-i18n="demo.text">Это маленький Playly прямо на странице. Эквалайзер, скорость и моно работают по-настоящему.</p>
       </div>
-
-      <div class="jump reveal">
-        <div class="jump-versions" aria-label="С версии 2.0.6 сразу на 2.1"><s>2.0.6</s>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m0 0l-6-6m6 6l-6 6"/></svg>
-          <span class="grad-text">2.1</span></div>
-        <p><b>Три версии в одном обновлении.</b> Новые языки, режим стримера, Linux, Android, наборы треков и десятки улучшений помельче.</p>
+      <div class="player reveal" id="player">
+        <div class="pl-main">
+          <div class="pl-cover" id="pl-cover" aria-hidden="true"><span></span></div>
+          <div class="pl-info">
+            <span class="pl-kicker" data-i18n="demo.now">Сейчас играет</span>
+            <h3 id="pl-title">Ночной город</h3>
+            <p id="pl-artist">Playly Demo</p>
+          </div>
+          <canvas class="pl-viz" id="pl-viz" aria-hidden="true"></canvas>
+          <div class="pl-seek">
+            <span id="pl-cur">0:00</span>
+            <input type="range" id="pl-seek" min="0" max="1000" value="0" data-i18n-aria="demo.seek" aria-label="Перемотка">
+            <span id="pl-dur">0:00</span>
+          </div>
+          <div class="pl-ctrl">
+            <button type="button" class="pl-btn" id="pl-prev" data-i18n-aria="demo.prev" aria-label="Предыдущий трек"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5.8v12.4a.8.8 0 01-1.2.7L9.5 12.7a.8.8 0 010-1.4l9.3-6.2a.8.8 0 011.2.7z"/></svg></button>
+            <button type="button" class="pl-play" id="pl-play" data-i18n-aria="demo.play" aria-label="Играть"><svg class="i-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 001.5.9l10.4-6.5a1 1 0 000-1.8L9.5 4.6A1 1 0 008 5.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg></button>
+            <button type="button" class="pl-btn" id="pl-next" data-i18n-aria="demo.next" aria-label="Следующий трек"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5.8v12.4a.8.8 0 001.2.7l9.3-6.2a.8.8 0 000-1.4L5.2 5.1A.8.8 0 004 5.8z"/></svg></button>
+          </div>
+          <ol class="pl-lyrics" id="pl-lyrics" aria-live="off"></ol>
+          <ul class="pl-queue" id="pl-queue" data-i18n-aria="demo.queue" aria-label="Очередь"></ul>
+        </div>
+        <div class="pl-eq">
+          <div class="eq-head">
+            <h3 data-i18n="demo.eq">Эквалайзер</h3>
+            <div class="eq-presets" id="eq-presets">
+              <button type="button" data-preset="flat" aria-pressed="true" data-i18n="eq.flat">Ровно</button>
+              <button type="button" data-preset="bass" aria-pressed="false" data-i18n="eq.bass">Бас</button>
+              <button type="button" data-preset="vocal" aria-pressed="false" data-i18n="eq.vocal">Вокал</button>
+              <button type="button" data-preset="treble" aria-pressed="false" data-i18n="eq.treble">Высокие</button>
+            </div>
+          </div>
+          <canvas class="eq-curve" id="eq-curve" aria-hidden="true"></canvas>
+          <div class="eq-bands" id="eq-bands"></div>
+          <div class="eq-row">
+            <div class="seg" id="speed" role="group" data-i18n-aria="demo.speed" aria-label="Скорость">
+              <span class="seg-label" data-i18n="demo.speed">Скорость</span>
+              <button type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
+              <button type="button" data-speed="1" aria-pressed="true">1×</button>
+              <button type="button" data-speed="1.5" aria-pressed="false">1.5×</button>
+              <button type="button" data-speed="2" aria-pressed="false">2×</button>
+            </div>
+            <button type="button" class="toggle" id="mono" role="switch" aria-checked="false"><span class="knob" aria-hidden="true"></span><span data-i18n="demo.mono">Моно</span></button>
+          </div>
+        </div>
       </div>
+      <p class="note" data-i18n="demo.note">Музыка сочиняется прямо в браузере. Настоящий Playly играет ваши файлы.</p>
+    </div>
+  </section>
 
+  <!-- ===== ВОЗМОЖНОСТИ ===== -->
+  <section class="section" id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow" data-i18n="feat.eyebrow">Возможности</span>
+        <h2 id="features-title" data-i18n="feat.title">Всё для вашей музыки</h2>
+        <p data-i18n="feat.text">Добавьте папку с треками, и Playly соберёт из неё медиатеку. Дальше просто слушайте.</p>
+      </div>
       <div class="bento">
         <article class="card hero-card reveal">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg></div>
-          <h3>44 языка</h3>
-          <p>38 настоящих языков, в том числе арабский, персидский и иврит с зеркальным интерфейсом. И 6 шуточных. При первом запуске Playly сам включает язык системы.</p>
-          <div class="langs" aria-label="Примеры языков">
-            <span>Русский</span><span>English</span><span>Українська</span><span>Deutsch</span><span>Español</span><span>Français</span><span>日本語</span><span>한국어</span><span>中文</span><span>العربية</span><span>Türkçe</span><span>Қазақша</span><span>…</span>
-            <span class="fun">Пиратский</span><span class="fun">LOLCAT</span><span class="fun">Морзе</span><span class="fun">Latina</span>
+          <div class="ill ill-library" aria-hidden="true">
+            <div class="ill-tags"><span>MP3</span><span>FLAC</span><span>OGG</span><span>WAV</span><span>M4A</span><span>Opus</span></div>
+            <div class="ill-shelf"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           </div>
+          <h3 data-i18n="f.lib.t">Вся ваша медиатека</h3>
+          <p data-i18n="f.lib.p">MP3, FLAC, M4A, AAC, OGG, Opus, WAV и AIFF. Редкие форматы и звук из видео играют через FFmpeg, а сам файл остаётся нетронутым. Плейлисты со своими обложками и баннерами, сортировка, поиск и действия сразу с многими треками.</p>
         </article>
         <article class="card reveal" style="--d:.06s">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="M16 10l5-3v10l-5-3M3 3l18 18"/></svg></div>
-          <h3>Режим стримера</h3>
-          <p>Одна кнопка в шапке окна скрывает Playly от OBS, Discord и записи экрана. Вы видите плеер как обычно, зрители — нет.</p>
+          <div class="ill ill-lyrics" aria-hidden="true"><span data-i18n="f.ly.1">Слова идут</span><span data-i18n="f.ly.2">строка за строкой</span><span data-i18n="f.ly.3">точно в такт</span><span data-i18n="f.ly.4">вашей музыке</span></div>
+          <h3 data-i18n="f.ly.t">Тексты песен</h3>
+          <p data-i18n="f.ly.p">Синхронные тексты LRC: текущая строка подсвечивается в такт музыке.</p>
         </article>
         <article class="card reveal" style="--d:.12s">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg></div>
-          <h3>Без установщика</h3>
-          <p>Для Windows теперь один файл. Его можно просто запускать или установить прямо из настроек. Обновляется сам.</p>
+          <div class="ill ill-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <h3 data-i18n="f.eq.t">Эквалайзер на 15 полос</h3>
+          <p data-i18n="f.eq.p">Готовые пресеты и свои настройки. Кроссфейд и плавные переходы между треками.</p>
+        </article>
+        <article class="card reveal theme-card" id="theme-card">
+          <button type="button" class="ill ill-theme" id="theme-flip" data-i18n-aria="f.th.btn" aria-label="Переключить тему карточки" aria-pressed="false">
+            <span class="sun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
+            <span class="moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg></span>
+            <span class="flip-hint" data-i18n="f.th.hint">Нажмите</span>
+          </button>
+          <h3 data-i18n="f.th.t">Оформление под вас</h3>
+          <p data-i18n="f.th.p">Светлая и тёмная тема, свой цвет акцента, фон с картинкой, GIF или видео. Иконки анимированы, у значка приложения 16 вариантов.</p>
+        </article>
+        <article class="card reveal" style="--d:.06s">
+          <div class="ill ill-langs" aria-hidden="true"><button type="button" class="hello" id="hello" tabindex="-1"><span>Привет</span></button></div>
+          <h3 data-i18n="f.lang.t">44 языка</h3>
+          <p data-i18n="f.lang.p">38 настоящих, включая арабский, персидский и иврит с зеркальным интерфейсом, и 6 шуточных: пиратский, LOLCAT, азбука Морзе, латынь. При первом запуске Playly включает язык системы.</p>
+        </article>
+        <article class="card reveal" style="--d:.12s">
+          <div class="ill ill-stats" aria-hidden="true"><b class="streak"><span id="streak">12</span><small data-i18n="f.st.days">дней подряд</small></b><span class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+          <h3 data-i18n="f.st.t">Профиль и статистика</h3>
+          <p data-i18n="f.st.p">Время прослушивания, история, серия дней подряд и Discord Rich Presence.</p>
         </article>
         <article class="card wide reveal">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></div>
-          <h3>Playly для Android</h3>
-          <p>Отдельное приложение для телефона, сделанное с нуля. Работает без интернета, с виджетом и текстами песен.</p>
+          <div class="ill ill-pack" aria-hidden="true">
+            <span class="t t1"></span><span class="t t2"></span><span class="t t3"></span>
+            <span class="file">.playly</span>
+            <span class="mini-phone"></span>
+          </div>
+          <h3 data-i18n="f.pk.t">Треки в одном файле</h3>
+          <p data-i18n="f.pk.p">Выделите треки, и Playly упакует их в файл .playly вместе с обложками и текстами. Он открывается в Playly на другом компьютере и на телефоне.</p>
         </article>
         <article class="card wide reveal" style="--d:.06s">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c-2.5 0-3.5 2.2-3.5 4.5 0 1.6-.6 2.6-1.6 3.9C5.7 13 4.5 14.8 4.5 17c0 .9.4 1.6 1.2 2h12.6c.8-.4 1.2-1.1 1.2-2 0-2.2-1.2-4-2.4-5.6-1-1.3-1.6-2.3-1.6-3.9C15.5 5.2 14.5 3 12 3z"/><circle cx="10.3" cy="8" r=".6" fill="currentColor"/><circle cx="13.7" cy="8" r=".6" fill="currentColor"/></svg></div>
-          <h3>Playly для Linux</h3>
-          <p>AppImage, deb и rpm. Первая версия, поэтому возможны шероховатости.</p>
+          <div class="ill ill-speed" aria-hidden="true"><span class="dial"><i></i></span><span class="speed-val">0.1× — 5×</span></div>
+          <h3 data-i18n="f.sp.t">Очередь, скорость, моно</h3>
+          <p data-i18n="f.sp.p">Своя очередь, скорость от 0.1× до 5× без смены тональности, моно или стерео. Отключили наушники — музыка встаёт на паузу.</p>
         </article>
         <article class="card reveal">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10l-3-3M17 17H7l3 3"/></svg></div>
-          <h3>Наборы .playly</h3>
-          <p>Выделите треки — получится один файл. Он открывается в Playly и на ПК, и на телефоне.</p>
+          <div class="ill ill-mini" aria-hidden="true"><span class="mw"><i></i><b></b></span></div>
+          <h3 data-i18n="f.mini.t">Мини-плеер</h3>
+          <p data-i18n="f.mini.p">Компактное окно, чтобы управлять музыкой, не открывая Playly.</p>
         </article>
         <article class="card reveal" style="--d:.06s">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M17 14.5v5l4-2.5z"/></svg></div>
-          <h3>Очередь, скорость, моно</h3>
-          <p>Своя очередь, скорость от 0.1× до 5× без смены тональности, моно или стерео. Отключили наушники — музыка встаёт на паузу.</p>
+          <div class="ill ill-update" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 01-14.3 4.9M4 12a8 8 0 0114.3-4.9"/><path d="M18.5 3v4.2h-4.2M5.5 21v-4.2h4.2"/></svg></div>
+          <h3 data-i18n="f.up.t">Без установщика</h3>
+          <p data-i18n="f.up.p">На Windows это один файл: можно просто запускать или установить из настроек. Обновляется сам.</p>
         </article>
         <article class="card reveal" style="--d:.12s">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg></div>
-          <h3>Живой интерфейс</h3>
-          <p>Иконки анимированы, у значка приложения 16 вариантов и свой цвет. А на слабом ПК поможет режим экономии ресурсов.</p>
+          <div class="ill ill-leaf" aria-hidden="true"><span class="cpu"><i></i><i></i><i></i></span></div>
+          <h3 data-i18n="f.eco.t">Бережёт слабый ПК</h3>
+          <p data-i18n="f.eco.p">Режим экономии ресурсов убирает тяжёлые эффекты, когда компьютер не тянет.</p>
         </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== РЕЖИМ СТРИМЕРА ===== -->
+  <section class="section" id="streamer" aria-labelledby="streamer-title">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow" data-i18n="str.eyebrow">Режим стримера</span>
+        <h2 id="streamer-title" data-i18n="str.title">Вы видите плеер. Зрители — нет.</h2>
+        <p data-i18n="str.text">Одна кнопка в шапке окна прячет Playly от OBS, Discord и записи экрана. Попробуйте сами.</p>
+      </div>
+      <div class="streamer reveal" id="streamer-demo">
+        <div class="screens">
+          <figure class="screen">
+            <figcaption data-i18n="str.you">Ваш экран</figcaption>
+            <div class="desk"><div class="game"><i></i><i></i><i></i></div><div class="pw"><span class="pw-bar"></span><span class="pw-cover"></span><span class="pw-l"></span><span class="pw-l s"></span></div></div>
+          </figure>
+          <figure class="screen viewer">
+            <figcaption><span class="rec" aria-hidden="true"></span><span data-i18n="str.viewer">Что видят зрители</span></figcaption>
+            <div class="desk"><div class="game"><i></i><i></i><i></i></div><div class="pw"><span class="pw-bar"></span><span class="pw-cover"></span><span class="pw-l"></span><span class="pw-l s"></span></div></div>
+          </figure>
+        </div>
+        <button type="button" class="toggle big" id="streamer-toggle" role="switch" aria-checked="false"><span class="knob" aria-hidden="true"></span><span data-i18n="str.toggle">Режим стримера</span></button>
       </div>
     </div>
   </section>
@@ -159,32 +280,30 @@
   <section class="section" id="gallery" aria-labelledby="gallery-title">
     <div class="wrap">
       <div class="section-head reveal">
-        <span class="eyebrow">Скриншоты</span>
-        <h2 id="gallery-title">Посмотрите, как это выглядит</h2>
-        <p>Нажмите на скриншот, чтобы рассмотреть его поближе.</p>
+        <span class="eyebrow" data-i18n="gal.eyebrow">Скриншоты</span>
+        <h2 id="gallery-title" data-i18n="gal.title">Посмотрите, как это выглядит</h2>
+        <p data-i18n="gal.text">Нажмите на скриншот, чтобы рассмотреть его поближе.</p>
       </div>
-      <div class="tabs reveal" role="tablist" aria-label="Версия Playly">
+      <div class="tabs reveal" role="tablist" data-i18n-aria="gal.tabs" aria-label="Версия Playly">
         <span class="pill" aria-hidden="true"></span>
-        <button type="button" role="tab" id="tab-pc" aria-controls="panel-pc" aria-selected="true">Компьютер</button>
-        <button type="button" role="tab" id="tab-phone" aria-controls="panel-phone" aria-selected="false" tabindex="-1">Телефон</button>
+        <button type="button" role="tab" id="tab-pc" aria-controls="panel-pc" aria-selected="true" data-i18n="gal.pc">Компьютер</button>
+        <button type="button" role="tab" id="tab-phone" aria-controls="panel-phone" aria-selected="false" tabindex="-1" data-i18n="gal.phone">Телефон</button>
       </div>
-
       <div class="panel" id="panel-pc" role="tabpanel" aria-labelledby="tab-pc">
         <div class="pc-view">
           <figure class="reveal" style="margin:0">
-            <button class="pc-main" type="button" id="pc-main" aria-label="Открыть скриншот крупно">
-              <div class="window"><img id="pc-main-img" src="img/app/home.webp" width="1600" height="1000" alt="Главная: недавно прослушанное и подборки" loading="lazy"></div>
+            <button class="pc-main" type="button" id="pc-main" data-i18n-aria="gal.open" aria-label="Открыть скриншот крупно">
+              <div class="window"><img id="pc-main-img" src="img/app/home.webp" width="1600" height="1000" alt="" loading="lazy"></div>
             </button>
-            <figcaption class="pc-caption" id="pc-caption" aria-live="polite">Главная: недавно прослушанное и подборки</figcaption>
+            <figcaption class="pc-caption" id="pc-caption" aria-live="polite"></figcaption>
           </figure>
-          <div class="thumbs reveal" style="--d:.1s" id="pc-thumbs" aria-label="Выбор скриншота"></div>
+          <div class="thumbs reveal" style="--d:.1s" id="pc-thumbs"></div>
         </div>
       </div>
-
       <div class="panel" id="panel-phone" role="tabpanel" aria-labelledby="tab-phone" hidden>
         <div class="phones" id="phone-list"></div>
       </div>
-      <p class="note">Тексты песен на скриншотах выдуманные.</p>
+      <p class="note" data-i18n="gal.note">Тексты песен на скриншотах выдуманные.</p>
     </div>
   </section>
 
@@ -197,21 +316,41 @@
         <div class="phone"><img src="img/mobile/lyrics.webp" width="540" height="1136" alt="" loading="lazy"></div>
       </div>
       <div class="reveal" style="--d:.1s">
-        <span class="eyebrow">Впервые</span>
-        <h2 id="android-title" style="font-size:clamp(30px,4.4vw,52px);margin-top:16px">Playly для Android</h2>
-        <p style="color:var(--muted);margin-top:18px;font-size:18px">Не обёртка над сайтом, а отдельное приложение, сделанное с нуля. Для Android 9 и новее. Разрешения на интернет у него нет вообще.</p>
+        <span class="eyebrow">Android</span>
+        <h2 id="android-title" class="android-title" data-i18n="and.title">Playly в кармане</h2>
+        <p class="android-lead" data-i18n="and.lead">Отдельное приложение, сделанное с нуля, для Android 9 и новее. Разрешения на интернет у него нет вообще.</p>
         <ul class="checks">
-          <li><span><b>Медиатека из папок</b> на телефоне, плеер с виджетом и управлением из шторки.</span></li>
-          <li><span><b>Синхронные тексты песен</b> со встроенным редактором.</span></li>
-          <li><span><b>Эквалайзер на 15 полос</b> и плавные переходы между треками.</span></li>
-          <li><span><b>Таймер сна и скорость</b> воспроизведения.</span></li>
-          <li><span><b>Плейлисты, теги, дубликаты</b> и статистика прослушиваний.</span></li>
-          <li><span><b>Темы с частицами</b> и те же 44 языка, что на ПК.</span></li>
+          <li><span data-i18n="and.1"><b>Медиатека из папок</b> на телефоне, виджет и управление из шторки и с экрана блокировки.</span></li>
+          <li><span data-i18n="and.2"><b>Синхронные тексты песен</b> со встроенным редактором.</span></li>
+          <li><span data-i18n="and.3"><b>Эквалайзер на 15 полос</b> и плавные переходы между треками.</span></li>
+          <li><span data-i18n="and.4"><b>Таймер сна</b> с плавным затуханием и скорость без смены тональности.</span></li>
+          <li><span data-i18n="and.5"><b>Плейлисты, теги, дубликаты</b> и статистика прослушиваний.</span></li>
+          <li><span data-i18n="and.6"><b>Темы, обои и частицы</b>, свой цвет акцента и те же 44 языка.</span></li>
         </ul>
-        <a class="btn btn-primary" href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Android.apk">
+        <a class="btn btn-primary magnetic" href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Android.apk">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>
-          Скачать APK <small>9 МБ</small>
+          <span data-i18n="and.dl">Скачать APK</span> <small data-i18n="mb9">9 МБ</small>
         </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== ПРИВАТНОСТЬ ===== -->
+  <section class="section" id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap privacy">
+      <div class="shield reveal" aria-hidden="true">
+        <span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l7.5 3v5.6c0 4.6-3.1 8.4-7.5 9.8-4.4-1.4-7.5-5.2-7.5-9.8V5.8z"/><rect x="9" y="10.5" width="6" height="5" rx="1"/><path d="M10.2 10.5V9a1.8 1.8 0 013.6 0v1.5"/></svg>
+      </div>
+      <div class="reveal" style="--d:.1s">
+        <span class="eyebrow" data-i18n="pr.eyebrow">Приватность</span>
+        <h2 id="privacy-title" data-i18n="pr.title">Ваше остаётся вашим</h2>
+        <ul class="checks">
+          <li><span data-i18n="pr.1"><b>Никаких аккаунтов.</b> Playly не собирает данные и ничего не отправляет.</span></li>
+          <li><span data-i18n="pr.2"><b>Всё хранится у вас.</b> Медиатека, плейлисты, настройки и профиль лежат только на вашем устройстве.</span></li>
+          <li><span data-i18n="pr.3"><b>Интернет почти не нужен.</b> На компьютере он нужен лишь для проверки обновлений и Discord Rich Presence. У Android-версии разрешения на интернет нет вовсе.</span></li>
+          <li><span data-i18n="pr.4"><b>Открытый код.</b> Всё, что делает Playly, можно посмотреть на GitHub.</span></li>
+        </ul>
       </div>
     </div>
   </section>
@@ -220,9 +359,9 @@
   <section class="section" id="download" aria-labelledby="download-title">
     <div class="wrap">
       <div class="section-head reveal">
-        <span class="eyebrow">Скачать</span>
-        <h2 id="download-title">Выберите свою платформу</h2>
-        <p>Playly 2.1 бесплатный. Все файлы лежат на GitHub, в релизе от 6 декабря 2026.</p>
+        <span class="eyebrow" data-i18n="dl.eyebrow">Скачать</span>
+        <h2 id="download-title" data-i18n="dl.title">Выберите свою платформу</h2>
+        <p data-i18n="dl.text">Бесплатно и без регистрации. Текущая версия 2.1 от 6 декабря 2026.</p>
       </div>
       <div class="platforms">
         <article class="platform reveal" data-os="windows">
@@ -230,92 +369,117 @@
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.3l7.4-1v7.2H3zm8.4-1.2L21 2.7v8.8h-9.6zM3 12.5h7.4v7.2l-7.4-1zm8.4 0H21v8.8l-9.6-1.4z"/></svg>
             <h3>Windows</h3>
           </div>
-          <p class="req">Windows 10 и 11, 64 бит. Запустите файл, и Playly предложит установиться. Можно и не ставить, а просто запускать.</p>
+          <p class="req" data-i18n="dl.win.req">Windows 10 и 11, 64 бит. Запустите файл — Playly предложит установиться, а можно просто запускать без установки.</p>
           <div class="actions">
-            <a class="btn btn-primary" href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Windows-x64.exe">Скачать .exe <small>31 МБ</small></a>
+            <a class="btn btn-primary" href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Windows-x64.exe"><span data-i18n="dl.exe">Скачать .exe</span> <small data-i18n="mb31">31 МБ</small></a>
           </div>
-          <p class="sub">Обновляется сам. Playly 2.0.6 сам предложит обновиться.</p>
+          <p class="sub" data-i18n="dl.win.sub">Обновляется сам.</p>
         </article>
         <article class="platform reveal" data-os="android" style="--d:.08s">
           <div class="os">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.2 9.5h9.6c.6 0 1 .4 1 1v6.3c0 .6-.4 1-1 1h-.9v2.4a1.2 1.2 0 01-2.4 0v-2.4h-3v2.4a1.2 1.2 0 01-2.4 0v-2.4h-.9c-.6 0-1-.4-1-1v-6.3c0-.6.4-1 1-1zM4.6 9.6a1.2 1.2 0 011.2 1.2v4.6a1.2 1.2 0 01-2.4 0v-4.6c0-.7.5-1.2 1.2-1.2zm14.8 0c.7 0 1.2.5 1.2 1.2v4.6a1.2 1.2 0 01-2.4 0v-4.6c0-.7.5-1.2 1.2-1.2zM8.3 3.2l-.9-1.5a.3.3 0 01.5-.3l1 1.6A6.3 6.3 0 0112 2.4c1.1 0 2.2.2 3.1.6l1-1.6a.3.3 0 01.5.3l-.9 1.5a5.5 5.5 0 012.9 4.8H5.4a5.5 5.5 0 012.9-4.8zM9.4 6.1a.7.7 0 100-1.4.7.7 0 000 1.4zm5.2 0a.7.7 0 100-1.4.7.7 0 000 1.4z"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
             <h3>Android</h3>
           </div>
-          <p class="req">Android 9 и новее. Откройте файл на телефоне и разрешите установку из этого источника.</p>
+          <p class="req" data-i18n="dl.and.req">Android 9 и новее. Откройте файл на телефоне и разрешите установку из этого источника.</p>
           <div class="actions">
-            <a class="btn btn-primary" href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Android.apk">Скачать .apk <small>9 МБ</small></a>
+            <a class="btn btn-primary" href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Android.apk"><span data-i18n="dl.apk">Скачать .apk</span> <small data-i18n="mb9">9 МБ</small></a>
           </div>
-          <p class="sub">Не из Google Play: новые версии ставятся из релизов на GitHub.</p>
+          <p class="sub" data-i18n="dl.and.sub">Не из Google Play: новые версии выходят в релизах на GitHub.</p>
         </article>
         <article class="platform reveal" data-os="linux" style="--d:.16s">
           <div class="os">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c-2.5 0-3.5 2.2-3.5 4.5 0 1.6-.6 2.6-1.6 3.9C5.7 13 4.5 14.8 4.5 17c0 .9.4 1.6 1.2 2h12.6c.8-.4 1.2-1.1 1.2-2 0-2.2-1.2-4-2.4-5.6-1-1.3-1.6-2.3-1.6-3.9C15.5 5.2 14.5 3 12 3z"/><circle cx="10.3" cy="8" r=".6" fill="currentColor"/><circle cx="13.7" cy="8" r=".6" fill="currentColor"/></svg>
             <h3>Linux</h3>
           </div>
-          <p class="req">x86_64. AppImage подойдёт любому дистрибутиву и обновляется сам.</p>
+          <p class="req" data-i18n="dl.lin.req">x86_64. AppImage подойдёт любому дистрибутиву с GTK3 и обновляется сам.</p>
           <div class="actions">
-            <a class="btn btn-primary" href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Linux-x86_64.AppImage">AppImage <small>165 МБ</small></a>
+            <a class="btn btn-primary" href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Linux-x86_64.AppImage">AppImage <small data-i18n="mb165">165 МБ</small></a>
             <a class="btn" href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Linux-x86_64.deb">.deb <small>Ubuntu, Debian</small></a>
             <a class="btn" href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Linux-x86_64.rpm">.rpm <small>Fedora, openSUSE</small></a>
           </div>
           <div class="warn" role="note">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.4v.1"/></svg>
-            <span>Версия для Linux вышла впервые и может работать нестабильно. Нашли ошибку — напишите в <a href="https://t.me/aurums2347">Telegram</a>.</span>
+            <span data-i18n="dl.lin.warn">Версия для Linux совсем новая и может работать нестабильно. Нашли ошибку — напишите в <a href="https://t.me/aurums2347">Telegram</a>.</span>
           </div>
         </article>
       </div>
-
       <details class="files reveal">
-        <summary>Какой файл для чего</summary>
+        <summary data-i18n="dl.which">Какой файл для чего</summary>
         <div class="table-scroll">
           <table>
-            <thead><tr><th scope="col">Файл</th><th scope="col">Для чего</th></tr></thead>
+            <thead><tr><th scope="col" data-i18n="dl.th1">Файл</th><th scope="col" data-i18n="dl.th2">Для чего</th></tr></thead>
             <tbody>
-              <tr><td><a href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Windows-x64.exe">Playly-2.1.0-Windows-x64.exe</a></td><td>Windows 10 и 11. Ставится и обновляется сам.</td></tr>
-              <tr><td><a href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Android.apk">Playly-2.1.0-Android.apk</a></td><td>Android 9 и новее.</td></tr>
-              <tr><td><a href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Linux-x86_64.AppImage">Playly-2.1.0-Linux-x86_64.AppImage</a></td><td>Любой дистрибутив Linux. Сделайте файл исполняемым и запустите. Обновляется сам.</td></tr>
-              <tr><td><a href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Linux-x86_64.deb">Playly-2.1.0-Linux-x86_64.deb</a></td><td>Ubuntu 22.04+, Debian 12+. Новые версии ставятся вручную.</td></tr>
-              <tr><td><a href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Linux-x86_64.rpm">Playly-2.1.0-Linux-x86_64.rpm</a></td><td>Fedora, openSUSE Tumbleweed. Новые версии ставятся вручную.</td></tr>
+              <tr><td><a href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Windows-x64.exe">Playly-2.1.0-Windows-x64.exe</a></td><td data-i18n="dl.t1">Windows 10 и 11. Ставится и обновляется сам.</td></tr>
+              <tr><td><a href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Android.apk">Playly-2.1.0-Android.apk</a></td><td data-i18n="dl.t2">Android 9 и новее.</td></tr>
+              <tr><td><a href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Linux-x86_64.AppImage">Playly-2.1.0-Linux-x86_64.AppImage</a></td><td data-i18n="dl.t3">Любой дистрибутив Linux с GTK3. Сделайте файл исполняемым и запустите. Обновляется сам.</td></tr>
+              <tr><td><a href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Linux-x86_64.deb">Playly-2.1.0-Linux-x86_64.deb</a></td><td data-i18n="dl.t4">Ubuntu 22.04+, Debian 12+. Новые версии ставятся вручную.</td></tr>
+              <tr><td><a href="https://github.com/Aurum2347/Playly/releases/download/06.12.2026/Playly-2.1.0-Linux-x86_64.rpm">Playly-2.1.0-Linux-x86_64.rpm</a></td><td data-i18n="dl.t5">Fedora, openSUSE Tumbleweed. Новые версии ставятся вручную.</td></tr>
             </tbody>
           </table>
         </div>
         <div class="more">
-          <a href="https://github.com/Aurum2347/Playly/releases/tag/06.12.2026">Страница релиза 2.1</a>
-          <a href="https://github.com/Aurum2347/Playly/releases">Все версии</a>
+          <a href="https://github.com/Aurum2347/Playly/releases/tag/06.12.2026" data-i18n="dl.rel">Страница релиза 2.1</a>
+          <a href="https://github.com/Aurum2347/Playly/releases" data-i18n="dl.all">Все версии</a>
         </div>
       </details>
     </div>
   </section>
 
-  <!-- ===== ПЛАНЫ 2.2 ===== -->
+  <!-- ===== ПЛАНЫ ===== -->
   <section class="section" id="plans" aria-labelledby="plans-title">
     <div class="wrap">
       <div class="section-head reveal">
-        <span class="eyebrow">Что дальше</span>
-        <h2 id="plans-title">В планах на <span class="grad-text">2.2</span></h2>
-        <p>Это планы, а не обещания: что-то может поменяться или выйти позже.</p>
+        <span class="eyebrow" data-i18n="pl.eyebrow">Что дальше</span>
+        <h2 id="plans-title" data-i18n="pl.title">Планы на будущее</h2>
+        <p data-i18n="pl.text">Это планы, а не обещания: что-то может поменяться или выйти позже.</p>
       </div>
       <div class="roadmap" id="roadmap">
-        <article class="plan reveal"><span class="num" aria-hidden="true">01</span><span class="tag">В планах</span><h3>Новые темы</h3><p>Больше оформлений для плеера.</p></article>
-        <article class="plan reveal"><span class="num" aria-hidden="true">02</span><span class="tag">В планах</span><h3>Скачивание треков из сервисов</h3><p>Из доступных музыкальных сервисов, если вы сами подключите свой аккаунт.</p></article>
-        <article class="plan reveal"><span class="num" aria-hidden="true">03</span><span class="tag">В планах</span><h3>Итоги прослушивания</h3><p>Расширенный профиль: красивые итоги недели, месяца и года, которыми можно поделиться.</p></article>
-        <article class="plan reveal"><span class="num" aria-hidden="true">04</span><span class="tag">В планах</span><h3>Синхронизация</h3><p>Playly на компьютере и телефоне будет работать заодно.</p></article>
-        <article class="plan reveal"><span class="num" aria-hidden="true">05</span><span class="tag">В планах</span><h3>Живые QR-коды</h3><p>Делитесь треками через анимированные QR-коды.</p></article>
-        <article class="plan reveal"><span class="num" aria-hidden="true">06</span><span class="tag">В планах</span><h3>Аудиокниги</h3><p>Отдельный раздел, который помнит, где вы остановились.</p></article>
-        <article class="plan reveal"><span class="num" aria-hidden="true">07</span><span class="tag">В планах</span><h3>Автоматические субтитры</h3><p>Текст трека появится сам, и по нему можно будет искать.</p></article>
-        <article class="plan reveal"><span class="num" aria-hidden="true">08</span><span class="tag">В планах</span><h3>Интеграция с OBS</h3><p>Playly и OBS будут работать вместе.</p></article>
-        <article class="plan reveal"><span class="num" aria-hidden="true">09</span><span class="tag">В планах</span><h3>Больше визуализаторов</h3><p>Новые визуализаторы для расширенного режима.</p></article>
-        <article class="plan reveal"><span class="num" aria-hidden="true">10</span><span class="tag">В планах</span><h3>Конструктор интерфейса</h3><p>Соберите плеер под себя.</p></article>
-        <article class="plan reveal"><span class="num" aria-hidden="true">11</span><span class="tag">В планах</span><h3>Свои теги</h3><p>Помечайте треки своими тегами и находите по ним.</p></article>
-        <article class="plan maybe reveal"><span class="num" aria-hidden="true">12</span><span class="tag">Возможно</span><h3>Playly для стримеров</h3><p>Возможно, появится интеграция со стримерами, чтобы зрители могли удобно заказывать музыку.</p></article>
+        <article class="plan reveal"><span class="tag" data-i18n="pl.tag">В планах</span><h3 data-i18n="pl.1t">Новые темы</h3><p data-i18n="pl.1p">Больше оформлений для плеера.</p></article>
+        <article class="plan reveal"><span class="tag" data-i18n="pl.tag">В планах</span><h3 data-i18n="pl.2t">Скачивание из сервисов</h3><p data-i18n="pl.2p">Из доступных музыкальных сервисов, если вы сами подключите свой аккаунт.</p></article>
+        <article class="plan reveal"><span class="tag" data-i18n="pl.tag">В планах</span><h3 data-i18n="pl.3t">Итоги прослушивания</h3><p data-i18n="pl.3p">Красивые итоги недели, месяца и года, которыми можно поделиться.</p></article>
+        <article class="plan reveal"><span class="tag" data-i18n="pl.tag">В планах</span><h3 data-i18n="pl.4t">Синхронизация</h3><p data-i18n="pl.4p">Playly на компьютере и телефоне будет работать заодно.</p></article>
+        <article class="plan reveal"><span class="tag" data-i18n="pl.tag">В планах</span><h3 data-i18n="pl.5t">Живые QR-коды</h3><p data-i18n="pl.5p">Делитесь треками через анимированные QR-коды.</p></article>
+        <article class="plan reveal"><span class="tag" data-i18n="pl.tag">В планах</span><h3 data-i18n="pl.6t">Аудиокниги</h3><p data-i18n="pl.6p">Отдельный раздел, который помнит, где вы остановились.</p></article>
+        <article class="plan reveal"><span class="tag" data-i18n="pl.tag">В планах</span><h3 data-i18n="pl.7t">Автосубтитры</h3><p data-i18n="pl.7p">Текст трека появится сам, и по нему можно будет искать.</p></article>
+        <article class="plan reveal"><span class="tag" data-i18n="pl.tag">В планах</span><h3 data-i18n="pl.8t">Интеграция с OBS</h3><p data-i18n="pl.8p">Playly и OBS будут работать вместе.</p></article>
+        <article class="plan reveal"><span class="tag" data-i18n="pl.tag">В планах</span><h3 data-i18n="pl.9t">Больше визуализаторов</h3><p data-i18n="pl.9p">Новые визуализаторы для расширенного режима.</p></article>
+        <article class="plan reveal"><span class="tag" data-i18n="pl.tag">В планах</span><h3 data-i18n="pl.10t">Конструктор интерфейса</h3><p data-i18n="pl.10p">Соберите плеер под себя.</p></article>
+        <article class="plan reveal"><span class="tag" data-i18n="pl.tag">В планах</span><h3 data-i18n="pl.11t">Свои теги</h3><p data-i18n="pl.11p">Помечайте треки своими тегами и находите по ним.</p></article>
+        <article class="plan maybe reveal"><span class="tag" data-i18n="pl.maybe">Возможно</span><h3 data-i18n="pl.12t">Музыка по заявкам</h3><p data-i18n="pl.12p">Возможно, появится интеграция со стримерами, чтобы зрители могли удобно заказывать музыку.</p></article>
       </div>
-      <div class="break reveal">
-        <h3>Playly будет обновляться и дальше</h3>
-        <p>Но сейчас, возможно, возьмёт долгий перерыв. Все новости — в Telegram-канале.</p>
-        <a class="btn btn-primary" href="https://t.me/aurums2347">
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.4 4.2L18.3 19c-.2 1-.8 1.3-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.3-4.7 8.6-7.8c.4-.3-.1-.5-.6-.2L6.5 12.9 2 11.5c-1-.3-1-1 .2-1.5L20 3.2c.8-.3 1.6.2 1.4 1z"/></svg>
-          t.me/aurums2347
-        </a>
+      <p class="note" data-i18n="pl.break">Playly будет развиваться и дальше, но, возможно, после долгого перерыва. Новости — в <a href="https://t.me/aurums2347">Telegram-канале</a>.</p>
+    </div>
+  </section>
+
+  <!-- ===== ВОПРОСЫ ===== -->
+  <section class="section" id="faq" aria-labelledby="faq-title">
+    <div class="wrap faq-wrap">
+      <div class="section-head reveal">
+        <span class="eyebrow" data-i18n="faq.eyebrow">Вопросы</span>
+        <h2 id="faq-title" data-i18n="faq.title">Частые вопросы</h2>
+      </div>
+      <div class="faq">
+        <details class="reveal"><summary data-i18n="faq.1q">Сколько стоит Playly?</summary><div class="ans"><p data-i18n="faq.1a">Нисколько. Playly бесплатный, без рекламы и подписок.</p></div></details>
+        <details class="reveal"><summary data-i18n="faq.2q">Где взять музыку?</summary><div class="ans"><p data-i18n="faq.2a">Playly играет файлы, которые уже есть у вас: MP3, FLAC, M4A, AAC, OGG, Opus, WAV, AIFF и другие. Укажите папку с музыкой, и медиатека готова.</p></div></details>
+        <details class="reveal"><summary data-i18n="faq.3q">Нужен ли интернет?</summary><div class="ans"><p data-i18n="faq.3a">Нет. На компьютере интернет нужен только для проверки обновлений и Discord Rich Presence. Версии для Android он не нужен совсем.</p></div></details>
+        <details class="reveal"><summary data-i18n="faq.4q">Как обновлять?</summary><div class="ans"><p data-i18n="faq.4a">Версия для Windows и AppImage на Linux обновляются сами. Пакеты .deb, .rpm и APK для Android обновляются вручную со страницы релизов на GitHub.</p></div></details>
+        <details class="reveal"><summary data-i18n="faq.5q">Как перенести треки на телефон?</summary><div class="ans"><p data-i18n="faq.5a">Выделите треки и сохраните их в файл .playly. В нём будут и обложки, и тексты. Откройте файл в Playly на телефоне или другом компьютере.</p></div></details>
+        <details class="reveal"><summary data-i18n="faq.6q">Где хранятся мои данные и как всё удалить?</summary><div class="ans"><p data-i18n="faq.6a">Только на вашем устройстве. На Windows это папка <code>%AppData%\com.playly.player\playly</code>, на Linux — <code>~/.local/share/com.playly.player/playly</code>. Удалите её, и Playly начнёт с чистого листа.</p></div></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== ФИНАЛ ===== -->
+  <section class="section final" aria-labelledby="final-title">
+    <div class="wrap">
+      <div class="final-box reveal">
+        <img src="img/logo.svg" alt="" width="64" height="56" class="final-logo">
+        <h2 id="final-title" data-i18n="fin.title">Включите свою музыку</h2>
+        <p data-i18n="fin.text">Скачайте Playly и соберите медиатеку за минуту.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary magnetic" href="#download" data-i18n="fin.dl">Скачать бесплатно</a>
+          <a class="btn magnetic" href="https://github.com/Aurum2347/Playly">GitHub</a>
+        </div>
       </div>
     </div>
   </section>
@@ -324,20 +488,26 @@
 <footer class="footer">
   <div class="wrap">
     <a class="brand" href="#top"><img src="img/logo.svg" alt="" width="26" height="23">Playly</a>
-    <nav aria-label="Ссылки">
+    <nav data-i18n-aria="foot.aria" aria-label="Ссылки">
       <a href="https://github.com/Aurum2347/Playly">GitHub</a>
-      <a href="https://github.com/Aurum2347/Playly/releases">Релизы</a>
+      <a href="https://github.com/Aurum2347/Playly/releases" data-i18n="foot.rel">Релизы</a>
       <a href="https://t.me/aurums2347">Telegram</a>
     </nav>
+    <div class="lang-switch small" role="group" data-i18n-aria="lang.aria" aria-label="Язык сайта">
+      <span class="lang-pill" aria-hidden="true"></span>
+      <button type="button" data-lang="ru" aria-pressed="true">RU</button>
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
+    </div>
     <span>© 2026 Aurum2347</span>
   </div>
 </footer>
 
-<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Скриншот" hidden>
-  <button class="close" type="button" aria-label="Закрыть">×</button>
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" data-i18n-aria="lb.aria" aria-label="Скриншот" hidden>
+  <button class="close" type="button" data-i18n-aria="lb.close" aria-label="Закрыть">×</button>
   <figure><img id="lightbox-img" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt=""><figcaption id="lightbox-cap"></figcaption></figure>
 </div>
 
 <script src="js/main.js" defer></script>
+<script src="js/demo.js" defer></script>
 </body>
 </html>
