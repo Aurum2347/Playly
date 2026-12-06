@@ -116,7 +116,8 @@
 .files summary { cursor: pointer; padding: 20px 26px; font-weight: 700; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .files summary::-webkit-details-marker { display: none; }
 .files summary::after { content: "+"; font: 400 26px/1 var(--font-body); transition: transform .3s var(--ease); }
-.files[open] summary::after { transform: rotate(45deg); }
+.files.is-open summary::after { transform: rotate(45deg); }
+.files summary:hover::after { opacity: .75; }
 .table-scroll { overflow-x: auto; }
 .files table { width: 100%; border-collapse: collapse; font-size: 15px; min-width: 560px; }
 .files th, .files td { text-align: left; padding: 14px 26px; border-top: 1px solid var(--line); vertical-align: top; }

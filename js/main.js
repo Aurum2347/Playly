@@ -102,7 +102,7 @@
         links.forEach((a) => a.classList.toggle('is-active', a.getAttribute('href') === '#' + e.target.id));
       });
     }, { rootMargin: '-45% 0px -50% 0px' });
-    ['features', 'demo', 'gallery', 'download', 'faq'].forEach((id) => { const el = document.getElementById(id); if (el) spy.observe(el); });
+    ['features', 'gallery', 'download', 'faq'].forEach((id) => { const el = document.getElementById(id); if (el) spy.observe(el); });
   }
 
   /* ---------- мобильное меню ---------- */
@@ -454,40 +454,47 @@
   const streamer = $('#streamer-demo');
   const streamerToggle = $('#streamer-toggle');
   if (streamer && streamerToggle) {
-    streamerToggle.addEventListener('click', () => {
-      const on = !streamer.classList.contains('is-on');
+    const sOn = $('.s-on', streamer);
+    const sOff = $('.s-off', streamer);
+    const setStreamer = (on) => {
       streamer.classList.toggle('is-on', on);
       streamerToggle.setAttribute('aria-checked', String(on));
-    });
+      if (sOn) sOn.setAttribute('aria-hidden', String(!on));
+      if (sOff) sOff.setAttribute('aria-hidden', String(on));
+    };
+    setStreamer(false);
+    streamerToggle.addEventListener('click', () => setStreamer(!streamer.classList.contains('is-on')));
   }
 
-  /* ---------- FAQ: плавное раскрытие ---------- */
+  /* ---------- раскрывающиеся блоки: плавно ---------- */
   const EASE = 'cubic-bezier(.2,.7,.2,1)';
-  $$('.faq details').forEach((d) => {
-    const sum = $('summary', d);
-    const ans = $('.ans', d);
+  $$('details').forEach((d) => {
+    const sum = $(':scope > summary', d);
+    const ans = $(':scope > .ans', d);
     if (!sum || !ans) return;
+    d.classList.toggle('is-open', d.open);
     let anim = null;
     const finish = () => { anim = null; ans.style.overflow = ''; };
     sum.addEventListener('click', (e) => {
       e.preventDefault();
       const closing = anim ? anim.dir === 'open' : d.open;
+      d.classList.toggle('is-open', !closing);
       if (reduce || typeof ans.animate !== 'function') {
-        if (anim) { anim.a.cancel(); finish(); }
-        d.open = !d.open;
+        if (anim) { anim.a.onfinish = null; anim.a.cancel(); finish(); }
+        d.open = !closing;
         return;
       }
       const from = anim ? ans.getBoundingClientRect().height : (d.open ? ans.offsetHeight : 0);
       if (anim) { anim.a.onfinish = null; anim.a.cancel(); }
       ans.style.overflow = 'hidden';
       if (closing) {
-        const a = ans.animate([{ height: from + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 260, easing: EASE });
+        const a = ans.animate([{ height: from + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 280, easing: EASE });
         anim = { a, dir: 'close' };
         a.onfinish = () => { d.open = false; finish(); };
       } else {
         d.open = true;
-        const to = ans.offsetHeight;
-        const a = ans.animate([{ height: from + 'px', opacity: from ? 1 : 0 }, { height: to + 'px', opacity: 1 }], { duration: 340, easing: EASE });
+        const to = ans.scrollHeight;
+        const a = ans.animate([{ height: from + 'px', opacity: from ? 1 : 0 }, { height: to + 'px', opacity: 1 }], { duration: 380, easing: EASE });
         anim = { a, dir: 'open' };
         a.onfinish = finish;
       }

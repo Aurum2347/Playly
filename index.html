@@ -35,7 +35,6 @@
     <a class="brand" href="#top" data-i18n-aria="brand.aria" aria-label="Playly, наверх"><img src="img/logo.svg" alt="" width="30" height="26">Playly</a>
     <nav class="nav" id="nav" data-i18n-aria="nav.aria" aria-label="Разделы">
       <a href="#features" data-i18n="nav.features">Возможности</a>
-      <a href="#demo" data-i18n="nav.demo">Попробовать</a>
       <a href="#gallery" data-i18n="nav.gallery">Скриншоты</a>
       <a href="#download" data-i18n="nav.download">Скачать</a>
       <a href="#faq" data-i18n="nav.faq">Вопросы</a>
@@ -73,9 +72,8 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>
             <span id="hero-download-label" data-i18n="hero.dl">Скачать Playly</span>
           </a>
-          <a class="btn magnetic" href="#demo">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 001.5.9l10.4-6.5a1 1 0 000-1.8L9.5 4.6A1 1 0 008 5.5z"/></svg>
-            <span data-i18n="hero.try">Попробовать в браузере</span>
+          <a class="btn magnetic" href="#features">
+            <span data-i18n="hero.try">Что умеет Playly</span>
           </a>
         </div>
         <div class="hero-meta"><span data-i18n="hero.m1">Бесплатно</span><span data-i18n="hero.m2">Работает офлайн</span><span data-i18n="hero.m3">Открытый код</span></div>
@@ -115,63 +113,6 @@
     </div>
   </section>
 
-  <!-- ===== ДЕМО ===== -->
-  <section class="section" id="demo" aria-labelledby="demo-title">
-    <div class="wrap">
-      <div class="section-head reveal">
-        <span class="eyebrow" data-i18n="demo.eyebrow">Попробуйте прямо здесь</span>
-        <h2 id="demo-title" data-i18n="demo.title">Нажмите play и покрутите эквалайзер</h2>
-        <p data-i18n="demo.text">Это маленький Playly прямо на странице. Эквалайзер, скорость и моно работают по-настоящему.</p>
-      </div>
-      <div class="player reveal" id="player">
-        <div class="pl-main">
-          <div class="pl-cover" id="pl-cover" aria-hidden="true"><span></span></div>
-          <div class="pl-info">
-            <span class="pl-kicker" data-i18n="demo.now">Сейчас играет</span>
-            <h3 id="pl-title">Ночной город</h3>
-            <p id="pl-artist">Playly Demo</p>
-          </div>
-          <canvas class="pl-viz" id="pl-viz" aria-hidden="true"></canvas>
-          <div class="pl-seek">
-            <span id="pl-cur">0:00</span>
-            <input type="range" id="pl-seek" min="0" max="1000" value="0" data-i18n-aria="demo.seek" aria-label="Перемотка">
-            <span id="pl-dur">0:00</span>
-          </div>
-          <div class="pl-ctrl">
-            <button type="button" class="pl-btn" id="pl-prev" data-i18n-aria="demo.prev" aria-label="Предыдущий трек"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5.8v12.4a.8.8 0 01-1.2.7L9.5 12.7a.8.8 0 010-1.4l9.3-6.2a.8.8 0 011.2.7z"/></svg></button>
-            <button type="button" class="pl-play" id="pl-play" data-i18n-aria="demo.play" aria-label="Играть"><svg class="i-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 001.5.9l10.4-6.5a1 1 0 000-1.8L9.5 4.6A1 1 0 008 5.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg></button>
-            <button type="button" class="pl-btn" id="pl-next" data-i18n-aria="demo.next" aria-label="Следующий трек"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5.8v12.4a.8.8 0 001.2.7l9.3-6.2a.8.8 0 000-1.4L5.2 5.1A.8.8 0 004 5.8z"/></svg></button>
-          </div>
-          <ol class="pl-lyrics" id="pl-lyrics" aria-live="off"></ol>
-          <ul class="pl-queue" id="pl-queue" data-i18n-aria="demo.queue" aria-label="Очередь"></ul>
-        </div>
-        <div class="pl-eq">
-          <div class="eq-head">
-            <h3 data-i18n="demo.eq">Эквалайзер</h3>
-            <div class="eq-presets" id="eq-presets">
-              <button type="button" data-preset="flat" aria-pressed="true" data-i18n="eq.flat">Ровно</button>
-              <button type="button" data-preset="bass" aria-pressed="false" data-i18n="eq.bass">Бас</button>
-              <button type="button" data-preset="vocal" aria-pressed="false" data-i18n="eq.vocal">Вокал</button>
-              <button type="button" data-preset="treble" aria-pressed="false" data-i18n="eq.treble">Высокие</button>
-            </div>
-          </div>
-          <canvas class="eq-curve" id="eq-curve" aria-hidden="true"></canvas>
-          <div class="eq-bands" id="eq-bands"></div>
-          <div class="eq-row">
-            <div class="seg" id="speed" role="group" data-i18n-aria="demo.speed" aria-label="Скорость">
-              <span class="seg-label" data-i18n="demo.speed">Скорость</span>
-              <button type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
-              <button type="button" data-speed="1" aria-pressed="true">1×</button>
-              <button type="button" data-speed="1.5" aria-pressed="false">1.5×</button>
-              <button type="button" data-speed="2" aria-pressed="false">2×</button>
-            </div>
-            <button type="button" class="toggle" id="mono" role="switch" aria-checked="false"><span class="knob" aria-hidden="true"></span><span data-i18n="demo.mono">Моно</span></button>
-          </div>
-        </div>
-      </div>
-      <p class="note" data-i18n="demo.note">Музыка сочиняется прямо в браузере. Настоящий Playly играет ваши файлы.</p>
-    </div>
-  </section>
 
   <!-- ===== ВОЗМОЖНОСТИ ===== -->
   <section class="section" id="features" aria-labelledby="features-title">
@@ -264,7 +205,7 @@
         <div class="screens">
           <figure class="screen">
             <figcaption data-i18n="str.you">Ваш экран</figcaption>
-            <div class="desk"><div class="game"><i></i><i></i><i></i></div><div class="pw"><span class="pw-bar"></span><span class="pw-cover"></span><span class="pw-l"></span><span class="pw-l s"></span></div></div>
+            <div class="desk"><div class="game"><i></i><i></i><i></i></div><div class="pw"><span class="pw-bar"></span><span class="pw-cover"></span><span class="pw-l"></span><span class="pw-l s"></span><span class="pw-tag" data-i18n="str.tag">Скрыт от захвата</span></div></div>
           </figure>
           <figure class="screen viewer">
             <figcaption><span class="rec" aria-hidden="true"></span><span data-i18n="str.viewer">Что видят зрители</span></figcaption>
@@ -272,6 +213,7 @@
           </figure>
         </div>
         <button type="button" class="toggle big" id="streamer-toggle" role="switch" aria-checked="false"><span class="knob" aria-hidden="true"></span><span data-i18n="str.toggle">Режим стримера</span></button>
+        <p class="str-status" aria-live="polite"><span class="s-off" data-i18n="str.off">Сейчас зрители видят ваш плеер</span><span class="s-on" data-i18n="str.on">Плеер скрыт: зрители видят только игру</span></p>
       </div>
     </div>
   </section>
@@ -405,6 +347,7 @@
       </div>
       <details class="files reveal">
         <summary data-i18n="dl.which">Какой файл для чего</summary>
+        <div class="ans">
         <div class="table-scroll">
           <table>
             <thead><tr><th scope="col" data-i18n="dl.th1">Файл</th><th scope="col" data-i18n="dl.th2">Для чего</th></tr></thead>
@@ -420,6 +363,7 @@
         <div class="more">
           <a href="https://github.com/Aurum2347/Playly/releases/tag/06.12.2026" data-i18n="dl.rel">Страница релиза 2.1</a>
           <a href="https://github.com/Aurum2347/Playly/releases" data-i18n="dl.all">Все версии</a>
+        </div>
         </div>
       </details>
     </div>
@@ -508,6 +452,5 @@
 </div>
 
 <script src="js/main.js" defer></script>
-<script src="js/demo.js" defer></script>
 </body>
 </html>
