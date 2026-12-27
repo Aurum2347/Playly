@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { join } from '@tauri-apps/api/path'
 import { exists, readFile, writeFile } from '@tauri-apps/plugin-fs'
@@ -10,24 +10,17 @@ import {
   deactivateFont,
   deleteFontFiles,
   getFontsDir,
-  loadThemeSetting,
   readFontSetting,
   readSettingsRaw,
   removeSettingsKeys,
-  saveThemeSetting,
   sliderPercent,
-  useOutsideClose,
   writeFontSetting,
   writeSettingsRaw,
-  type ThemeMode,
 } from './helpers'
 import { useI18n } from '../../../i18n'
-import type { Track } from '../../../App'
-import type { AppBackdrop, ParticleSettings } from '../../../lib/appearance'
 import IconEditor from './IconEditor'
+import CardHead from './CardHead'
 import { resetIcon } from '../../../lib/appIcon'
-import BackdropSettings from './BackdropSettings'
-import ParticleSettingsSection from './ParticleSettingsSection'
 import {
   applyUiScale,
   clampUiScale,
@@ -37,7 +30,10 @@ import {
   UI_SCALE_STEP,
 } from '../../../lib/uiScale'
 
-const APPEARANCE_TABS = ['general', 'background', 'icon'] as const
+/*
+ * «Внешний вид»: карточки «Текст и масштаб», «Значок приложения», «Сброс».
+ * Тема, фон и частицы переехали во вкладку «Темы» — отсюда на неё ведёт ссылка-карточка.
+ */
 
 /* Всё, что сбрасывает «Сбросить все настройки». Язык, библиотека и профиль не трогаются */
 const RESETTABLE_KEYS = [
@@ -63,38 +59,14 @@ const RESETTABLE_KEYS = [
 ]
 
 interface AppearanceSectionProps {
-  theme?: ThemeMode
-  onChangeTheme?: (theme: ThemeMode) => void
-  backdrop?: AppBackdrop
-  onChangeBackdrop?: (b: AppBackdrop) => void
-  /* blob-url картинки фона и обложка играющего трека — для предпросмотра */
-  backdropUrl?: string | null
-  coverUrl?: string | null
-  particles?: ParticleSettings
-  onChangeParticles?: (p: ParticleSettings) => void
-  tracks?: Track[]
+  /* Перейти во вкладку «Темы» (там теперь тема, фон и частицы) */
+  onOpenThemes?: () => void
 }
 
-export default function AppearanceSection({
-  theme,
-  onChangeTheme,
-  backdrop,
-  onChangeBackdrop,
-  backdropUrl = null,
-  coverUrl = null,
-  particles,
-  onChangeParticles,
-  tracks = [],
-}: AppearanceSectionProps) {
+export default function AppearanceSection({ onOpenThemes }: AppearanceSectionProps) {
   const { t } = useI18n()
-  const [tab, setTab] = useState<(typeof APPEARANCE_TABS)[number]>('general')
-  const [localTheme, setLocalTheme] = useState<ThemeMode>('dark')
-  const [isThemeOpen, setIsThemeOpen] = useState(false)
-  const dropdownRef = useRef<HTMLDivElement>(null)
   const [customFontName, setCustomFontName] = useState<string | null>(null)
   const [isFontLoading, setIsFontLoading] = useState(false)
-
-  useOutsideClose(dropdownRef, () => setIsThemeOpen(false))
 
   /* ===== Масштаб ===== */
   const [uiScale, setUiScale] = useState(UI_SCALE_DEFAULT)
@@ -103,7 +75,6 @@ export default function AppearanceSection({
   const [scaleDraft, setScaleDraft] = useState<number | null>(null)
   const [isResetOpen, setIsResetOpen] = useState(false)
   const [isResetting, setIsResetting] = useState(false)
-
   useEffect(() => {
     let cancelled = false
     readSettingsRaw().then((data) => {
@@ -145,43 +116,6 @@ export default function AppearanceSection({
       /* Проще и надёжнее перечитать всё с нуля, чем сбрасывать состояние по кусочкам */
       window.location.reload()
     }
-  }
-
-  useEffect(() => {
-    if (theme !== undefined) {
-      applyTheme(theme)
-      return
-    }
-    let cancelled = false
-    loadThemeSetting()
-      .then((savedTheme) => {
-        if (!cancelled) {
-          setLocalTheme(savedTheme)
-          applyTheme(savedTheme)
-        }
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [theme])
-
-  const currentTheme: ThemeMode = theme ?? localTheme
-
-  useEffect(() => {
-    if (currentTheme !== 'system') return
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const media = window.matchMedia('(prefers-color-scheme: light)')
-    const update = () => applyTheme('system')
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [currentTheme])
-
-  const handleThemeChange = (value: ThemeMode) => {
-    setLocalTheme(value)
-    applyTheme(value)
-    saveThemeSetting(value).catch((e) => console.error('Не удалось сохранить тему:', e))
-    onChangeTheme?.(value)
   }
 
   /* Подхватываем сохранённый шрифт при открытии */
@@ -249,75 +183,20 @@ export default function AppearanceSection({
     }
   }
 
-  const themeLabel = (m: ThemeMode) =>
-    m === 'dark'
-      ? t('settings.appearance.dark')
-      : m === 'light'
-        ? t('settings.appearance.light')
-        : t('settings.appearance.system')
+  const resetIconSvg = (
+    <svg data-ic="reset" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 12a9 9 0 1 0 3-6.7" />
+      <polyline points="3 3 3 9 9 9" />
+    </svg>
+  )
 
   return (
     <>
       <h1 className="page-title">{t('settings.appearance.title')}</h1>
       <p className="page-subtitle">{t('settings.appearance.subtitle')}</p>
-      <div className="appearance-tabs" role="tablist" aria-label={t('settings.appearance.title')}>
-        {APPEARANCE_TABS.map((id) => (
-          <button key={id} role="tab" aria-selected={tab === id} className="appearance-tab" onClick={() => setTab(id)}>
-            {t(`appearanceTabs.${id}`)}
-          </button>
-        ))}
-      </div>
-      {tab === 'icon' && <IconEditor />}
-      <div className="appearance-pane" hidden={tab !== 'general'}>
-      <div className="settings-section">
-        <div className="section-title">{t('settings.appearance.section')}</div>
-        <div className="setting-row">
-          <div className="setting-info">
-            <div className="setting-name">{t('settings.appearance.theme')}</div>
-            <div className="setting-desc">{t('settings.appearance.themeDesc')}</div>
-          </div>
-          <div className="setting-control" ref={dropdownRef}>
-            <div className="dropdown">
-              <button
-                className={`select-btn ${isThemeOpen ? 'open' : ''}`}
-                onClick={() => setIsThemeOpen((v) => !v)}
-              >
-                <span className="btn-label">{themeLabel(currentTheme)}</span>
-                <svg data-ic="chevron-down" className="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </button>
-              {isThemeOpen && (
-                <div className="dropdown-menu open">
-                  {(['dark', 'light', 'system'] as ThemeMode[]).map((val) => (
-                    <button
-                      key={val}
-                      className={`dropdown-option ${currentTheme === val ? 'active' : ''}`}
-                      onClick={() => {
-                        void removeSettingsKeys(['customTheme'])
-                        handleThemeChange(val)
-                        setIsThemeOpen(false)
-                      }}
-                    >
-                      <span>{themeLabel(val)}</span>
-                      <svg data-ic="check"
-                        className="check"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+
+      <section className="settings-section" data-card="text">
+        <CardHead title={t('settings.appearance.textSection')} desc={t('settings.appearance.textSectionDesc')} />
         <div className="setting-row">
           <div className="setting-info">
             <div className="setting-name">{t('settings.appearance.font')}</div>
@@ -328,14 +207,9 @@ export default function AppearanceSection({
             </div>
           </div>
           <div className="setting-control">
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              <button
-                className="btn"
-                onClick={handleUploadFont}
-                disabled={isFontLoading}
-                style={isFontLoading ? { opacity: 0.6, cursor: 'not-allowed' } : undefined}
-              >
-                <svg data-ic="upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <div className="setting-actions">
+              <button type="button" className="btn" onClick={handleUploadFont} disabled={isFontLoading}>
+                <svg data-ic="upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
                   <polyline points="17 8 12 3 7 8" />
                   <line x1="12" y1="3" x2="12" y2="15" />
@@ -343,10 +217,10 @@ export default function AppearanceSection({
                 {isFontLoading ? t('common.loading') : t('settings.appearance.uploadFont')}
               </button>
               <button
+                type="button"
                 className="btn btn-ghost"
                 onClick={handleResetFont}
                 disabled={!customFontName || isFontLoading}
-                style={!customFontName || isFontLoading ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
               >
                 {t('settings.appearance.reset')}
               </button>
@@ -366,6 +240,7 @@ export default function AppearanceSection({
                 max={UI_SCALE_MAX}
                 step={UI_SCALE_STEP}
                 value={shownScale}
+                aria-label={t('settings.appearance.scale')}
                 style={{ '--val': `${sliderPercent(shownScale, UI_SCALE_MIN, UI_SCALE_MAX)}%` } as CSSProperties}
                 onChange={(e) => setScaleDraft(Number(e.target.value))}
                 onPointerUp={(e) => commitScale(Number(e.currentTarget.value))}
@@ -374,53 +249,57 @@ export default function AppearanceSection({
               />
               <span className="slider-value">{shownScale}%</span>
               <button
+                type="button"
                 className="btn btn-ghost btn-icon"
                 onClick={() => commitScale(UI_SCALE_DEFAULT)}
                 disabled={shownScale === UI_SCALE_DEFAULT}
                 title={t('settings.appearance.scaleReset')}
+                aria-label={t('settings.appearance.scaleReset')}
               >
-                <svg data-ic="reset" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M3 12a9 9 0 1 0 3-6.7" />
-                  <polyline points="3 3 3 9 9 9" />
-                </svg>
+                {resetIconSvg}
               </button>
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      </div>
-      <div className="appearance-pane" hidden={tab !== 'background'}>
-      {backdrop && onChangeBackdrop && (
-        <div className="settings-section">
-          <div className="section-title">{t('settings.appearance.backdropSection')}</div>
-          <BackdropSettings backdrop={backdrop} onChange={onChangeBackdrop} imageUrl={backdropUrl} coverUrl={coverUrl} />
-        </div>
+      {onOpenThemes && (
+        <section className="settings-section" data-card="themes-link">
+          <CardHead title={t('settings.appearance.themeSection')} desc={t('settings.appearance.themeSectionDesc')} />
+          <div className="setting-row">
+            <div className="setting-info">
+              <div className="setting-name">{t('settings.appearance.themeMoved')}</div>
+              <div className="setting-desc">{t('settings.appearance.themeMovedDesc')}</div>
+            </div>
+            <div className="setting-control">
+              <button type="button" className="btn" onClick={onOpenThemes}>
+                <svg data-ic="chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+                {t('settings.appearance.openThemes')}
+              </button>
+            </div>
+          </div>
+        </section>
       )}
 
-      {particles && onChangeParticles && (
-        <ParticleSettingsSection value={particles} onChange={onChangeParticles} tracks={tracks} />
-      )}
+      <IconEditor />
 
-      </div>
-      <div className="settings-section">
-        <div className="section-title">{t('settings.appearance.resetSection')}</div>
+      <section className="settings-section" data-card="reset">
+        <CardHead title={t('settings.appearance.resetSection')} desc={t('settings.appearance.resetSectionDesc')} />
         <div className="setting-row">
           <div className="setting-info">
             <div className="setting-name">{t('settings.appearance.resetAll')}</div>
             <div className="setting-desc">{t('settings.appearance.resetAllDesc')}</div>
           </div>
           <div className="setting-control">
-            <button className="btn btn-danger" onClick={() => setIsResetOpen(true)}>
-              <svg data-ic="reset" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 12a9 9 0 1 0 3-6.7" />
-                <polyline points="3 3 3 9 9 9" />
-              </svg>
+            <button type="button" className="btn btn-danger" onClick={() => setIsResetOpen(true)}>
+              {resetIconSvg}
               {t('settings.appearance.resetAllBtn')}
             </button>
           </div>
         </div>
-      </div>
+      </section>
 
       {createPortal(
         <div

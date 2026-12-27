@@ -15,6 +15,7 @@ import Sidebar from './components/layout/Sidebar'
 import PlayerBar from './components/layout/PlayerBar'
 import HomeView from './components/views/HomeView'
 import SettingsView, { type SettingsSection } from './components/views/SettingsView'
+import { OPEN_LOGS_EVENT } from './lib/logs'
 import TracksView from './components/views/TracksView'
 import LikedView from './components/views/LikedView'
 import PlaylistView from './components/views/PlaylistView'
@@ -55,6 +56,8 @@ import { initListeningStats, useListeningTracker } from './lib/listeningStats'
 import { loadProfileImage, normalizeLook, readProfileFile, patchProfileFile, type AvatarShape, type ProfileLook } from './lib/profile'
 import { requestChangelog, versionLabel } from './lib/version'
 import { setPlaybackClock } from './lib/playbackClock'
+import { registerEffectsLibrary } from './lib/effects/library'
+import { forgetTracks } from './lib/effects/store'
 import type { TrackUpdates } from './components/views/TrackEditModal'
 import { MINI_COMMAND_EVENT, MINI_HELLO_EVENT, MINI_STATE_EVENT, type MiniCommand, type MiniState } from './lib/miniBridge'
 import { DEFAULT_DISCORD_PARTS, normalizeDiscordParts, type DiscordParts } from './lib/discord'
@@ -318,6 +321,7 @@ function AppInner() {
     navigate: (v) => setCurrentView(v),
     onTracksDeleted: (ids) => {
       const idSet = new Set(ids)
+      forgetTracks(ids)
       const wasPlaying = isPlayingRef.current
       xfadePlanRef.current = null
       autoXfadeRef.current = false
@@ -690,6 +694,18 @@ function AppInner() {
       onEnded: handleEnded,
     }
   }, [maybeAutoCrossfade, handleEnded])
+
+  /* Раздел «Эффекты»: сведения о треках и добавление «отдельной версии» в библиотеку */
+  useEffect(() => {
+    const norm = (p: string) => p.split('\\').join('/').toLowerCase()
+    registerEffectsLibrary({
+      getTrack: (id) => tracksRef.current.find((t) => t.id === id) ?? null,
+      findByPath: (path) => tracksRef.current.find((t) => norm(t.filePath) === norm(path))?.id ?? null,
+      libraryFolder: () => libraryFolder || null,
+      addTracksFromPaths,
+    })
+    return () => registerEffectsLibrary(null)
+  }, [tracksRef, libraryFolder, addTracksFromPaths])
 
   /* Моно/стерео: своя настройка трека важнее общей; меняется на лету */
   const trackChannelMode = selectedTrack?.channelMode ?? null
@@ -1669,6 +1685,17 @@ function AppInner() {
     setCurrentView('settings')
   }, [])
 
+  /* «Открыть журнал» из окон ошибок → Настройки → Журнал */
+  useEffect(() => {
+    const open = () => {
+      setIsProfileOpen(false)
+      setSettingsSection('logs')
+      setCurrentView('settings')
+    }
+    window.addEventListener(OPEN_LOGS_EVENT, open)
+    return () => window.removeEventListener(OPEN_LOGS_EVENT, open)
+  }, [])
+
   const openProfile = useCallback(() => setIsProfileOpen(true), [])
 
   const pageTitle =
@@ -1695,8 +1722,25 @@ function AppInner() {
   const getEngineTime = useCallback(() => engineRef.current?.currentTime ?? 0, [])
   const selectedPath = selectedTrack?.filePath ?? null
   useEffect(() => {
-    setPlaybackClock({ trackPath: () => selectedPath, position: getEngineTime })
-  }, [selectedPath, getEngineTime])
+    /* Редактор меток текста ведёт трек сам: пауза, перемотка, медленная скорость */
+    setPlaybackClock({
+      trackPath: () => selectedPath,
+      position: getEngineTime,
+      duration: () => engineRef.current?.duration ?? 0,
+      playing: () => {
+        const eng = engineRef.current
+        return eng ? (eng.isSwitching ? eng.willPlay : eng.isPlaying) : false
+      },
+      togglePlay: handlePlayPause,
+      seek: (time) => handleSeek(Math.min(time, engineRef.current?.duration || time)),
+      speed: () => speedRef.current,
+      setSpeed: handleSpeedChange,
+      playFile: (filePath) => {
+        const track = tracksRef.current.find((t) => t.filePath === filePath)
+        if (track) handleTrackSelect(track)
+      },
+    })
+  }, [selectedPath, getEngineTime, handlePlayPause, handleSeek, handleSpeedChange, handleTrackSelect, tracksRef])
 
   /* Статистика прослушиваний для окна профиля */
   useListeningTracker(isPlaying, selectedTrack?.id ?? null, duration, getEngineTime)

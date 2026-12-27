@@ -4,14 +4,18 @@ import { createPortal } from 'react-dom'
 import type { Track, Playlist } from '../../App'
 import TrackEditModal from './TrackEditModal'
 import TrackDetailsModal from './TrackDetailsModal'
-import type { TrackUpdates } from './TrackEditModal'
+import type { TrackEditSection, TrackUpdates } from './TrackEditModal'
+import TrackEditMenuItems from '../TrackEditMenuItems'
 import { useI18n } from '../../i18n'
 import { requestPackExport } from '../../lib/pack'
 import SortSelect from '../SortSelect'
 import { sortIcons } from '../sortIcons'
 import { cx, inlineButton, inlineInput, inlineRow, parseDuration, selectionRange, shuffled, useContextMenu } from './shared'
 import './LikedView.css'
-import QueueAddButton, { CoverIcon, QueueIcon } from './QueueAddButton'
+import QueueAddButton, { QueueIcon } from './QueueAddButton'
+import SelectionBar, { SelectionMenuItems, type SelectionActions } from '../SelectionBar'
+import { askConfirm } from '../../lib/confirm'
+import CoverPlaceholder from '../CoverPlaceholder'
 
 interface LikedViewProps {
   tracks: Track[]
@@ -30,7 +34,7 @@ interface LikedViewProps {
   /* Добавить в ручную очередь (в порядке списка) */
   onAddToQueue?: (trackIds: number[]) => void
   /* Одна обложка на все выбранные треки; confirm — подтверждение после выбора картинки */
-  onSetCovers?: (trackIds: number[], confirm?: (n: number) => boolean) => Promise<void>
+  onSetCovers?: (trackIds: number[], confirm?: (n: number) => Promise<boolean>) => Promise<void>
 }
 
 type SortOption = 'name-az' | 'name-za' | 'dur-desc' | 'dur-asc' | 'date-new' | 'date-old'
@@ -66,6 +70,7 @@ export default function LikedView({
 
   const [animatingLikeId, setAnimatingLikeId] = useState<number | null>(null)
   const [editingTrack, setEditingTrack] = useState<Track | null>(null)
+  const [editSection, setEditSection] = useState<TrackEditSection>('track')
   const [detailsTrackId, setDetailsTrackId] = useState<number | null>(null)
   const [flashingTrackId, setFlashingTrackId] = useState<number | null>(null)
 
@@ -160,11 +165,8 @@ export default function LikedView({
   const enterSelectionMode = (trackId: number) => { setSelectionAnchor(trackId); setSelectionMode(true); setSelectedTrackIds(new Set([trackId])) }
   const exitSelectionMode = () => { setSelectionAnchor(null); setSelectionMode(false); setSelectedTrackIds(new Set()) }
 
-  const handleUnlikeSelected = () => {
-    if (selectedTrackIds.size === 0) return
-    Array.from(selectedTrackIds).forEach((id) => unlikeAnimated(id))
-    exitSelectionMode()
-  }
+  /* Выделенные - в порядке списка на экране */
+  const selectedInOrder = () => filteredTracks.map((tr) => tr.id).filter((id) => selectedTrackIds.has(id))
 
   const deleteTracks = (ids: number[]) => {
     if (ids.length === 0) return
@@ -189,7 +191,12 @@ export default function LikedView({
     }
   }
 
-  const openContextMenu = (e: React.MouseEvent, trackId: number) => contextMenu.open(e, trackId)
+  /* Правая кнопка на выделенной строке - меню всего выделения (решаем в момент открытия) */
+  const [ctxOnSelection, setCtxOnSelection] = useState(false)
+  const openContextMenu = (e: React.MouseEvent, trackId: number) => {
+    setCtxOnSelection(selectedTrackIds.has(trackId))
+    contextMenu.open(e, trackId)
+  }
   const closeContextMenu = contextMenu.close
 
   const runContextAction = (action: (id: number) => void) => {
@@ -197,6 +204,11 @@ export default function LikedView({
     closeContextMenu()
     if (id !== null) action(id)
   }
+  /* «Изменить», «Эффекты…», «Текст песни…» — одно окно, разный стартовый раздел */
+  const openEditAt = (section: TrackEditSection) => runContextAction((id) => {
+    setEditSection(section)
+    setEditingTrack(tracks.find((x) => x.id === id) ?? null)
+  })
 
   const handleEditSave = (trackId: number, updates: TrackUpdates) => {
     if (Object.keys(updates).length === 0) return
@@ -232,6 +244,36 @@ export default function LikedView({
 
   const { ref: contextMenuRef, isOpen: isContextMenuOpen } = contextMenu
   const selectedCount = selectedTrackIds.size
+
+  /* Действия панели выделения; опасное здесь - убрать лайк (в «Понравившихся» это и есть «убрать») */
+  const selActions: SelectionActions = {
+    count: selectedCount,
+    total: filteredTracks.length,
+    clear: exitSelectionMode,
+    selectAll: () => {
+      setSelectionAnchor(null)
+      setSelectedTrackIds(new Set(filteredTracks.map((tr) => tr.id)))
+      setSelectionMode(filteredTracks.length > 0)
+    },
+    play: () => {
+      const list = filteredTracks.filter((tr) => selectedTrackIds.has(tr.id))
+      if (list.length === 0) return
+      onSelectTrack(list[0], list)
+      exitSelectionMode()
+    },
+    queue: onAddToQueue ? () => { onAddToQueue(selectedInOrder()); exitSelectionMode() } : undefined,
+    playlist: () => openPlaylistModal(selectedInOrder()),
+    share: () => { requestPackExport(selectedInOrder(), undefined); exitSelectionMode() },
+    cover: onSetCovers
+      ? () => { void onSetCovers(selectedInOrder(), (n) => askConfirm(t('views.tracks.confirmSetCovers', { n }))).then(() => exitSelectionMode()) }
+      : undefined,
+    danger: {
+      label: t('selection.unlike'),
+      confirm: t('selection.confirmUnlike', { n: selectedCount }),
+      icon: 'unlike',
+      run: () => { selectedInOrder().forEach((id) => unlikeAnimated(id)); exitSelectionMode() },
+    },
+  }
   useEffect(() => {
     const onMouseDown = (e: MouseEvent) => {
       const target = e.target as Node
@@ -257,11 +299,6 @@ export default function LikedView({
     </svg>
   )
 
-  const musicIconSVG = (
-    <svg data-ic="note" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-      <path d="M9 18V5l12-2v13" /> <circle cx="6" cy="18" r="3" /> <circle cx="18" cy="16" r="3" />
-    </svg>
-  )
 
   return (
     <div className="liked-view-container" onScroll={() => isContextMenuOpen && closeContextMenu()}>
@@ -307,54 +344,26 @@ export default function LikedView({
       </div>
 
       <div className="view-header">
-        <div className="header-actions">
-            <div className={`selection-actions ${selectedTrackIds.size > 0 ? 'visible' : ''}`}>
-              <button title={t('views.liked.unlikeSelected', { n: selectedTrackIds.size })} className="btn btn-danger" onClick={handleUnlikeSelected}>
-                <svg data-ic="heart" data-ic-on="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
-                </svg>
-                <span className="sel-label">{t('views.liked.unlikeSelected', { n: selectedTrackIds.size })}</span>
-              </button>
-              <button title={t('views.liked.toPlaylist')} className="btn" onClick={() => openPlaylistModal(Array.from(selectedTrackIds))}>
-                <svg data-ic="folder-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                  <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" /><line x1="12" y1="11" x2="12" y2="17" /><line x1="9" y1="14" x2="15" y2="14" />
-                </svg>
-                <span className="sel-label">{t('views.liked.toPlaylist')}</span>
-              </button>
-            {onAddToQueue && (
-              <button title={t('queue.addSelected')} className="btn" onClick={() => { onAddToQueue(filteredTracks.map((tr) => tr.id).filter((id) => selectedTrackIds.has(id))); exitSelectionMode() }}>
-                <QueueIcon />
-                <span className="sel-label">{t('queue.addSelected')}</span>
-              </button>
-            )}
-            <button title={t('pack.share')} className="btn" onClick={() => { requestPackExport(filteredTracks.map((tr) => tr.id).filter((id) => selectedTrackIds.has(id)), undefined); exitSelectionMode() }}>
-              <svg data-ic="share" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" /></svg>
-              <span className="sel-label">{t('pack.share')}</span>
-            </button>
-            {onSetCovers && (
-              <button title={t('views.tracks.setCover')} className="btn" onClick={() => { void onSetCovers(filteredTracks.map((tr) => tr.id).filter((id) => selectedTrackIds.has(id)), (n) => window.confirm(t('views.tracks.confirmSetCovers', { n }))).then(() => exitSelectionMode()) }}>
-                <CoverIcon />
-                <span className="sel-label">{t('views.tracks.setCover')}</span>
-              </button>
-            )}
-            </div>
-          {/* С выделением сортировки нет, как и в «Все треки»: место шапки - панели выделения */}
-          {selectedTrackIds.size === 0 && (
-            <SortSelect
-              label={t('views.liked.sort')}
-              value={shuffleActive ? null : currentSort}
-              placeholder={t('sort.shuffled')}
-              onChange={handleSort}
-              options={[
-                { value: 'date-new', label: t('sort.addedNew'), icon: sortIcons.dateNew, group: t('sort.groupAdded') },
-                { value: 'date-old', label: t('sort.addedOld'), icon: sortIcons.dateOld, group: t('sort.groupAdded') },
-                { value: 'name-az', label: t('sort.nameAz'), icon: sortIcons.nameAsc, group: t('sort.groupName') },
-                { value: 'name-za', label: t('sort.nameZa'), icon: sortIcons.nameDesc, group: t('sort.groupName') },
-                { value: 'dur-desc', label: t('sort.durDesc'), icon: sortIcons.durDesc, group: t('sort.groupDuration') },
-                { value: 'dur-asc', label: t('sort.durAsc'), icon: sortIcons.durAsc, group: t('sort.groupDuration') },
-              ]}
-            />
-          )}
+        <div className={cx('header-actions', selectedCount > 0 && 'selbar-host')}>
+          <SelectionBar
+            actions={selActions}
+            blocked={isPlaylistModalOpen || isContextMenuOpen || editingTrack !== null || detailsTrackId !== null}
+          />
+          {/* Сортировка видна и с выделением: в узкой шапке она становится значком */}
+          <SortSelect
+            label={t('views.liked.sort')}
+            value={shuffleActive ? null : currentSort}
+            placeholder={t('sort.shuffled')}
+            onChange={handleSort}
+            options={[
+              { value: 'date-new', label: t('sort.addedNew'), icon: sortIcons.dateNew, group: t('sort.groupAdded') },
+              { value: 'date-old', label: t('sort.addedOld'), icon: sortIcons.dateOld, group: t('sort.groupAdded') },
+              { value: 'name-az', label: t('sort.nameAz'), icon: sortIcons.nameAsc, group: t('sort.groupName') },
+              { value: 'name-za', label: t('sort.nameZa'), icon: sortIcons.nameDesc, group: t('sort.groupName') },
+              { value: 'dur-desc', label: t('sort.durDesc'), icon: sortIcons.durDesc, group: t('sort.groupDuration') },
+              { value: 'dur-asc', label: t('sort.durAsc'), icon: sortIcons.durAsc, group: t('sort.groupDuration') },
+            ]}
+          />
         </div>
       </div>
 
@@ -418,7 +427,7 @@ export default function LikedView({
                   <svg data-ic="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                 </div>
                 <div className="tr-info">
-                  <div className="tr-cover">{track.cover ? <SafeImage src={track.cover} alt="" /> : musicIconSVG}</div>
+                  <div className="tr-cover">{track.cover ? <SafeImage src={track.cover} alt="" /> : <CoverPlaceholder track={track} />}</div>
                   <div className="tr-text">
                     <div className="tr-title">{track.title}</div>
                     <div className="tr-artist">{track.artist || t('views.nowPlaying.unknownArtist')}</div>
@@ -447,14 +456,19 @@ export default function LikedView({
           className={cx('context-menu', isContextMenuOpen && 'open', contextMenu.isMeasuring && 'measuring')} 
           style={{ left: contextMenu.pos.x, top: contextMenu.pos.y }}
         >
+          {ctxOnSelection ? (
+            <SelectionMenuItems a={selActions} full itemClass="context-item" dividerClass="dropdown-divider"
+              dangerClass="danger" onPick={closeContextMenu} />
+          ) : (<>
           <button className="context-item" onClick={() => runContextAction(enterSelectionMode)}>
             <svg data-ic="check-square" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" /></svg>
             {t('views.liked.ctxSelect')}
           </button>
-          <button className="context-item" onClick={() => runContextAction((id) => setEditingTrack(tracks.find((t) => t.id === id) ?? null))}>
+          <button className="context-item" onClick={() => openEditAt('track')}>
             <svg data-ic="edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
             {t('common.edit')}
           </button>
+          <TrackEditMenuItems itemClass="context-item" onPick={openEditAt} />
           <button className="context-item" onClick={() => runContextAction((id) => openPlaylistModal([id]))}>
             <svg data-ic="folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" /></svg>
             {t('views.tracks.addToPlaylist')}
@@ -481,10 +495,11 @@ export default function LikedView({
             {t('views.liked.ctxUnlike')}
           </button>
           <div className="dropdown-divider"></div>
-          <button className="context-item danger" onClick={() => runContextAction((id) => { if (window.confirm(t('views.tracks.confirmDeleteOne'))) deleteTracks([id]) })}>
+          <button className="context-item danger" onClick={() => runContextAction((id) => { void askConfirm(t('views.tracks.confirmDeleteOne')).then((ok) => { if (ok) deleteTracks([id]) }) })}>
             <svg data-ic="trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" /></svg>
             {t('common.delete')}
           </button>
+          </>)}
         </div>,
         document.body
       )}
@@ -502,7 +517,7 @@ export default function LikedView({
                 ) : (
                   playlists.map((pl) => (
                     <div key={pl.id} className={`playlist-item ${selectedPlaylistId === pl.id ? 'selected' : ''}`} onClick={() => setSelectedPlaylistId(pl.id)}>
-                      <div className="playlist-cover">{pl.cover ? <SafeImage src={pl.cover} alt="" /> : musicIconSVG}</div>
+                      <div className="playlist-cover">{pl.cover ? <SafeImage src={pl.cover} alt="" /> : <CoverPlaceholder playlist={pl} />}</div>
                       <div className="playlist-info">
                         <div className="playlist-name">{pl.name}</div>
                         <div className="playlist-count">{t('views.tracks.totalTracks', { n: pl.trackIds.length })}</div>
@@ -546,7 +561,7 @@ export default function LikedView({
         document.body
       )}
 
-      <TrackEditModal track={editingTrack} onClose={() => setEditingTrack(null)} onSave={handleEditSave} tracks={tracks} />
+      <TrackEditModal track={editingTrack} initialSection={editSection} onClose={() => setEditingTrack(null)} onSave={handleEditSave} tracks={tracks} />
       
       <TrackDetailsModal 
         track={detailsTrack} 

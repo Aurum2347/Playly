@@ -474,7 +474,7 @@ export default function useLibrary(options: UseLibraryOptions) {
    * Ошибки отдельных треков не мешают остальным — о них сообщаем в конце.
    */
   const handleSetCovers = useCallback(
-    async (ids: number[], confirm?: (n: number) => boolean) => {
+    async (ids: number[], confirm?: (n: number) => Promise<boolean>) => {
       if (ids.length === 0) return
       let picked
       try {
@@ -484,7 +484,7 @@ export default function useLibrary(options: UseLibraryOptions) {
         return
       }
       if (!picked) return
-      if (confirm && !confirm(ids.length)) return
+      if (confirm && !(await confirm(ids.length))) return
       const gif = picked.ext === 'gif' && picked.poster ? picked.bytes : null
       const still = gif ? picked.poster! : picked.bytes
       const stillExt = gif ? 'jpg' : picked.ext

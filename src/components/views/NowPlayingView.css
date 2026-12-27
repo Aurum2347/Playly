@@ -635,6 +635,9 @@
 
 .np-line.past { opacity: 0.2; }
 .np-line.gap { font-size: 18px; }
+/* Строка без метки в частично размеченном тексте: на своём месте, но без подсветки и перемотки */
+.np-line.unsynced { font-style: italic; cursor: default; }
+.np-line.unsynced:hover { background: transparent; }
 .np-line:hover { opacity: 0.7; background: var(--hover); }
 
 .np-line.active {

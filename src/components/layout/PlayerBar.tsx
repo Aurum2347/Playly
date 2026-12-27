@@ -7,6 +7,7 @@ import CoverMenu from '../CoverMenu'
 import type { CoverMenuTarget } from '../CoverMenu'
 import { menuLeftAt, usePresence } from '../views/shared'
 import './PlayerBar.css'
+import CoverPlaceholder from '../CoverPlaceholder'
 import { QueueButton, SpeedControl } from './PlayerExtras'
 
 interface PlayerBarProps {
@@ -240,11 +241,7 @@ export default function PlayerBar({
         {tr.cover ? (
           <SafeImage src={tr.cover} alt="" />
         ) : (
-          <svg data-ic="note" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <path d="M9 18V5l12-2v13" />
-            <circle cx="6" cy="18" r="3" />
-            <circle cx="18" cy="16" r="3" />
-          </svg>
+          <CoverPlaceholder track={tr} />
         )}
       </div>
       <div className="p-info">

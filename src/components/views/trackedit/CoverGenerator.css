@@ -1,0 +1,159 @@
+/* «Создать обложку» — панель под превью обложки в «Изменить трек» */
+.cgen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  /* Отступ от превью и подсказки — не меньше 16px (соседние отступы схлопываются с этим) */
+  margin: 16px 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border-soft);
+}
+.cgen-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.cgen-row,
+.cgen-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.cgen-row .tem-btn,
+.cgen-actions .tem-btn { flex: 1 1 auto; min-width: 0; max-width: 100%; justify-content: center; }
+.cgen .tem-btn svg { width: 16px; height: 16px; flex: none; }
+.cgen .tem-btn[aria-pressed='true'] { border-color: var(--text-secondary); color: var(--text-primary); }
+
+.cgen-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cgen-swatch {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
+  cursor: pointer;
+  flex: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+.cgen-swatch[aria-pressed='true'],
+.cgen-custom.is-on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--text-secondary); }
+.cgen-swatch:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+/* Свой цвет: радуга с системной палитрой поверх (невидимой) */
+.cgen-custom {
+  background: conic-gradient(#e5484d, #f2c94c, #46a758, #3e9cd8, #6e56cf, #d6409f, #e5484d);
+  overflow: hidden;
+}
+.cgen-custom input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+}
+.cgen-custom:focus-within { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+
+.cgen-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+/* Выбор значка: квадратные кнопки, переносятся рядами; последняя — поле своего символа */
+.cgen-icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  gap: 6px;
+  margin-top: -6px;
+}
+.cgen-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--border-soft);
+  background: var(--element);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font: inherit;
+}
+.cgen-icon svg { width: 20px; height: 20px; flex: none; }
+.cgen-icon:hover { background: var(--hover); color: var(--text); }
+.cgen-icon[aria-pressed='true'],
+.cgen-icon.is-on { border-color: var(--accent); background: var(--selection); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
+.cgen-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Свой символ — поле на две клетки: видно и эмодзи, и подсказку */
+.cgen-symbol {
+  grid-column: span 2;
+  cursor: text;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+  outline: none;
+}
+.cgen-symbol::placeholder { color: var(--text-faint); font-weight: 600; font-size: 14px; }
+.cgen-symbol:focus { border-color: var(--accent); }
+
+.cgen-size { display: flex; flex-direction: column; min-width: 0; }
+.cgen-size-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.cgen-size-value { font-size: 12.5px; font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; }
+.cgen-slider { margin: 10px 0 2px; }
+.cgen-slider:disabled { opacity: 0.45; cursor: default; }
+
+/* Подпись на обложке — тот же переключатель, что «Не показывать в Discord» (.tem-switch + .toggle из настроек) */
+.cgen .cgen-switch { margin-top: 0; padding: 10px 12px; }
+.cgen-switch .tem-label { font-size: 13px; overflow-wrap: anywhere; }
+.cgen-switch .toggle input:focus-visible + .toggle-slider { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cgen-switch .toggle input:disabled + .toggle-slider { opacity: 0.45; }
+.cgen-switch:hover .toggle-slider { filter: brightness(1.08); }
+
+.cgen-reset {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text-faint);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.cgen-reset:hover:not(:disabled) { color: var(--text-secondary); }
+.cgen-reset:disabled { opacity: 0.45; cursor: default; text-decoration: none; }
+.cgen .tem-hint { margin: 0; overflow-wrap: anywhere; }
+
+/* Превью генератора занимает место картинки в .tem-cover */
+.tem-cover > .cgen-preview { display: block; width: 100%; height: 100%; }
+
+/* Движение — только без «уменьшить движение» и без энергосбережения */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.power-save) .cgen-swatch { transition: transform var(--ic-fast, 140ms) var(--ic-ease, ease), box-shadow var(--ic-fast, 140ms) var(--ic-ease, ease); }
+  html:not(.power-save) .cgen-swatch:hover { transform: scale(1.08); }
+  html:not(.power-save) .cgen-icon { transition: background-color var(--ic-fast, 140ms) var(--ic-ease, ease), border-color var(--ic-fast, 140ms) var(--ic-ease, ease), color var(--ic-fast, 140ms) var(--ic-ease, ease); }
+  html:not(.power-save) .cgen-icon:active { transform: scale(0.94); }
+}
+
+/* В широкой раскладке карточка — flex-колонка, отступы не схлопываются: сверху уже есть 12px от превью */
+@container tew (min-width: 720px) {
+  .cgen { margin-top: 4px; }
+}

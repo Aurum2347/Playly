@@ -6,6 +6,8 @@ import Visualizer from '../Visualizer'
 import { useCoverColor } from '../../lib/coverColor'
 import { activeLineIndex, loadLyrics, onLyricsUpdated, type Lyrics } from '../../lib/lyrics'
 import './NowPlayingView.css'
+import CoverPlaceholder from '../CoverPlaceholder'
+import { trackTint } from '../../lib/coverLooks'
 
 interface NowPlayingViewProps {
   track: Track | null
@@ -108,8 +110,10 @@ function LyricsPanel({ lyrics, getCurrentTime, onSeek }: {
               <button
                 key={i}
                 ref={(el) => { lineRefs.current[i] = el }}
-                className={`np-line ${i === active ? 'active' : i < active ? 'past' : ''} ${line.text ? '' : 'gap'}`}
+                className={`np-line ${i === active ? 'active' : i < active ? 'past' : ''} ${line.text ? '' : 'gap'}${line.unsynced ? ' unsynced' : ''}`}
                 onClick={() => {
+                  /* Строка без метки (частично размеченный текст) никуда не перематывает */
+                  if (line.unsynced) return
                   userScrollUntil.current = 0
                   onSeek(line.time)
                 }}
@@ -246,7 +250,9 @@ export default function NowPlayingView({
   getAnalyser, getCurrentTime, visualizerEnabled, onToggleVisualizer, trackFadeMs,
 }: NowPlayingViewProps) {
   const { t } = useI18n()
-  const tint = useCoverColor(track?.cover)
+  const coverTint = useCoverColor(track?.cover)
+  /* Без обложки — подсветка под цвет заглушки */
+  const tint = coverTint ?? (track && !track.cover ? trackTint(track) : null)
   const swap = useTrackSwap(track, trackFadeMs)
   const prev = swap.previous
 
@@ -335,11 +341,11 @@ export default function NowPlayingView({
             <div className="np-cover">
               {prev && (
                 <div key={`p${prev.id}`} className="np-cover-layer np-layer-out">
-                  {prev.cover ? <SafeImage src={prev.cover} alt="" /> : <MusicIcon />}
+                  {prev.cover ? <SafeImage src={prev.cover} alt="" /> : <CoverPlaceholder track={prev} />}
                 </div>
               )}
               <div key={`c${track.id}`} className={`np-cover-layer ${prev ? 'np-layer-in' : ''}`}>
-                {track.cover ? <SafeImage src={track.cover} alt="" /> : <MusicIcon />}
+                {track.cover ? <SafeImage src={track.cover} alt="" /> : <CoverPlaceholder track={track} />}
               </div>
             </div>
             <div className="np-meta">

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import { FEEDBACK_EVENT, type FeedbackMessage } from '../lib/feedback'
+import { openLogs } from '../lib/logs'
 import PlayerDialog from './PlayerDialog'
 import './FeedbackHost.css'
 
@@ -93,6 +94,7 @@ export default function FeedbackHost() {
         )}
         <footer className="frame-modal-actions">
           {errors.length > 1 && <span className="feedback-queue">{t('feedback.more', { n: errors.length - 1 })}</span>}
+          <button className="btn btn-ghost" onClick={() => { closeError(); openLogs() }}>{t('logs.openFromError')}</button>
           <button data-initial-focus className="btn btn-primary" onClick={closeError}>{t('common.close')}</button>
         </footer>
       </PlayerDialog>

@@ -2,6 +2,7 @@ import { appDataDir, join } from '@tauri-apps/api/path'
 import { exists, mkdir, readFile, readTextFile, remove, writeFile, writeTextFile } from '@tauri-apps/plugin-fs'
 import { DEFAULT_FRAME, normalizeFrame, type ImageFrame } from './imageFrame'
 import { pickVisual, type GifPurpose } from './media'
+import type { GreetingGradient } from './greetingGradient'
 
 export type AvatarShape = 'circle' | 'square'
 
@@ -91,6 +92,8 @@ export interface ProfileFile {
   avatarFrame?: ImageFrame
   card?: Omit<ProfileLook, 'url'>
   banner?: Omit<ProfileLook, 'url'>
+  /* Градиент ника в приветствии на главной; нет поля — стандартный вид */
+  greeting?: GreetingGradient
 }
 
 export function imageMime(path: string): string {

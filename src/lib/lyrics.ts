@@ -3,6 +3,9 @@ import { invoke } from '@tauri-apps/api/core'
 export interface LyricLine {
   time: number
   text: string
+  /** Строка без метки в частично размеченном файле: показывается на своём месте,
+   *  но не подсвечивается и не перематывает (time — время строки перед ней) */
+  unsynced?: true
 }
 
 export type Lyrics =
@@ -17,21 +20,26 @@ const META_TAG = /^\[[a-z]+:.*\]$/i
 /**
  * Разбирает LRC ([мм:сс.xx]строка, несколько меток на строку, [offset:±мс]).
  * Текст без меток времени возвращается как обычный (несинхронизированный).
+ * Частично размеченный файл (хотя бы одна метка) — синхронный: строки без метки идут
+ * следом за размеченной строкой перед ними и помечены unsynced.
  */
 export function parseLyrics(raw: string): Lyrics | null {
   const src = raw.replace(/^\uFEFF/, '').trim()
   if (!src) return null
 
   let offset = 0
-  const synced: LyricLine[] = []
+  /* seq — порядок в файле: строка без метки встаёт сразу за своей предшественницей */
+  const synced: (LyricLine & { seq: number })[] = []
+  const loose: { text: string; seq: number; anchor: number | null }[] = []
   const plain: string[] = []
+  let anchor: number | null = null
 
-  for (const rawLine of src.split(/\r?\n/)) {
+  src.split(/\r?\n/).forEach((rawLine, seq) => {
     const line = rawLine.trim()
     const off = line.match(/^\[offset:\s*([+-]?\d+)\s*\]$/i)
     if (off) {
       offset = Number(off[1]) / 1000
-      continue
+      return
     }
 
     const times: number[] = []
@@ -46,16 +54,21 @@ export function parseLyrics(raw: string): Lyrics | null {
     const text = rest.replace(WORD_TAG, '').trim()
 
     if (times.length > 0) {
-      for (const time of times) synced.push({ time, text })
+      for (const time of times) synced.push({ time, text, seq })
+      anchor = times[0]
     } else if (!META_TAG.test(line)) {
       plain.push(text)
+      if (text) loose.push({ text, seq, anchor })
     }
-  }
+  })
 
   if (synced.length >= 1) {
-    const lines = synced
-      .map((l) => ({ time: Math.max(0, l.time - offset), text: l.text }))
-      .sort((a, b) => a.time - b.time)
+    const all = [
+      ...synced.map((l) => ({ time: Math.max(0, l.time - offset), text: l.text, seq: l.seq, unsynced: false })),
+      ...loose.map((l) => ({ time: l.anchor === null ? 0 : Math.max(0, l.anchor - offset), text: l.text, seq: l.seq, unsynced: true })),
+    ]
+    all.sort((a, b) => a.time - b.time || a.seq - b.seq)
+    const lines = all.map((l): LyricLine => (l.unsynced ? { time: l.time, text: l.text, unsynced: true } : { time: l.time, text: l.text }))
     return { synced: true, lines }
   }
 
@@ -110,8 +123,8 @@ export function loadLyrics(filePath: string): Promise<Lyrics | null> {
   return job
 }
 
-/** Индекс строки, которая звучит в момент time (-1 — до первой строки) */
-export function activeLineIndex(lines: LyricLine[], time: number): number {
+/** Индекс строки, которая звучит в момент time (-1 — до первой строки); строки без метки не в счёт */
+export function activeLineIndex(lines: ReadonlyArray<{ time: number; unsynced?: true }>, time: number): number {
   let lo = 0
   let hi = lines.length - 1
   let ans = -1
@@ -124,5 +137,6 @@ export function activeLineIndex(lines: LyricLine[], time: number): number {
       hi = mid - 1
     }
   }
+  while (ans >= 0 && lines[ans].unsynced) ans--
   return ans
 }

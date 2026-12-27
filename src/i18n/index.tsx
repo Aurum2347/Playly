@@ -382,8 +382,8 @@ export function I18nProvider({ children, persist = true }: { children: ReactNode
 
   /*
    * Цепочка словарей. Свой перевод → его базовый язык → русский (список изменений и «Что нового» —
-   * из последнего встроенного ru/en). Встроенный язык → его базовый язык → русский (список
-   * изменений — всегда из базового). pluralLang — по правилам какого языка выбирать форму числа.
+   * из последнего встроенного ru/en). Встроенный язык → английский → русский (список изменений —
+   * всегда из базового). pluralLang — по правилам какого языка выбирать форму числа.
    */
   const resolve = useCallback(
     (key: string) => {
@@ -399,10 +399,16 @@ export function I18nProvider({ children, persist = true }: { children: ReactNode
       } else {
         const base = getLang(lang)?.base ?? 'en'
         const own = active?.id === lang ? active.dict : loaded.get(lang)
-        chain = [
-          [isEntriesKey(key) ? undefined : own, lang],
-          [builtIn[base], base],
-        ]
+        /*
+         * Список изменений — на базовом языке перевода. Остальные строки, которых ещё нет в
+         * переводе, берутся из английского: новые пункты сначала пишутся только на ru и en.
+         */
+        chain = isEntriesKey(key)
+          ? [[builtIn[base], base]]
+          : [
+              [own, lang],
+              [builtIn.en, 'en'],
+            ]
       }
       chain.push([builtIn.ru, 'ru'])
 

@@ -7,6 +7,7 @@ import PlayerDialog from '../PlayerDialog'
 import { cx } from './shared'
 import styles from './TracksView.module.css'
 import './HistoryView.css'
+import CoverPlaceholder from '../CoverPlaceholder'
 
 const PAGE_SIZE = 100
 
@@ -31,9 +32,6 @@ interface DayGroup {
   seconds: number
 }
 
-const MusicIcon = () => (
-  <svg data-ic="note" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
-)
 
 const HistoryIcon = () => (
   <svg data-ic="history" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7M3 3v6h6" /><path d="M12 7v5l3 2" /></svg>
@@ -237,7 +235,7 @@ export default function HistoryView({ tracks, onSelectTrack, playingTrackId, isP
                   >
                     <time className="history-time" dateTime={new Date(entry.playedAt).toISOString()}>{timeFormat.format(entry.playedAt)}</time>
                     <span className="history-cover">
-                      {entry.track.cover ? <SafeImage src={entry.track.cover} alt="" loading="lazy" decoding="async" /> : <MusicIcon />}
+                      {entry.track.cover ? <SafeImage src={entry.track.cover} alt="" loading="lazy" decoding="async" /> : <CoverPlaceholder track={entry.track} />}
                       <span className="history-cover-play" aria-hidden="true">
                         {isCurrent && isPlaying ? (
                           <span className="history-bars"><i /><i /><i /></span>

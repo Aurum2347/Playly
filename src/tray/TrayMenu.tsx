@@ -7,6 +7,8 @@ import { loadCoverUrl } from '../lib/trackLoader'
 import { useCoverColor } from '../lib/coverColor'
 import { MINI_HELLO_EVENT, MINI_STATE_EVENT, type MiniState } from '../lib/miniBridge'
 import './TrayMenu.css'
+import CoverPlaceholder from '../components/CoverPlaceholder'
+import { trackTint } from '../lib/coverLooks'
 
 type Action = 'show' | 'mini' | 'quit' | 'close'
 
@@ -85,7 +87,7 @@ function TrayMenu() {
 
   const track = state?.track ?? null
   const cover = useCover(track?.coverFile ?? null)
-  const tint = useCoverColor(cover) ?? '130, 130, 150'
+  const tint = useCoverColor(cover) ?? (track && !cover ? trackTint(track) : '130, 130, 150')
 
   /* Стрелки ↑/↓ ходят по пунктам, Esc закрывает меню */
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -110,7 +112,7 @@ function TrayMenu() {
       <div key={shown} className="tray-card" style={{ '--tint': tint } as CSSProperties} role="menu" aria-label="Playly">
         <div className="tray-now">
           <span className="tray-cover">
-            {cover ? <img src={cover} alt="" /> : track ? Icon.music : <Logo />}
+            {cover ? <img src={cover} alt="" /> : track ? <CoverPlaceholder track={track} /> : <Logo />}
             {track && state?.isPlaying && (
               <span className="tray-bars" aria-hidden="true"><i /><i /><i /></span>
             )}

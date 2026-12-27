@@ -1,0 +1,27 @@
+/* Свой градиент ника (GreetingNick). Стандартный вид — .home-nick в HomeView.css */
+.home-nick.is-custom,
+:root[data-theme='light'] .home-nick.is-custom {
+  background-image: var(--greet-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Цвет почти сливается с фоном темы: тонкая обводка цветом текста держит ник читаемым */
+:root:not([data-theme='light']) .home-nick.low-dark,
+:root[data-theme='light'] .home-nick.low-light {
+  filter: drop-shadow(0 0 1px color-mix(in srgb, var(--text) 60%, transparent));
+}
+
+/* Перелив: только когда движение разрешено и нет энергосбережения */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.power-save) .home-nick.is-custom.shimmer {
+    background-size: 200% 100%;
+    animation: greet-shimmer 7s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes greet-shimmer {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}

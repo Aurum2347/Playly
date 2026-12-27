@@ -11,6 +11,10 @@ import { LOOK_DEFAULTS, patchProfileFile, type LookKind, type ProfileLook, type 
 import { LookLayers, ProfileBanner } from '../../ProfileLook'
 import ProfileLookEditor from '../../ProfileLookEditor'
 import DefaultAvatar from '../../DefaultAvatar'
+import GreetingNick from '../../GreetingNick'
+import GreetingGradientEditor from '../../GreetingGradientEditor'
+import { useGreetingGradient } from '../../../hooks/useGreetingGradient'
+import '../../GreetingGradientEditor.css'
 
 type AvatarShape = 'circle' | 'square'
 
@@ -48,6 +52,8 @@ export default function ProfileSection({ currentNickname, onSaveNickname, looks 
   const [avatarFrame, setAvatarFrame] = useState<ImageFrame>(DEFAULT_FRAME)
   const [crop, setCrop] = useState<CropState | null>(null)
   const [lookEditor, setLookEditor] = useState<LookKind | null>(null)
+  const [greetEditor, setGreetEditor] = useState(false)
+  const greetGradient = useGreetingGradient()
 
   const profileDirRef = useRef<string | null>(null)
   const avatarUrlRef = useRef<string | null>(null)
@@ -435,7 +441,29 @@ export default function ProfileSection({ currentNickname, onSaveNickname, looks 
             </button>
           </div>
         </div>
+
+        <div className="setting-row">
+          <div className="setting-info">
+            <div className="setting-name">{t('profileLook.greetingRow')}</div>
+            <div className="setting-desc">{t('profileLook.greetingRowDesc')}</div>
+          </div>
+          <div className="setting-control look-setting">
+            <button className="greet-thumb" onClick={() => setGreetEditor(true)} aria-label={t('profileLook.greetingRow')}>
+              <GreetingNick nickname={currentNickname || 'Playly'} gradient={greetGradient} />
+            </button>
+            <button className="btn" onClick={() => setGreetEditor(true)}>
+              {t('settings.profile.customize')}
+            </button>
+          </div>
+        </div>
       </div>
+
+      <GreetingGradientEditor
+        open={greetEditor}
+        value={greetGradient}
+        nickname={currentNickname}
+        onClose={() => setGreetEditor(false)}
+      />
 
       <ProfileLookEditor
         kind={lookEditor}

@@ -1,0 +1,212 @@
+/* ===== Панель выделения: «Все треки», «Понравившиеся», плейлист ===== */
+
+/* Место панели в шапке страницы, пока есть выделение: панель + сортировка.
+ * Ширина - сколько осталось в шапке; в узкой шапке сортировка - один значок,
+ * ещё уже - сортировка уходит под панель. */
+.selbar-host {
+  container: selhost / inline-size;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  flex: 1 1 0;
+  min-width: min(100%, 290px);
+}
+.selbar-host > .sort-select { flex: 0 0 auto; }
+
+@container selhost (max-width: 600px) {
+  .selbar-host .sort-select { min-width: 0; gap: 0; }
+  .selbar-host .sort-select-label,
+  .selbar-host .sort-select-value,
+  .selbar-host .sort-select-chevron { display: none; }
+  .selbar-host .sort-select-trigger { width: 38px; padding: 0; justify-content: center; }
+  /* Список сортировки - от края кнопки внутрь страницы, а не шириной в значок */
+  .selbar-host .sort-select-menu { left: auto; right: auto; inset-inline-end: 0; min-width: 220px; }
+}
+
+.selbar {
+  --selbar-gap: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--selbar-gap);
+  flex: 1 1 0;
+  /* Счётчик-число с крестиком и кнопки-значки: уже панель не бывает */
+  min-width: calc(var(--selbar-n, 4) * (var(--btn-h, 36px) + var(--selbar-gap)) + 58px);
+  max-width: 100%;
+  container: selbar / inline-size;
+}
+
+.selbar-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  height: var(--btn-h, 36px);
+  padding-block: 0;
+  padding-inline: 12px 5px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.selbar-count-num { display: none; }
+
+.selbar-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-inline-start: 4px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color var(--ic-fast, 160ms) ease, color var(--ic-fast, 160ms) ease;
+}
+.selbar-clear:hover { background: var(--hover-strong); color: var(--text); }
+.selbar-clear:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--selection); }
+.selbar-clear svg { width: 14px; height: 14px; }
+
+/* Кнопки: размеры задаём сами - глобальную .btn переопределяют стили страниц */
+.selbar .selbar-btn {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: var(--btn-h, 36px);
+  padding-block: 0;
+  padding-inline: 12px;
+  gap: 8px;
+  justify-content: center;
+}
+.selbar .selbar-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+.selbar-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.selbar .selbar-more { flex: 0 0 auto; width: var(--btn-h, 36px); padding: 0; }
+.selbar .selbar-more.open { border-color: var(--dashed); color: var(--text); }
+
+/* Узкая панель: сначала значками становятся «В очередь» и «В плейлист», потом всё */
+@container selbar (max-width: 520px) {
+  .selbar-btn:not(.btn-primary) .selbar-label { display: none; }
+  .selbar .selbar-btn:not(.btn-primary) { flex: 0 0 auto; width: var(--btn-h, 36px); padding: 0; }
+}
+@container selbar (max-width: 360px) {
+  .selbar-label, .selbar-count-full { display: none; }
+  .selbar-count-num { display: inline; }
+  .selbar .selbar-btn { flex: 0 0 auto; width: var(--btn-h, 36px); padding: 0; }
+}
+
+/* ===== Меню «…» - тот же вид, что у списка сортировки ===== */
+.selbar-menu {
+  position: fixed;
+  z-index: 120;
+  min-width: 220px;
+  max-width: min(340px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--menu);
+  box-shadow: 0 16px 40px var(--shadow), 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+.selbar-menu.closing { opacity: 0; pointer-events: none; }
+
+.selbar-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.selbar-item:hover,
+.selbar-item:focus-visible { outline: none; background: var(--hover); color: var(--text); }
+.selbar-item svg { width: 15px; height: 15px; flex-shrink: 0; color: var(--text-faint); }
+.selbar-item:hover svg, .selbar-item:focus-visible svg { color: currentColor; }
+.selbar-item.danger, .selbar-item.danger svg { color: var(--danger); }
+.selbar-item.danger:hover, .selbar-item.danger:focus-visible { background: var(--danger-hover); color: var(--danger); }
+.selbar-divider { height: 1px; margin: 4px 2px; background: var(--border-soft); }
+
+/* Подпись пункта и подсказка клавиши - и в «…», и в меню правой кнопки страниц */
+.selbar-item-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.selbar-kbd {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  padding: 1px 6px;
+  border: 1px solid var(--border-soft);
+  border-radius: 5px;
+  color: var(--text-faint);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  direction: ltr;
+}
+/* Заголовок меню правой кнопки на выделенной строке: «12 треков» */
+.selbar-menu-head {
+  display: block;
+  width: 100%;
+  padding: 6px 12px 4px;
+  border: none;
+  background: none;
+  color: var(--text-faint);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: default;
+  opacity: 1;
+}
+
+/* ===== Движение: только если система не просит меньше анимаций и не включена экономия ===== */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.power-save) .selbar { animation: selbarIn var(--ic-dur, 280ms) var(--ic-ease, ease) both; }
+  html:not(.power-save) .selbar-menu {
+    transform-origin: top center;
+    animation: selbarMenuIn var(--ic-fast, 160ms) var(--ic-ease, ease) both;
+  }
+  html:not(.power-save) .selbar-menu.closing {
+    opacity: 1;
+    animation: selbarMenuOut var(--ic-fast, 160ms) ease forwards;
+  }
+}
+@keyframes selbarIn {
+  from { opacity: 0; transform: translateX(calc(8px * var(--dir, 1))); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes selbarMenuIn {
+  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes selbarMenuOut {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-3px) scale(0.98); }
+}

@@ -1,8 +1,11 @@
 // Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod backup;
+mod effects;
 mod install;
 mod library_fs;
+mod logs;
 mod media_audio;
 mod media_stream;
 mod mpris;
@@ -1587,6 +1590,8 @@ fn main() {
         .manage(library_fs::LibraryWatch::default())
         .manage(system::NoticeState::default())
         .setup(|app| {
+            /* Журнал (страница «Журнал»): файл в папке данных, паники Rust */
+            logs::init(app.handle());
             wipe_webview_cache_if_requested(app.handle());
             /* Медиаклавиши и плеер в панели Linux (MPRIS); на других системах ничего не делает */
             mpris::init(app.handle());
@@ -1659,6 +1664,10 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            logs::logs_append,
+            logs::logs_read,
+            logs::logs_clear,
+            logs::logs_system_info,
             media_audio::decode_media_audio,
             pack::pack_export,
             pack::pack_peek,
@@ -1676,10 +1685,19 @@ fn main() {
             system::capture_hide_supported,
             system::show_tray_notice,
             system::take_tray_notice,
+            system::fit_tray_notice,
             system::hide_tray_notice,
             media_audio::cancel_media_decode,
             media_stream::media_stream_url,
             storage::save_track_lyrics,
+            backup::backup_read_file,
+            effects::effects_read_store,
+            effects::effects_write_store,
+            effects::effects_free_path,
+            effects::effects_render_begin,
+            effects::effects_render_chunk,
+            effects::effects_render_cancel,
+            effects::effects_render_finish,
             set_mini_enabled,
             storage::set_application_icon,
             storage::reset_application_icon,

@@ -2,6 +2,9 @@ import { invoke } from '@tauri-apps/api/core'
 import { readFile, remove } from '@tauri-apps/plugin-fs'
 import { EQ_BANDS } from './equalizer'
 import { isLinux, isWindows } from './platform'
+import { EffectsChain } from './effects/chain'
+import { effectRate, isAudible } from './effects/model'
+import { effectiveEffects, loadEffectsStore, onTrackEffects } from './effects/store'
 
 /*
  * Аудиодвижок Playly: две «деки» (HTMLAudioElement → GainNode) поверх одного AudioContext.
@@ -68,6 +71,10 @@ interface Deck {
   gain: GainNode
   /* Сведение каналов (моно/стерео) — у каждой деки своё: при кроссфейде у треков могут быть разные режимы */
   channels: GainNode
+  /* Эффекты трека (src/lib/effects): у каждой деки свои — при кроссфейде у треков разные эффекты */
+  fx: EffectsChain
+  /* Множитель скорости от эффекта «Скорость» (вместе с тональностью); 1 — эффект выключен */
+  fxRate: number
   /* Скорость самого трека (из его настроек); итоговая = baseRate × скорость сеанса */
   baseRate: number
   /* Сколько pause()/play() вызвал сам движок: так отличаем их от команд снаружи (медиакнопки, гарнитура) */
@@ -259,10 +266,17 @@ export class AudioEngine {
       const channels = this.ctx.createGain()
       this.ctx.createMediaElementSource(el).connect(gain)
       gain.connect(channels)
-      channels.connect(this.fader)
-      this.decks.push({ el, gain, channels, baseRate: 1, expectPause: 0, expectPlay: 0, url: null, tempFile: null, trackId: null, token: 0, pending: null })
+      const fx = new EffectsChain(this.ctx)
+      channels.connect(fx.input)
+      fx.output.connect(this.fader)
+      this.decks.push({ el, gain, channels, fx, fxRate: 1, baseRate: 1, expectPause: 0, expectPlay: 0, url: null, tempFile: null, trackId: null, token: 0, pending: null })
       this.bindDeck(i)
     }
+    /* Эффекты треков: применяются при загрузке трека в деку и на лету при каждом изменении */
+    this.cleanups.push(onTrackEffects((id) => {
+      for (const d of this.decks) if (id === null || d.trackId === id) this.applyEffects(d)
+    }))
+    void loadEffectsStore()
   }
 
   /* ===== Состояние ===== */
@@ -354,8 +368,24 @@ export class AudioEngine {
     }
   }
 
+  /** Эффекты трека этой деки (предпросмотр из раздела «Эффекты» важнее сохранённых) */
+  private applyEffects(d: Deck) {
+    const fx = d.trackId === null ? null : effectiveEffects(d.trackId)
+    d.fx.apply(isAudible(fx) ? fx : null)
+    const rate = effectRate(fx)
+    if (rate !== d.fxRate) {
+      d.fxRate = rate
+      /* Slowed / nightcore: тональность идёт вместе со скоростью; без эффекта — как раньше, тон сохраняется */
+      const keep = rate === 1
+      d.el.preservesPitch = keep
+      const legacy = d.el as HTMLAudioElement & { webkitPreservesPitch?: boolean }
+      legacy.webkitPreservesPitch = keep
+      this.applyRate(d)
+    }
+  }
+
   private applyRate(d: Deck) {
-    const rate = Math.max(MIN_RATE, Math.min(MAX_RATE, d.baseRate * this.speed))
+    const rate = Math.max(MIN_RATE, Math.min(MAX_RATE, d.baseRate * this.speed * d.fxRate))
     d.el.defaultPlaybackRate = rate
     d.el.playbackRate = rate
   }
@@ -658,6 +688,7 @@ export class AudioEngine {
       if (ok && deck.trackId === track.id) {
         deck.baseRate = rate
         this.applyRate(deck)
+        this.applyEffects(deck)
         this.applyChannels(deck, track.channelMode ?? 'original')
         if (deck.el.currentTime !== 0) deck.el.currentTime = 0
       }

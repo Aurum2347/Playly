@@ -3,7 +3,8 @@ import { useState, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import type { Track, Playlist } from '../../App'
 import TrackEditModal from './TrackEditModal'
-import type { TrackUpdates } from './TrackEditModal'
+import type { TrackEditSection, TrackUpdates } from './TrackEditModal'
+import TrackEditMenuItems from '../TrackEditMenuItems'
 import { useI18n } from '../../i18n'
 import { requestPackExport } from '../../lib/pack'
 import TrackDetailsModal from './TrackDetailsModal'
@@ -12,8 +13,11 @@ import styles from './TracksView.module.css'
 import SortSelect from '../SortSelect'
 import { sortIcons } from '../sortIcons'
 import { usePageSize } from '../../lib/prefs'
-import QueueAddButton, { CoverIcon, QueueIcon } from './QueueAddButton'
+import QueueAddButton, { QueueIcon } from './QueueAddButton'
+import SelectionBar, { SelectionMenuItems, type SelectionActions } from '../SelectionBar'
 import DuplicatesModal from './DuplicatesModal'
+import { askConfirm } from '../../lib/confirm'
+import CoverPlaceholder from '../CoverPlaceholder'
 
 type SortOption = 'name-az' | 'name-za' | 'dur-desc' | 'dur-asc' | 'date-new' | 'date-old'
 
@@ -35,7 +39,7 @@ interface TracksViewProps {
   /* Добавить в ручную очередь (в порядке списка) */
   onAddToQueue?: (trackIds: number[]) => void
   /* Одна обложка на все выбранные треки; confirm — подтверждение после выбора картинки */
-  onSetCovers?: (trackIds: number[], confirm?: (n: number) => boolean) => Promise<void>
+  onSetCovers?: (trackIds: number[], confirm?: (n: number) => Promise<boolean>) => Promise<void>
   /* Удалить файлы с диска (поиск дубликатов) */
   onRemoveFiles?: (trackIds: number[]) => Promise<number[]>
 }
@@ -69,6 +73,7 @@ export default function TracksView({
   const [animatingLikeId, setAnimatingLikeId] = useState<number | null>(null)
   const [animatingCheckboxId, setAnimatingCheckboxId] = useState<number | null>(null)
   const [editingTrack, setEditingTrack] = useState<Track | null>(null)
+  const [editSection, setEditSection] = useState<TrackEditSection>('track')
   const [detailsTrackId, setDetailsTrackId] = useState<number | null>(null)
   const [flashingTrackId, setFlashingTrackId] = useState<number | null>(null)
 
@@ -151,12 +156,41 @@ export default function TracksView({
     onDeleteTracks?.(ids)
   }
 
-  const handleDeleteSelected = () => {
-    if (selectedCount === 0) return
-    if (window.confirm(t('views.tracks.confirmDeleteMany', { n: selectedCount }))) {
-      deleteTracks(Array.from(selectedTrackIds))
+  /* Действия панели выделения, её клавиш и меню правой кнопки на выделенной строке */
+  const selectedTracks = () => selectedInOrder().map((id) => tracks.find((tr) => tr.id === id)).filter((tr): tr is Track => !!tr)
+  const selActions: SelectionActions = {
+    count: selectedCount,
+    total: filteredTracks.length,
+    clear: exitSelectionMode,
+    selectAll: () => {
+      setSelectionAnchor(null)
+      setSelectedTrackIds(new Set(filteredTracks.map((tr) => tr.id)))
+      setSelectionMode(filteredTracks.length > 0)
+    },
+    play: () => {
+      const list = selectedTracks()
+      if (list.length === 0) return
+      onSelectTrack(list[0], list)
       exitSelectionMode()
-    }
+    },
+    queue: onAddToQueue ? () => { onAddToQueue(selectedInOrder()); exitSelectionMode() } : undefined,
+    playlist: () => openPlaylistModal(selectedInOrder()),
+    share: () => { requestPackExport(selectedInOrder(), undefined); exitSelectionMode() },
+    cover: onSetCovers
+      ? () => { void onSetCovers(selectedInOrder(), (n) => askConfirm(t('views.tracks.confirmSetCovers', { n }))).then(() => exitSelectionMode()) }
+      : undefined,
+    like: onToggleLike
+      ? {
+          all: selectedCount > 0 && selectedTracks().every((tr) => tr.liked),
+          set: (liked) => { for (const tr of selectedTracks()) if (tr.liked !== liked) onToggleLike(tr.id, liked) },
+        }
+      : undefined,
+    danger: {
+      label: t('selection.deleteFromLibrary'),
+      confirm: t('views.tracks.confirmDeleteMany', { n: selectedCount }),
+      icon: 'trash',
+      run: () => { deleteTracks(Array.from(selectedTrackIds)); exitSelectionMode() },
+    },
   }
 
   const handleSearchChange = (value: string) => {
@@ -169,7 +203,13 @@ export default function TracksView({
     setCurrentPage(1)
   }
 
-  const openContextMenu = (e: React.MouseEvent, trackId: number) => contextMenu.open(e, trackId)
+  /* Правая кнопка на выделенной строке - меню всего выделения; решаем в момент открытия,
+   * чтобы меню не менялось, пока гаснет после действия */
+  const [ctxOnSelection, setCtxOnSelection] = useState(false)
+  const openContextMenu = (e: React.MouseEvent, trackId: number) => {
+    setCtxOnSelection(selectedTrackIds.has(trackId))
+    contextMenu.open(e, trackId)
+  }
   const closeContextMenu = contextMenu.close
 
   const handleEditSave = (trackId: number, updates: TrackUpdates) => {
@@ -179,6 +219,14 @@ export default function TracksView({
     window.setTimeout(() => setFlashingTrackId((cur) => (cur === trackId ? null : cur)), 750)
   }
 
+  /* «Эффекты…» и «Текст песни…»: то же окно «Изменить трек», сразу на нужном разделе */
+  const openEditAt = (section: TrackEditSection) => {
+    const id = contextMenu.target
+    closeContextMenu()
+    if (id === null) return
+    setEditSection(section)
+    setEditingTrack(tracks.find((t) => t.id === id) ?? null)
+  }
   const handleContextAction = (action: 'select' | 'edit' | 'playlist' | 'queue' | 'delete' | 'details' | 'like') => {
     const id = contextMenu.target
     closeContextMenu()
@@ -188,6 +236,7 @@ export default function TracksView({
         enterSelectionMode(id)
         break
       case 'edit':
+        setEditSection('track')
         setEditingTrack(tracks.find((t) => t.id === id) ?? null)
         break
       case 'playlist':
@@ -197,7 +246,7 @@ export default function TracksView({
         onAddToQueue?.([id])
         break
       case 'delete':
-        if (window.confirm(t('views.tracks.confirmDeleteOne'))) deleteTracks([id])
+        void askConfirm(t('views.tracks.confirmDeleteOne')).then((ok) => { if (ok) deleteTracks([id]) })
         break
       case 'details':
         setDetailsTrackId(id)
@@ -266,48 +315,16 @@ export default function TracksView({
     return items
   }, [safePage, totalPages])
 
-  const musicIconSVG = (
-    <svg data-ic="note" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-      <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
-    </svg>
-  )
 
   return (
     <div className={styles.tracksView}>
-      <div className={styles.viewHeader}>
+      <div className={cx(styles.viewHeader, selectedCount > 0 && styles.selecting)}>
         <h1 className={styles.pageTitle}>{t('views.tracks.title')}</h1>
-        <div className={styles.headerActions}>
-          <div className={cx(styles.selectionActions, selectedCount > 0 && styles.visible)}>
-            <button title={t('views.tracks.deleteSelected', { n: selectedCount })} className={cx(styles.btn, styles.btnDanger)} onClick={handleDeleteSelected}>
-              <svg data-ic="trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
-              </svg>
-              <span className={styles.selLabel}>{t('views.tracks.deleteSelected', { n: selectedCount })}</span>
-            </button>
-            <button title={t('views.tracks.addToPlaylist')} className={styles.btn} onClick={() => openPlaylistModal(Array.from(selectedTrackIds))}>
-              <svg data-ic="folder-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" />
-                <line x1="12" y1="11" x2="12" y2="17" /><line x1="9" y1="14" x2="15" y2="14" />
-              </svg>
-              <span className={styles.selLabel}>{t('views.tracks.addToPlaylist')}</span>
-            </button>
-            {onAddToQueue && (
-              <button title={t('queue.addSelected')} className={styles.btn} onClick={() => { onAddToQueue(selectedInOrder()); exitSelectionMode() }}>
-                <QueueIcon />
-                <span className={styles.selLabel}>{t('queue.addSelected')}</span>
-              </button>
-            )}
-            <button title={t('pack.share')} className={styles.btn} onClick={() => { requestPackExport(selectedInOrder(), undefined); exitSelectionMode() }}>
-              <svg data-ic="share" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" /></svg>
-              <span className={styles.selLabel}>{t('pack.share')}</span>
-            </button>
-            {onSetCovers && (
-              <button title={t('views.tracks.setCover')} className={styles.btn} onClick={() => { void onSetCovers(selectedInOrder(), (n) => window.confirm(t('views.tracks.confirmSetCovers', { n }))).then(() => exitSelectionMode()) }}>
-                <CoverIcon />
-                <span className={styles.selLabel}>{t('views.tracks.setCover')}</span>
-              </button>
-            )}
-          </div>
+        <div className={cx(styles.headerActions, selectedCount > 0 && 'selbar-host')}>
+          <SelectionBar
+            actions={selActions}
+            blocked={isPlaylistModalOpen || isContextMenuOpen || isDuplicatesOpen || editingTrack !== null || detailsTrackId !== null}
+          />
 
           {tracks.length > 1 && selectedCount === 0 && (
             <button className={styles.btn} onClick={() => setIsDuplicatesOpen(true)} title={t('duplicates.hint')}>
@@ -316,32 +333,28 @@ export default function TracksView({
             </button>
           )}
 
-          {/* С выделением сортировки и добавления нет, как и кнопки дубликатов: место шапки - панели выделения */}
-          {selectedCount === 0 && (
-            <>
-              <SortSelect
-                label={t('views.tracks.sort')}
-                value={currentSort}
-                onChange={handleSortChange}
-                options={[
-                  { value: 'date-new', label: t('sort.dateNew'), icon: sortIcons.dateNew, group: t('sort.groupDate') },
-                  { value: 'date-old', label: t('sort.dateOld'), icon: sortIcons.dateOld, group: t('sort.groupDate') },
-                  { value: 'name-az', label: t('sort.nameAz'), icon: sortIcons.nameAsc, group: t('sort.groupName') },
-                  { value: 'name-za', label: t('sort.nameZa'), icon: sortIcons.nameDesc, group: t('sort.groupName') },
-                  { value: 'dur-desc', label: t('sort.durDesc'), icon: sortIcons.durDesc, group: t('sort.groupDuration') },
-                  { value: 'dur-asc', label: t('sort.durAsc'), icon: sortIcons.durAsc, group: t('sort.groupDuration') },
-                ]}
-              />
+          {/* С выделением сортировка остаётся (в узкой шапке - значком), а дубликатов и «Добавить» нет */}
+          <SortSelect
+            label={t('views.tracks.sort')}
+            value={currentSort}
+            onChange={handleSortChange}
+            options={[
+              { value: 'date-new', label: t('sort.dateNew'), icon: sortIcons.dateNew, group: t('sort.groupDate') },
+              { value: 'date-old', label: t('sort.dateOld'), icon: sortIcons.dateOld, group: t('sort.groupDate') },
+              { value: 'name-az', label: t('sort.nameAz'), icon: sortIcons.nameAsc, group: t('sort.groupName') },
+              { value: 'name-za', label: t('sort.nameZa'), icon: sortIcons.nameDesc, group: t('sort.groupName') },
+              { value: 'dur-desc', label: t('sort.durDesc'), icon: sortIcons.durDesc, group: t('sort.groupDuration') },
+              { value: 'dur-asc', label: t('sort.durAsc'), icon: sortIcons.durAsc, group: t('sort.groupDuration') },
+            ]}
+          />
 
-              {onAddTracks && (
-                <button className={cx(styles.btn, styles.btnPrimary)} onClick={onAddTracks}>
-                  <svg data-ic="plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                    <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
-                  </svg>
-                  {t('views.tracks.addTrack')}
-                </button>
-              )}
-            </>
+          {selectedCount === 0 && onAddTracks && (
+            <button className={cx(styles.btn, styles.btnPrimary)} onClick={onAddTracks}>
+              <svg data-ic="plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              {t('views.tracks.addTrack')}
+            </button>
           )}
         </div>
       </div>
@@ -415,7 +428,7 @@ export default function TracksView({
                 </div>
                 <div className={styles.trInfo}>
                   <div className={styles.trCover}>
-                    {track.cover ? <SafeImage src={track.cover} alt="" loading="lazy" decoding="async" /> : musicIconSVG}
+                    {track.cover ? <SafeImage src={track.cover} alt="" loading="lazy" decoding="async" /> : <CoverPlaceholder track={track} />}
                   </div>
                   <div className={styles.trText}>
                     <div className={styles.trTitle}>{track.title}</div>
@@ -472,6 +485,10 @@ export default function TracksView({
           className={cx(styles.contextMenu, isContextMenuOpen && styles.open, contextMenu.isMeasuring && styles.measuring)}
           style={{ left: contextMenu.pos.x, top: contextMenu.pos.y }}
         >
+          {ctxOnSelection ? (
+            <SelectionMenuItems a={selActions} full itemClass={styles.contextItem} dividerClass={styles.dropdownDivider}
+              dangerClass={styles.danger} onPick={closeContextMenu} />
+          ) : (<>
           <button className={styles.contextItem} onClick={() => handleContextAction('select')}>
             <svg data-ic="check-square" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" /></svg>
             {t('views.tracks.ctxSelect')}
@@ -480,6 +497,7 @@ export default function TracksView({
             <svg data-ic="edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
             {t('common.edit')}
           </button>
+          <TrackEditMenuItems itemClass={styles.contextItem} onPick={openEditAt} />
           <button className={styles.contextItem} onClick={() => handleContextAction('playlist')}>
             <svg data-ic="folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" /></svg>
             {t('views.tracks.addToPlaylist')}
@@ -509,6 +527,7 @@ export default function TracksView({
             <svg data-ic="trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" /></svg>
             {t('common.delete')}
           </button>
+          </>)}
         </div>,
         document.body
       )}
@@ -527,7 +546,7 @@ export default function TracksView({
                 playlists.map((pl) => (
                   <div key={pl.id} className={cx(styles.playlistItem, selectedPlaylistId === pl.id && styles.selected)} onClick={() => setSelectedPlaylistId(pl.id)}>
                     <div className={styles.playlistCover}>
-                      {pl.cover ? <SafeImage src={pl.cover} alt="" /> : musicIconSVG}
+                      {pl.cover ? <SafeImage src={pl.cover} alt="" /> : <CoverPlaceholder playlist={pl} />}
                     </div>
                     <div className={styles.playlistInfo}>
                       <div className={styles.playlistName}>{pl.name}</div>
@@ -574,7 +593,7 @@ export default function TracksView({
         onRemoveFiles={onRemoveFiles}
       />
 
-      <TrackEditModal track={editingTrack} onClose={() => setEditingTrack(null)} onSave={handleEditSave} tracks={tracks} />
+      <TrackEditModal track={editingTrack} initialSection={editSection} onClose={() => setEditingTrack(null)} onSave={handleEditSave} tracks={tracks} />
       
       <TrackDetailsModal 
         track={detailsTrack} 

@@ -15,7 +15,10 @@ type Item = MenuItemOptions | PredefinedMenuItemOptions
 function collect(root: Element, out: Item[]) {
   for (const node of Array.from(root.children)) {
     if (node instanceof HTMLButtonElement) {
-      const text = (node.textContent ?? '').replace(/\s+/g, ' ').trim()
+      // Подсказка клавиши (.selbar-kbd) в системном меню не нужна: иначе «Удалить из библиотекиDel»
+      const copy = node.cloneNode(true) as HTMLElement
+      copy.querySelectorAll('.selbar-kbd').forEach((k) => k.remove())
+      const text = (copy.textContent ?? '').replace(/\s+/g, ' ').trim()
       if (!text) continue
       out.push({ text, enabled: !node.disabled, action: () => node.click() })
     } else if (/divider|separator/i.test(node.className.toString())) {

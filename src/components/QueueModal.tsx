@@ -4,6 +4,7 @@ import { useI18n } from '../i18n'
 import PlayerDialog from './PlayerDialog'
 import SafeImage from './SafeImage'
 import './QueueModal.css'
+import CoverPlaceholder from './CoverPlaceholder'
 
 /** Элемент ручной очереди: uid отличает два добавления одного и того же трека */
 export interface QueueItem {
@@ -31,15 +32,12 @@ interface QueueModalProps {
 /* Длинную системную очередь целиком не рисуем */
 const SYSTEM_LIMIT = 150
 
-const MusicIcon = () => (
-  <svg data-ic="note" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
-)
 
 function Row({ track, children, onPlay, dim = false }: { track: Track; children?: React.ReactNode; onPlay?: () => void; dim?: boolean }) {
   const { t } = useI18n()
   return (
     <div className={`q-row ${dim ? 'dim' : ''}`} onDoubleClick={onPlay}>
-      <div className="q-cover">{track.cover ? <SafeImage src={track.cover} alt="" loading="lazy" /> : <MusicIcon />}</div>
+      <div className="q-cover">{track.cover ? <SafeImage src={track.cover} alt="" loading="lazy" /> : <CoverPlaceholder track={track} />}</div>
       <div className="q-text">
         <div className="q-title">{track.title}</div>
         <div className="q-artist">{track.artist || t('views.nowPlaying.unknownArtist')}</div>

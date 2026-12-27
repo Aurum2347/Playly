@@ -50,7 +50,7 @@ interface RangeFieldProps {
   onChange: (v: number) => void
 }
 
-function RangeField({ label, value, display, min, max, disabled, onChange }: RangeFieldProps) {
+export function RangeField({ label, value, display, min, max, disabled, onChange }: RangeFieldProps) {
   return (
     <div className={`banner-editor-field ${disabled ? 'disabled' : ''}`}>
       <div className="banner-editor-label">
@@ -69,7 +69,7 @@ function RangeField({ label, value, display, min, max, disabled, onChange }: Ran
   )
 }
 
-function Segmented<T extends string>({ value, options, label, onChange }: {
+export function Segmented<T extends string>({ value, options, label, onChange }: {
   value: T
   options: T[]
   label: (v: T) => string

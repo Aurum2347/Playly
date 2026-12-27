@@ -8,7 +8,11 @@ import { computeMenuPosition, useContextMenu, usePresence } from './shared'
 import { useI18n } from '../../i18n'
 import { useCoverColor } from '../../lib/coverColor'
 import { copyText } from '../../lib/clipboard'
+import GreetingNick from '../GreetingNick'
+import { useGreetingGradient } from '../../hooks/useGreetingGradient'
 import './HomeView.css'
+import CoverPlaceholder from '../CoverPlaceholder'
+import { trackTint } from '../../lib/coverLooks'
 
 interface HomeViewProps extends TrackActionHandlers {
   tracks: Track[]
@@ -113,7 +117,7 @@ function TrackCard({ track, index, queue, onSelectTrack, playing, leaving, cardR
       onContextMenu={(e) => !leaving && onContextMenu?.(e, track.id)}
     >
       <div className="home-card-cover">
-        {track.cover ? <SafeImage src={track.cover} alt="" loading="lazy" decoding="async" /> : <MusicIcon />}
+        {track.cover ? <SafeImage src={track.cover} alt="" loading="lazy" decoding="async" /> : <CoverPlaceholder track={track} />}
         <div className="home-card-play"><PlayIcon /></div>
         {playing && (
           <div className="home-card-eq" aria-hidden="true"><span /><span /><span /></div>
@@ -352,7 +356,9 @@ export default function HomeView({
     : recentlyPlayed[0]?.id === heroTrack?.id
       ? t('views.home.continue')
       : t('views.home.startWith')
-  const tint = useCoverColor(heroTrack?.cover)
+  const coverTint = useCoverColor(heroTrack?.cover)
+  /* Без обложки — подсветка под цвет заглушки */
+  const tint = coverTint ?? (heroTrack && !heroTrack.cover ? trackTint(heroTrack) : null)
 
   const handleHeroPlay = () => {
     if (!heroTrack) return
@@ -368,6 +374,7 @@ export default function HomeView({
   }
 
   const greeting = t(greetingKey(new Date().getHours()))
+  const greetGradient = useGreetingGradient()
 
   return (
     <div className="home" id="view-home">
@@ -375,7 +382,7 @@ export default function HomeView({
         <div className="home-greeting">
           <div className="home-greeting-sub">{greeting}</div>
           <h1 className="home-greeting-title">
-            {nickname ? <span className="home-nick">{nickname}</span> : t('views.home.title')}
+            {nickname ? <GreetingNick nickname={nickname} gradient={greetGradient} /> : t('views.home.title')}
           </h1>
         </div>
         {tracks.length > 0 && (
@@ -425,7 +432,7 @@ export default function HomeView({
                 }
               }}
             >
-              {heroTrack.cover ? <SafeImage src={heroTrack.cover} alt="" /> : <MusicIcon />}
+              {heroTrack.cover ? <SafeImage src={heroTrack.cover} alt="" /> : <CoverPlaceholder track={heroTrack} />}
             </div>
             <div className="home-hero-info" key={`i${heroTrack.id}`}>
               <div className="home-hero-label">
@@ -487,7 +494,7 @@ export default function HomeView({
                   onContextMenu={(e) => openTrackMenu(e, track.id)}
                 >
                   <span className="home-list-cover">
-                    {track.cover ? <SafeImage src={track.cover} alt="" loading="lazy" decoding="async" /> : <MusicIcon />}
+                    {track.cover ? <SafeImage src={track.cover} alt="" loading="lazy" decoding="async" /> : <CoverPlaceholder track={track} />}
                     <span className="home-list-play"><PlayIcon /></span>
                   </span>
                   <span className="home-list-text">

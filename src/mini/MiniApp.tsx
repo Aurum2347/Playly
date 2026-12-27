@@ -19,6 +19,8 @@ import './MiniPlayer.css'
 import IconState from '../components/IconState'
 import { useMiniPresence } from './useMiniPresence'
 import { wheelStepper } from '../lib/wheelSteps'
+import CoverPlaceholder from '../components/CoverPlaceholder'
+import { trackTint } from '../lib/coverLooks'
 
 /* Размер окна мини-плеера между запусками */
 const SIZE_KEY = 'playly-mini-size'
@@ -201,7 +203,7 @@ function MiniPlayer() {
   const animUrl = useCover(track?.animCoverFile ?? null)
   const stillUrl = useCover(track?.coverFile ?? null)
   const cover = animUrl ?? stillUrl
-  const tint = useCoverColor(stillUrl) ?? '120, 120, 140'
+  const tint = useCoverColor(stillUrl) ?? (track && !stillUrl ? trackTint(track) : '120, 120, 140')
 
   const position = state ? scrub ?? livePosition(state, now) : 0
   const duration = state?.duration ?? 0
@@ -372,7 +374,7 @@ function MiniPlayer() {
 
       <div className="mini-body">
         <div className="mini-cover">
-          {cover ? <SafeImage key={cover} src={cover} alt="" draggable={false} /> : Icon.music}
+          {cover ? <SafeImage key={cover} src={cover} alt="" draggable={false} /> : track ? <CoverPlaceholder track={track} /> : Icon.music}
           {volumeFlash && (
             <div className="mini-volume-flash">
               {Icon.volume}

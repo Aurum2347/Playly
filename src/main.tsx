@@ -6,6 +6,7 @@ import './index.css'
 import './i18n/fonts/emoji.css'
 import { installTooltips } from './lib/tooltips'
 import { installIconMotion } from './lib/iconMotion'
+import { installLogging } from './lib/logs'
 
 /* Одна сборка на четыре окна: главное, мини-плеер у трея («mini»), меню трея («traymenu») и уведомление («notice») */
 const label = (() => {
@@ -15,6 +16,9 @@ const label = (() => {
     return 'main'
   }
 })()
+
+/* Журнал ошибок — во всех окнах, записи других окон помечаются их именем */
+installLogging(label)
 const isMini = label === 'mini'
 const isTrayMenu = label === 'traymenu'
 const isNotice = label === 'notice'

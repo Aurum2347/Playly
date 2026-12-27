@@ -1,0 +1,90 @@
+/* Редактор текста песни внутри окна трека: верхняя строка, вкладки «Текст» и «Разметка».
+   Колонка на всю высоту: главное место — у списка строк. Логические свойства — для RTL */
+.lyrics-editor { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; min-width: 0; outline: none; }
+/* Панель инструментов: назад · заголовок · вкладки · сохранить, отделена от содержимого линией */
+.lyrics-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex-shrink: 0; min-width: 0; padding-bottom: 12px; border-bottom: 1px solid var(--border-soft); }
+.lyrics-back { display: inline-flex; align-items: center; gap: 4px; padding-inline: 8px 12px; }
+.lyrics-back svg { width: 16px; height: 16px; flex-shrink: 0; }
+[dir="rtl"] .lyrics-back svg { transform: scaleX(-1); }
+.lyrics-top-title { display: flex; flex-direction: column; flex: 1 1 120px; min-width: 0; line-height: 1.25; }
+.lyrics-top-title span { font-size: 14px; font-weight: 650; color: var(--text); }
+.lyrics-top-title small { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lyrics-stages, .lyrics-save { flex-shrink: 0; }
+.lyrics-save { min-width: 96px; justify-content: center; }
+/* В окне трека имя трека уже в шапке — не повторяем */
+.tew-pane-sub .lyrics-top-title small { display: none; }
+
+.lyrics-stage { display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; min-height: 0; min-width: 0; }
+.lyrics-stage .btn, .lyrics-confirm .btn { white-space: normal; text-align: center; }
+.lyrics-editor-hint { margin: 0; flex-shrink: 0; }
+.lyrics-text-field { display: block; flex: 1 1 auto; width: 100%; min-height: 160px; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--element); color: var(--text); font: 13px/1.55 var(--font-mono, ui-monospace, monospace); tab-size: 2; resize: none; outline: none; }
+.lyrics-text-field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--selection); }
+.lyrics-text-field::placeholder { color: var(--text-faint); }
+.lyrics-editor-status { flex-shrink: 0; font-size: 12px; color: var(--text-muted); }
+.lyrics-empty-note { padding: 28px 16px; text-align: center; color: var(--text-muted); font-size: 13px; border: 1px dashed var(--border); border-radius: 12px; }
+
+/* Подсказка «включите трек» */
+.lyrics-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; padding-block: 10px; padding-inline: 16px 12px; border-radius: 12px; background: var(--selection); color: var(--text); font-size: 13px; }
+.lyrics-notice span { min-width: 0; overflow-wrap: anywhere; }
+.lyrics-notice .btn svg { width: 14px; height: 14px; }
+
+/* Полоса трека */
+.lyrics-transport { display: flex; align-items: center; gap: 12px; flex-shrink: 0; min-width: 0; padding-inline: 4px; }
+.lyrics-tplay { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex-shrink: 0; border: none; border-radius: 50%; background: var(--accent); color: var(--accent-text, #fff); cursor: pointer; }
+.lyrics-tplay svg { width: 16px; height: 16px; }
+.lyrics-tplay:disabled { opacity: .4; cursor: default; }
+.lyrics-tplay:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, var(--accent-text)); }
+.lyrics-ttime { flex-shrink: 0; min-width: 42px; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; text-align: center; }
+.lyrics-tbar { position: relative; flex: 1 1 auto; min-width: 60px; height: 18px; cursor: pointer; touch-action: none; }
+.lyrics-tbar::before { content: ""; position: absolute; inset-inline: 0; top: 7px; height: 4px; border-radius: 2px; background: var(--border); }
+.lyrics-tbar-fill { position: absolute; inset-inline-start: 0; top: 7px; height: 4px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+.lyrics-tbar-fill::after { content: ""; position: absolute; inset-inline-end: -6px; top: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
+.lyrics-tbar.off { opacity: .4; cursor: default; }
+.lyrics-tplay:focus-visible, .lyrics-row button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Список строк — главная часть разметки */
+.lyrics-sync-list { flex: 1 1 auto; min-height: 120px; list-style: none; margin: 0; padding: 6px; overflow-y: auto; overflow-x: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--element); scrollbar-gutter: stable; }
+/* Строка: время фиксированной ширины · текст · очистка. Время — по первой строке текста */
+.lyrics-row { position: relative; display: grid; grid-template-columns: 80px minmax(0, 1fr) 28px; align-items: start; gap: 8px; padding: 2px 4px; border-radius: 9px; cursor: pointer; }
+.lyrics-row:hover { background: var(--hover); }
+.lyrics-row.current { background: var(--selection); box-shadow: inset 3px 0 0 var(--accent); }
+[dir="rtl"] .lyrics-row.current { box-shadow: inset -3px 0 0 var(--accent); }
+.lyrics-row button { border: none; background: transparent; font: inherit; color: inherit; cursor: pointer; }
+.lyrics-row .lyrics-row-time { position: relative; width: 100%; height: 28px; margin-top: 2px; padding: 0 12px; white-space: nowrap; border-radius: 7px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--accent); }
+.lyrics-row-time:hover { background: var(--hover); }
+.lyrics-row.unmarked .lyrics-row-time { color: var(--text-faint); font-weight: 500; }
+.lyrics-row-text { min-width: 0; padding: 6px 4px; text-align: start; font-size: 14px; line-height: 1.45; color: var(--text-secondary); overflow-wrap: anywhere; }
+.lyrics-row.unmarked .lyrics-row-text { color: var(--text-muted); }
+/* Текущая строка — цветом и фоном, без смены начертания: переносы не прыгают */
+.lyrics-row.current .lyrics-row-text { color: var(--text); }
+/* Точка «звучит» — поверх поля времени, цифры не сдвигаются */
+.lyrics-row.playing .lyrics-row-time::before { content: ""; position: absolute; inset-inline-start: 3px; top: 11px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.lyrics-row-gap { color: var(--text-faint); font-style: italic; }
+.lyrics-row-clear { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-top: 2px; border-radius: 7px; color: var(--text-faint); opacity: 0; }
+.lyrics-row-clear svg { width: 13px; height: 13px; }
+.lyrics-row:hover .lyrics-row-clear, .lyrics-row-clear:focus-visible { opacity: 1; }
+.lyrics-row-clear:hover { background: var(--hover); color: var(--text); }
+
+/* Нижняя строка: подсказка клавиш, счётчик, отмена, метка */
+.lyrics-mark-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; flex-shrink: 0; min-width: 0; padding-top: 2px; }
+/* Подсказка клавиш переносится, а не обрезается: на узком окне она нужнее всего */
+.lyrics-keys { flex: 1 1 240px; min-width: 0; font-size: 11.5px; line-height: 1.4; color: var(--text-faint); overflow-wrap: anywhere; }
+.lyrics-progress { flex-shrink: 0; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.lyrics-progress.done { color: var(--accent); font-weight: 600; }
+.lyrics-undo svg, .lyrics-mark svg { width: 15px; height: 15px; flex-shrink: 0; }
+.lyrics-mark { min-height: 40px; padding-inline: 20px; font-weight: 650; justify-content: center; }
+
+/* «Изменения не сохранены» */
+.lyrics-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-shrink: 0; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--element); }
+.lyrics-confirm span { margin-inline-end: auto; min-width: 0; font-weight: 600; color: var(--text); }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.power-save) .lyrics-stage { animation: lyricsStageIn var(--ic-dur, 220ms) var(--ic-ease, ease) both; }
+  html:not(.power-save) .lyrics-row { transition: background-color var(--ic-fast, 140ms) var(--ic-ease, ease); }
+  html:not(.power-save) .lyrics-row-time.flash { animation: lyricsFlash var(--ic-slow, 420ms) var(--ic-spring, ease-out); }
+  html:not(.power-save) .lyrics-mark:active:not(:disabled) { transform: scale(.97); }
+  html:not(.power-save) .lyrics-row-clear { transition: opacity var(--ic-fast, 140ms) ease, background-color var(--ic-fast, 140ms) ease; }
+  html:not(.power-save) .lyrics-confirm { animation: lyricsStageIn var(--ic-dur, 220ms) var(--ic-ease, ease) both; }
+}
+@keyframes lyricsStageIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes lyricsFlash { 0% { background: var(--accent); color: var(--accent-text, #fff); transform: scale(1.12); } 100% { background: transparent; transform: none; } }

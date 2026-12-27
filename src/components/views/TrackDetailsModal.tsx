@@ -7,6 +7,8 @@ import CoverMenu from '../CoverMenu'
 import type { CoverMenuTarget } from '../CoverMenu'
 import { useCoverColor } from '../../lib/coverColor'
 import styles from './TrackDetailsModal.module.css'
+import CoverPlaceholder from '../CoverPlaceholder'
+import { trackTint } from '../../lib/coverLooks'
 
 interface TrackDetailsModalProps {
   track: Track | null
@@ -122,7 +124,9 @@ export default function TrackDetailsModal({
 
   const isOpen = track !== null
   const isClosing = !isOpen && displayTrack !== null
-  const tint = useCoverColor(displayTrack?.cover)
+  const coverTint = useCoverColor(displayTrack?.cover)
+  /* Без обложки — подсветка под цвет заглушки */
+  const tint = coverTint ?? (displayTrack && !displayTrack.cover ? trackTint(displayTrack) : null)
 
   useEffect(() => {
     if (!isClosing) return
@@ -211,7 +215,7 @@ export default function TrackDetailsModal({
           </button>
 
           <div className={styles.cover} onContextMenu={handleCoverContextMenu}>
-            {displayTrack.cover ? <SafeImage src={displayTrack.cover} alt="" /> : icons.music}
+            {displayTrack.cover ? <SafeImage src={displayTrack.cover} alt="" /> : <CoverPlaceholder track={displayTrack} />}
           </div>
 
           <div className={styles.headInfo}>

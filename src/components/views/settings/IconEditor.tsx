@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import CardHead from './CardHead'
 import Logo from '../../Logo'
 import { readSettingsRaw, removeSettingsKeys, writeSettingsRaw } from './helpers'
 import { notify, reportError } from '../../../lib/feedback'
@@ -142,10 +143,11 @@ export default function IconEditor() {
 
   return (
     <div className="settings-section">
-      <div className="section-title">
-        {t('iconEditor.title')}
-        {dirty && <span className="icon-unsaved">{t('iconEditor.unsaved')}</span>}
-      </div>
+      <CardHead
+        title={t('iconEditor.title')}
+        desc={t('settings.appearance.iconSectionDesc')}
+        extra={dirty && <span className="icon-unsaved">{t('iconEditor.unsaved')}</span>}
+      />
 
       <div className="icon-editor">
         <IconPicture icon={draft} className="icon-preview" />

@@ -14,6 +14,7 @@ import { lookVisible, type ProfileLook } from '../../lib/profile'
 import { LookLayers } from '../ProfileLook'
 import ProfileCardBody from '../ProfileCardBody'
 import './Sidebar.css'
+import CoverPlaceholder from '../CoverPlaceholder'
 
 type AvatarShape = 'circle' | 'square'
 
@@ -567,7 +568,7 @@ export default function Sidebar({
                   title={pl.name}
                 >
                   <div className="playlist-cover">
-                    {pl.cover ? <SafeImage src={pl.cover} alt="" draggable={false} /> : <MusicIcon />}
+                    {pl.cover ? <SafeImage src={pl.cover} alt="" draggable={false} /> : <CoverPlaceholder playlist={pl} />}
                   </div>
 
                   <div className="playlist-info">
@@ -662,7 +663,7 @@ export default function Sidebar({
               <div className="sb-modal-body">
                 <div className="sb-edit-cover-row">
                   <div className="sb-edit-cover">
-                    {createCover ? <SafeImage src={createCover.coverUrl} alt="" /> : <MusicIcon />}
+                    {createCover ? <SafeImage src={createCover.coverUrl} alt="" /> : <CoverPlaceholder playlist={{ name: createName }} />}
                   </div>
 
                   <button
@@ -739,7 +740,7 @@ export default function Sidebar({
               <div className="sb-modal-body">
                 <div className="sb-edit-cover-row">
                   <div className="sb-edit-cover">
-                    {editPlaylist?.cover ? <SafeImage src={editPlaylist.cover} alt="" /> : <MusicIcon />}
+                    {editPlaylist?.cover ? <SafeImage src={editPlaylist.cover} alt="" /> : <CoverPlaceholder playlist={editState ?? editPlaylist} />}
                   </div>
 
                   <button

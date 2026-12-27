@@ -1,4 +1,5 @@
 import SafeImage from '../../SafeImage'
+import CoverPlaceholder from '../../CoverPlaceholder'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import type { Track } from '../../../App'
@@ -6,6 +7,7 @@ import { useI18n } from '../../../i18n'
 import WindEditor from './WindEditor'
 import Twemoji from '../../Twemoji'
 import CustomParticleEditor from './CustomParticleEditor'
+import CardHead from './CardHead'
 import { sliderPercent } from './helpers'
 import { loadParticleSprite } from '../../../lib/particleSprites'
 import {
@@ -167,7 +169,7 @@ export default function ParticleSettingsSection({ value, onChange, tracks }: Par
 
   return (
     <div className="settings-section">
-      <div className="section-title">{t('particles.section')}</div>
+      <CardHead title={t('particles.section')} desc={t('themes.particlesDesc')} />
 
       <div className="particle-kinds" role="radiogroup" aria-label={t('particles.section')}>
         {kinds.map((k) => {
@@ -375,7 +377,7 @@ function RuleEditor({ rule, kinds, kindName, custom, tracks, onClose, onSave }: 
                 <span className="rpc-chip-check" aria-hidden="true">
                   <svg data-ic="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                 </span>
-                <span className="rule-track-cover">{tr.cover ? <SafeImage src={tr.cover} alt="" loading="lazy" /> : null}</span>
+                <span className="rule-track-cover">{tr.cover ? <SafeImage src={tr.cover} alt="" loading="lazy" /> : <CoverPlaceholder track={tr} />}</span>
                 <span className="rule-track-text">
                   <span className="rule-track-title">{tr.title}</span>
                   <span className="rule-track-artist">{tr.artist}</span>

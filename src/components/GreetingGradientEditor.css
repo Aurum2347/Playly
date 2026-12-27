@@ -1,0 +1,99 @@
+/* ===== Окно «Градиент приветствия» ===== */
+.greet-editor { max-width: 560px; }
+
+/* Предпросмотр на фоне приложения — как на главной */
+.greet-editor-stage {
+  padding: 22px 24px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.greet-editor-warn {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, #f5a524 14%, transparent);
+  border: 1px solid color-mix(in srgb, #f5a524 40%, transparent);
+}
+
+.greet-editor-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.greet-preset {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding-block: 0;
+  padding-inline: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.greet-preset:hover { color: var(--text); }
+.greet-preset.active { border-color: var(--accent, #7a7aff); color: var(--text); }
+.greet-preset-swatch { width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0; }
+
+.greet-stop { position: relative; display: inline-flex; }
+
+.greet-stop-remove {
+  position: absolute;
+  top: -6px;
+  inset-inline-end: -6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+.greet-stop-remove:hover { color: var(--text); }
+
+.greet-stop-add {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 18px;
+  cursor: pointer;
+}
+.greet-stop-add:hover { color: var(--text); border-color: var(--text-muted); }
+
+.greet-editor-shimmer { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
+.greet-editor-shimmer-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.greet-editor-shimmer-name { font-size: 13px; font-weight: 600; color: var(--text); }
+.greet-editor-shimmer-desc { font-size: 12px; color: var(--text-muted); }
+
+.greet-editor-reset { margin-inline-end: auto; }
+
+/* Миниатюра в «Настройки → Профиль» */
+.greet-thumb {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding-inline: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  max-width: 180px;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: pointer;
+}

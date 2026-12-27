@@ -39,64 +39,10 @@
   flex: 1 1 auto;
   min-width: 0;
 }
-/* Без выделения панели нет совсем; с выделением - одна строка, как в LikedView.css */
-.playlist-view .selection-actions {
-  display: none;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-inline-start: auto;
-}
-.playlist-view .selection-actions.visible {
-  display: flex;
-  animation: plSelectionIn 0.2s ease both;
-}
-@keyframes plSelectionIn {
-  from { opacity: 0; transform: translateX(calc(12px * var(--dir, 1))); }
-  to { opacity: 1; transform: none; }
-}
-.playlist-view .selection-actions .btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--panel);
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 500;
-  font-family: inherit;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  white-space: nowrap;
-}
-.playlist-view .selection-actions .btn:hover {
-  background: var(--hover);
-  border-color: var(--dashed);
-  color: var(--text);
-}
-.playlist-view .selection-actions .btn:active {
-  transform: scale(0.97);
-}
-.playlist-view .selection-actions .btn svg {
-  width: 15px;
-  height: 15px;
-  flex-shrink: 0;
-}
-.playlist-view .selection-actions .btn-danger {
-  color: var(--danger);
-  border-color: var(--danger-border);
-}
-.playlist-view .selection-actions .btn-danger:hover {
-  background: var(--danger-hover);
-  border-color: var(--danger-border);
-  color: var(--danger);
-}
-/* Узкая панель: одни значки (как в LikedView.css), здесь - чтобы перебить отступы выше */
-@container selbar (max-width: 560px) {
-  .playlist-view .selection-actions .btn { width: var(--btn-h, 36px); padding: 0; justify-content: center; }
-}
+/* С выделением колонка «сортировка + добавить» - одна сортировка рядом с панелью */
+.playlist-view .selbar-host > .hero-tools { flex: 0 0 auto; }
+/* С выделением - не уже панели: в узком окне блок уходит строкой ниже кнопки «Слушать» */
+.playlist-view .hero-right.selbar-host { min-width: min(100%, 290px); }
 
 
 .playlist-list {

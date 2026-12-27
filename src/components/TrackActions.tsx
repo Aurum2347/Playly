@@ -3,9 +3,12 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Track, Playlist } from '../App'
 import { useI18n } from '../i18n'
-import TrackEditModal, { type TrackUpdates } from './views/TrackEditModal'
+import TrackEditModal, { type TrackEditSection, type TrackUpdates } from './views/TrackEditModal'
 import TrackDetailsModal from './views/TrackDetailsModal'
 import { cx, inlineButton, inlineInput, inlineRow, type ContextMenuApi } from './views/shared'
+import { askConfirm } from '../lib/confirm'
+import CoverPlaceholder from './CoverPlaceholder'
+import TrackEditMenuItems from './TrackEditMenuItems'
 
 export interface TrackActionHandlers {
   onToggleLike?: (trackId: number, liked: boolean) => void
@@ -25,11 +28,6 @@ interface TrackActionsProps extends TrackActionHandlers {
   playlists: Playlist[]
 }
 
-const MusicIcon = () => (
-  <svg data-ic="note" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-    <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
-  </svg>
-)
 
 const HEART = 'M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z'
 
@@ -44,6 +42,8 @@ export default function TrackActions({
 }: TrackActionsProps) {
   const { t } = useI18n()
   const [editingId, setEditingId] = useState<number | null>(null)
+  const [editSection, setEditSection] = useState<TrackEditSection>('track')
+  const openEdit = (section: TrackEditSection) => run((id) => { setEditSection(section); setEditingId(id) })
   const [detailsId, setDetailsId] = useState<number | null>(null)
   const [playlistTarget, setPlaylistTarget] = useState<number | null>(null)
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<number | null>(null)
@@ -107,10 +107,13 @@ export default function TrackActions({
           style={{ left: menu.pos.x, top: menu.pos.y }}
         >
           {onEditTrack && (
-            <button className="context-item" onClick={() => run(setEditingId)}>
-              <svg data-ic="edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
-              {t('common.edit')}
-            </button>
+            <>
+              <button className="context-item" onClick={() => openEdit('track')}>
+                <svg data-ic="edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
+                {t('common.edit')}
+              </button>
+              <TrackEditMenuItems itemClass="context-item" onPick={openEdit} />
+            </>
           )}
           {onAddToPlaylist && (
             <button className="context-item" onClick={() => run(openPlaylistModal)}>
@@ -141,7 +144,7 @@ export default function TrackActions({
               <div className="dropdown-divider" />
               <button
                 className="context-item danger"
-                onClick={() => run((id) => { if (window.confirm(t('views.tracks.confirmDeleteOne'))) onDeleteTracks([id]) })}
+                onClick={() => run((id) => { void askConfirm(t('views.tracks.confirmDeleteOne')).then((ok) => { if (ok) onDeleteTracks([id]) }) })}
               >
                 <svg data-ic="trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" /></svg>
                 {t('common.delete')}
@@ -167,7 +170,7 @@ export default function TrackActions({
                     className={`playlist-item ${selectedPlaylistId === pl.id ? 'selected' : ''}`}
                     onClick={() => setSelectedPlaylistId(pl.id)}
                   >
-                    <div className="playlist-cover">{pl.cover ? <SafeImage src={pl.cover} alt="" /> : <MusicIcon />}</div>
+                    <div className="playlist-cover">{pl.cover ? <SafeImage src={pl.cover} alt="" /> : <CoverPlaceholder playlist={pl} />}</div>
                     <div className="playlist-info">
                       <div className="playlist-name">{pl.name}</div>
                       <div className="playlist-count">{t('views.tracks.totalTracks', { n: pl.trackIds.length })}</div>
@@ -211,6 +214,7 @@ export default function TrackActions({
 
       <TrackEditModal
         track={editingTrack}
+        initialSection={editSection}
         onClose={() => setEditingId(null)}
         onSave={(id, updates) => { if (Object.keys(updates).length) onEditTrack?.(id, updates) }}
         tracks={tracks}

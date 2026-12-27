@@ -143,13 +143,29 @@ pub fn capture_hide_supported() -> bool {
  */
 
 pub const NOTICE_LABEL: &str = "notice";
-const NOTICE_WIDTH: f64 = 340.0;
-const NOTICE_HEIGHT: f64 = 128.0;
-const NOTICE_MARGIN: f64 = 12.0;
+/*
+ * Окно больше карточки: вокруг неё прозрачные поля (padding в Notice.css), в которые целиком
+ * помещаются тень и анимация появления. Окно прижато к краю рабочей области, поэтому карточка
+ * стоит в 20 px от края экрана — поле и есть отступ. Ширина карточки = NOTICE_WIDTH − поля.
+ * Высоту окна задаёт само уведомление по высоте карточки (fit_tray_notice): длинный перевод
+ * переносится на лишние строки и раньше обрезался сверху.
+ */
+const NOTICE_WIDTH: f64 = 364.0;
+/* Пока уведомление не измерило себя: с запасом под самый длинный перевод */
+const NOTICE_DEFAULT_HEIGHT: f64 = 196.0;
+const NOTICE_MIN_HEIGHT: f64 = 96.0;
+const NOTICE_MAX_HEIGHT: f64 = 420.0;
 
 #[derive(Default)]
 pub struct NoticeState {
     text: Mutex<Option<(String, String)>>,
+    /* Последняя высота окна от fit_tray_notice (логические px), 0 — ещё не измерено */
+    height: Mutex<f64>,
+}
+
+fn notice_height(app: &tauri::AppHandle) -> f64 {
+    let h = *app.state::<NoticeState>().height.lock().unwrap();
+    if h > 0.0 { h } else { NOTICE_DEFAULT_HEIGHT }
 }
 
 fn notice_window(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
@@ -158,7 +174,7 @@ fn notice_window(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
     }
     let w = tauri::WebviewWindowBuilder::new(app, NOTICE_LABEL, tauri::WebviewUrl::App("index.html".into()))
         .title("Playly")
-        .inner_size(NOTICE_WIDTH, NOTICE_HEIGHT)
+        .inner_size(NOTICE_WIDTH, notice_height(app))
         .resizable(false)
         .maximizable(false)
         .minimizable(false)
@@ -189,13 +205,12 @@ fn place_notice(app: &tauri::AppHandle, w: &tauri::WebviewWindow) {
     let area = monitor.work_area();
     let (ax, ay) = (area.position.x as f64, area.position.y as f64);
     let (aw, ah) = (area.size.width as f64, area.size.height as f64);
-    let (ww, wh) = (NOTICE_WIDTH * scale, NOTICE_HEIGHT * scale);
-    let m = NOTICE_MARGIN * scale;
-    let _ = w.set_size(tauri::LogicalSize::new(NOTICE_WIDTH, NOTICE_HEIGHT));
-    let _ = w.set_position(tauri::PhysicalPosition::new(
-        (ax + aw - ww - m).round() as i32,
-        (ay + ah - wh - m).round() as i32,
-    ));
+    /* Физические пиксели монитора, а не LogicalSize: окно и позиция считаются в одном масштабе,
+       и при 125/150 % правый и нижний край окна точно совпадают с краем рабочей области */
+    let ww = (NOTICE_WIDTH * scale).round();
+    let wh = (notice_height(app) * scale).round();
+    let _ = w.set_size(tauri::PhysicalSize::new(ww as u32, wh as u32));
+    let _ = w.set_position(tauri::PhysicalPosition::new((ax + aw - ww) as i32, (ay + ah - wh) as i32));
 }
 
 fn show_notice_window(app: &tauri::AppHandle, w: &tauri::WebviewWindow) {
@@ -227,6 +242,25 @@ pub fn show_tray_notice(app: tauri::AppHandle, state: tauri::State<'_, NoticeSta
 #[tauri::command]
 pub fn take_tray_notice(state: tauri::State<'_, NoticeState>) -> Option<(String, String)> {
     state.text.lock().unwrap().clone()
+}
+
+/// Уведомление сообщает высоту окна под свою карточку (вместе с полями под тень)
+#[tauri::command]
+pub fn fit_tray_notice(app: tauri::AppHandle, state: tauri::State<'_, NoticeState>, height: f64) {
+    if !height.is_finite() {
+        return;
+    }
+    let h = height.ceil().clamp(NOTICE_MIN_HEIGHT, NOTICE_MAX_HEIGHT);
+    {
+        let mut cur = state.height.lock().unwrap();
+        if (*cur - h).abs() < 0.5 {
+            return;
+        }
+        *cur = h;
+    }
+    if let Some(w) = app.get_webview_window(NOTICE_LABEL) {
+        place_notice(&app, &w);
+    }
 }
 
 #[tauri::command]

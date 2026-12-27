@@ -19,6 +19,7 @@ import { ProfileBanner } from './ProfileLook'
 import SessionClock from './SessionClock'
 import DefaultAvatar from './DefaultAvatar'
 import './ProfileModal.css'
+import CoverPlaceholder from './CoverPlaceholder'
 
 const TOP_LIMIT = 5
 
@@ -272,7 +273,7 @@ function ProfileModalContent({
                         <button className="pm-track" onClick={() => onPlayTrack(tr, topTracks)} title={tr.title}>
                           <span className={`pm-rank ${i === 0 ? 'first' : ''}`}>{i === 0 ? <Icon.crown /> : i + 1}</span>
                           <span className="pm-cover">
-                            {tr.cover ? <SafeImage src={tr.cover} alt="" draggable={false} /> : <MusicIcon />}
+                            {tr.cover ? <SafeImage src={tr.cover} alt="" draggable={false} /> : <CoverPlaceholder track={tr} />}
                             <span className="pm-cover-play">
                               <svg data-ic="play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
                             </span>

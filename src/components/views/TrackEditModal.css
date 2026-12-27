@@ -1,67 +1,167 @@
-.tem-overlay {
+/*
+ * «Изменить трек» — рабочая область во всё окно под шапкой (классы tew-*).
+ * Поля, кнопки, плитки и ползунки общие с прежним окном — классы tem-* ниже.
+ * Раскладка: узко — одна колонка, средне — две, широко — три (по ширине панели, container queries).
+ */
+.tew-overlay.player-dialog-overlay {
   position: fixed;
   /* Шапка окна с кнопками управления остаётся доступной */
   inset: var(--titlebar-h, 0px) 0 0;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  z-index: 9500;
   display: flex;
+  /* По центру: в разделе трека панель по высоте содержимого — без пустой полосы снизу */
   align-items: center;
   justify-content: center;
-  z-index: 9500;
-  animation: temOverlayIn 0.2s ease;
+  padding: 16px;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
-@keyframes temOverlayIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-.tem-modal {
+.tew-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  /* Шире не растягиваем: на больших мониторах колонки не разъезжаются */
+  max-width: 1240px;
+  height: auto;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 16px;
-  padding: 24px;
-  width: 90%;
-  max-width: 460px;
-  max-height: calc(100vh - var(--titlebar-h, 0px) - 48px);
-  overflow-y: auto;
-  box-shadow: 0 20px 60px var(--shadow);
-  animation: temModalIn 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  container-type: inline-size;
+  container-name: tew;
 }
 
-@keyframes temModalIn {
-  from { opacity: 0; transform: scale(0.95) translateY(10px); }
-  to   { opacity: 1; transform: scale(1) translateY(0); }
-}
+/* Разделы (текст, эффекты) — во всю высоту: главное место у списка строк */
+.tew-panel[data-section='lyrics'],
+.tew-panel[data-section='effects'] { height: 100%; }
 
-.tem-modal::-webkit-scrollbar { width: 5px; }
-.tem-modal::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 3px;
-}
-
-.tem-head {
+/* ---------- шапка: закрыть, крошки, название, Отмена / Сохранить ---------- */
+.tew-head {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 20px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-soft);
+  flex-shrink: 0;
+  min-width: 0;
 }
 
-.tem-title {
-  font-size: 18px;
+.tew-close { width: 34px; height: 34px; }
+.tew-close svg { width: 18px; height: 18px; }
+
+.tew-head-text {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tew-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-faint);
+}
+
+.tew-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 60%;
+  padding: 2px 6px;
+  margin-inline-start: -6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--ic-fast, 160ms) ease;
+}
+.tew-crumb:hover { background: var(--hover); }
+.tew-crumb svg { width: 13px; height: 13px; flex-shrink: 0; }
+.tew-crumb-sep { flex-shrink: 0; opacity: 0.7; }
+.tew-crumb-current { min-width: 0; }
+
+.tew-ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tew-head-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  font-size: 17px;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  line-height: 1.3;
   color: var(--text);
 }
-
-.tem-subtitle {
+.tew-head-name,
+.tew-head-artist {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tew-head-name { flex: 0 1 auto; }
+.tew-head-artist {
+  flex: 0 10 auto;
   font-size: 13px;
+  font-weight: 500;
   color: var(--text-faint);
-  margin-top: 6px;
 }
 
+.tew-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+.tew-head-actions .tem-btn { padding: 8px 16px; }
+
+/* Подтверждение «не сохранено» прямо в шапке, без второго окна */
+.tew-confirm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  flex: 1 1 320px;
+  min-width: 0;
+  justify-content: flex-end;
+}
+.tew-confirm-text {
+  flex: 1 1 160px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- общие элементы (tem-*) ---------- */
 .tem-close {
   width: 28px;
   height: 28px;
@@ -73,23 +173,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease;
   flex-shrink: 0;
 }
-
-.tem-close:hover {
-  background: var(--hover);
-  color: var(--text-secondary);
-}
-
+.tem-close:hover { background: var(--hover); color: var(--text-secondary); }
 .tem-close svg { width: 16px; height: 16px; }
-
-.tem-cover-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 20px;
-}
 
 .tem-cover {
   width: 96px;
@@ -103,14 +191,7 @@
   justify-content: center;
   overflow: hidden;
   box-shadow: 0 4px 12px var(--shadow);
-  animation: temCoverPop 0.25s cubic-bezier(0.34, 1.4, 0.64, 1);
 }
-
-@keyframes temCoverPop {
-  from { transform: scale(0.94); opacity: 0.4; }
-  to   { transform: scale(1); opacity: 1; }
-}
-
 .tem-cover svg { width: 36px; height: 36px; color: var(--text-faint); }
 .tem-cover img { width: 100%; height: 100%; object-fit: cover; }
 
@@ -261,21 +342,6 @@
   color: var(--text);
 }
 
-/* Кнопки прилипают к низу окна: в невысоком окне их не нужно искать прокруткой */
-.tem-actions {
-  position: sticky;
-  bottom: -24px;
-  z-index: 3;
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin: 0 -24px -24px;
-  padding: 14px 24px 24px;
-  background: linear-gradient(to bottom, transparent, var(--panel) 14px);
-}
-
-.tem-modal::-webkit-scrollbar-track { margin: 16px 0; }
-
 .tem-btn {
   display: inline-flex;
   align-items: center;
@@ -360,33 +426,6 @@
 .tem-switch .toggle { flex-shrink: 0; }
 
 /* ===== «Дополнительно»: текст песни и эквалайзер трека ===== */
-.tem-section-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 22px 0 10px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  color: var(--text-faint);
-}
-
-.tem-section-title::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--border-soft);
-}
-
-.tem-extra {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  /* Отступ от закреплённых снизу кнопок «Отмена / Сохранить» */
-  margin-bottom: 18px;
-}
-
 .tem-tile {
   position: relative;
   display: flex;
@@ -507,9 +546,243 @@ button.tem-tile:focus-visible,
 
 .tem-tile-reset:hover { background: var(--hover-strong); color: var(--text); border-color: var(--border); }
 
-@media (max-width: 520px) {
-  .tem-extra { grid-template-columns: minmax(0, 1fr); }
-}
-
 /* Справа налево: стрелка плитки отражена (rtl.css) — и сдвигается влево */
 [dir="rtl"] .tem-tile:hover .tem-tile-arrow { transform: translateX(-2px) scaleX(-1); }
+
+/* ---------- тело: прокручивается только оно, шапка на месте ---------- */
+.tew-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tew-pane { flex: 1 1 auto; min-height: 0; min-width: 0; }
+.tew-pane[hidden] { display: none; }
+
+.tew-pane-track {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+}
+
+/* Разделы (текст, эффекты): свои поля, чтобы кнопки не липли к краям окна */
+.tew-pane-sub {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 16px 20px 20px;
+}
+.tew-pane-sub > * { flex: 1 1 auto; min-height: 0; min-width: 0; }
+.tew-pane-sub:focus { outline: none; }
+/* Эффекты: если раздел длиннее окна — прокрутка внутри панели */
+.tew-pane-effects { overflow-y: auto; overscroll-behavior: contain; }
+.tew-pane-effects > * { flex: 0 0 auto; width: 100%; max-width: 1040px; margin-inline: auto; }
+
+.tew-pane-track::-webkit-scrollbar { width: 8px; }
+.tew-pane-track::-webkit-scrollbar-thumb { background: var(--element-strong); border-radius: 4px; }
+.tew-pane-track::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- сетка карточек ---------- */
+.tew-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'cover' 'meta' 'extra' 'play';
+  align-items: start;
+  margin: 0 auto;
+}
+.tew-area-cover { grid-area: cover; }
+.tew-area-meta { grid-area: meta; }
+.tew-area-extra { grid-area: extra; }
+.tew-area-play { grid-area: play; }
+
+.tew-card {
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--element);
+  border: 1px solid var(--border-soft);
+}
+.tew-card-title {
+  margin: 0 0 14px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tew-card > .tem-hint:last-child,
+.tew-card > .tem-switch:last-child { margin-bottom: 0; }
+
+/* Обложка: узко — превью слева и кнопки справа */
+.tew-cover-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  margin-bottom: 12px;
+}
+.tew-cover-wrap .tem-cover-actions { flex: 1 1 auto; align-items: stretch; }
+.tew-cover-wrap .tem-btn { max-width: 100%; min-width: 0; justify-content: flex-start; }
+.tem-btn-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Поля: две колонки, когда хватает места */
+.tew-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 14px;
+}
+.tew-field { min-width: 0; }
+.tew-field .tem-label { overflow-wrap: anywhere; }
+
+/* Карточка текста песни: статус и явная кнопка «Открыть редактор» */
+.tew-lyrics-card { align-items: flex-start; }
+.tew-lyrics-card .tem-tile-arrow { align-self: center; }
+.tew-lyrics-status { white-space: normal; overflow-wrap: anywhere; }
+.tew-lyrics-card[data-lyrics='none'] .tew-lyrics-status { color: var(--text-faint); }
+.tew-lyrics-card[data-lyrics='synced'] .tew-lyrics-status { color: var(--accent); }
+.tew-lyrics-open {
+  display: inline-flex;
+  align-self: flex-start;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft, rgba(127, 127, 127, 0.14));
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  /* Узкая плитка: подпись переносится, а не обрезается */
+  overflow-wrap: anywhere;
+}
+.tew-lyrics-card:hover .tew-lyrics-open { background: var(--hover); }
+
+/* ---------- поля в две колонки, когда хватает места ---------- */
+@container tew (min-width: 560px) {
+  .tew-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tew-field-wide { grid-column: 1 / -1; }
+}
+@container tew (min-width: 640px) {
+  .tew-pane-track { padding: 18px 20px; }
+}
+
+/* ---------- средняя ширина: две колонки (уже 720 — обложка оставила бы дыру) ---------- */
+@container tew (min-width: 720px) {
+  .tew-grid {
+    grid-template-columns: minmax(200px, 250px) minmax(0, 1fr);
+    grid-template-areas: 'cover meta' 'cover extra' 'play play';
+  }
+  /* Обложка тянется до низа «Дополнительно» — без дыры в левой колонке;
+     подсказка прижата к низу, свободное место — между кнопками и ней */
+  .tew-area-cover { align-self: stretch; display: flex; flex-direction: column; }
+  .tew-area-cover > .tem-hint:last-child { margin-top: auto; }
+  .tew-cover-wrap { flex-direction: column; align-items: stretch; }
+  .tew-cover-wrap .tem-cover { width: 100%; height: auto; aspect-ratio: 1; max-width: 320px; }
+  .tew-cover-wrap .tem-cover svg { width: 48px; height: 48px; }
+}
+
+/* ---------- широкое окно: три колонки ---------- */
+/* С 1140 (окно ≈1175px): третья колонка не сжимает поля; у окна 1100 (панель ≈1066) — две колонки без дыр */
+@container tew (min-width: 1140px) {
+  .tew-pane-track { padding: 20px 24px; }
+  .tew-grid {
+    gap: 16px;
+    grid-template-columns: minmax(230px, 280px) minmax(0, 0.9fr) minmax(280px, 1.1fr);
+    /* «Дополнительно» под двумя колонками: плитки в ряд, низ колонок совпадает */
+    grid-template-areas: 'cover meta play' 'cover extra extra';
+  }
+  .tew-area-meta,
+  .tew-area-play { align-self: stretch; }
+}
+
+/* «Дополнительно»: плитки во всю ширину карточки, на фоне панели */
+.tew-area-extra { display: flex; flex-direction: column; gap: 10px; }
+.tew-area-extra > .tew-card-title { margin-bottom: 4px; }
+/* Плитки: в ряд, когда хватает ширины; слот эффектов не даёт своей коробки */
+.tew-area-extra { container-type: inline-size; container-name: tewx; }
+.tew-tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+.tew-effects-slot { display: contents; }
+/* Средняя ширина: по две; плитка эффектов (третья) — во всю строку, без пустой половины */
+@container tewx (min-width: 400px) {
+  .tew-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tew-effects-slot > * { grid-column: 1 / -1; }
+}
+/* Широко: все плитки в один ряд, сколько бы их ни было */
+@container tewx (min-width: 600px) {
+  .tew-tiles { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .tew-effects-slot > * { grid-column: auto; }
+}
+.tew-card .tem-tile { width: 100%; box-sizing: border-box; background: var(--panel); }
+.tew-card .tem-tile-title { overflow-wrap: anywhere; }
+.tew-area-play .tem-presets { margin-bottom: 18px; }
+.tew-area-play .tem-hint { margin-bottom: 16px; }
+.tew-area-cover > .tem-hint { overflow-wrap: anywhere; }
+
+/* ---------- окно приложения: отступы рабочей области ---------- */
+@media (max-width: 1000px) {
+  .tew-overlay.player-dialog-overlay { padding: 8px; }
+}
+@media (max-width: 640px) {
+  /* Узко: во всю ширину, без рамки — каждый пиксель на счету */
+  .tew-overlay.player-dialog-overlay { padding: 0; }
+  .tew-panel { border: none; border-radius: 0; max-width: none; }
+}
+
+@container tew (max-width: 639.98px) {
+  .tew-head { padding: 12px 16px; gap: 8px; }
+  .tew-head-text { flex-basis: 120px; }
+  .tew-head-title { font-size: 15px; flex-wrap: wrap; row-gap: 0; }
+  .tew-head-artist { flex-basis: 100%; }
+  .tew-pane-track { padding: 12px; }
+  .tew-pane-sub { padding: 12px 16px; }
+  .tew-card { padding: 14px; }
+}
+/* Совсем узко: «Отмена» дублирует крестик — оставляем только «Сохранить» */
+@container tew (max-width: 519.98px) {
+  .tew-cancel { display: none; }
+  .tew-cover-wrap .tem-cover { width: 84px; height: 84px; }
+}
+
+/* ---------- анимации (нет в экономии ресурсов и при reduced-motion) ---------- */
+.tew-panel { --tew-dir: 1; }
+[dir='rtl'] .tew-panel { --tew-dir: -1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* fill-mode backwards: после анимации transform не остаётся и fixed-потомки ведут себя как обычно */
+  html:not(.power-save) .tew-panel { animation: tewPanelIn var(--ic-dur, 280ms) var(--ic-ease, ease) backwards; }
+  html:not(.power-save) .tew-overlay.closing .tew-panel { animation: tewPanelOut var(--ic-fast, 160ms) ease forwards; }
+  html:not(.power-save) .tew-pane-track:not([hidden]) { animation: tewPaneIn var(--ic-dur, 280ms) var(--ic-ease, ease) backwards; }
+  html:not(.power-save) .tew-pane-sub:not([hidden]) { animation: tewLyricsIn var(--ic-dur, 280ms) var(--ic-ease, ease) backwards; }
+  html:not(.power-save) .tew-confirm { animation: tewPaneIn var(--ic-fast, 160ms) var(--ic-ease, ease) backwards; }
+  html:not(.power-save) .tem-cover { animation: temCoverPop 0.25s var(--ic-spring, ease) backwards; }
+  html:not(.power-save) .tew-lyrics-open { transition: background var(--ic-fast, 160ms) ease; }
+}
+
+@keyframes tewPanelIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+}
+@keyframes tewPanelOut {
+  to { opacity: 0; transform: translateY(8px) scale(0.985); }
+}
+@keyframes tewPaneIn {
+  from { opacity: 0; transform: translateX(calc(-16px * var(--tew-dir, 1))); }
+}
+@keyframes tewLyricsIn {
+  from { opacity: 0; transform: translateX(calc(24px * var(--tew-dir, 1))); }
+}
+@keyframes temCoverPop {
+  from { transform: scale(0.94); opacity: 0.4; }
+}

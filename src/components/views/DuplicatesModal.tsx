@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n'
 import PlayerDialog from '../PlayerDialog'
 import { findDuplicates, type DuplicateGroup } from '../../lib/libraryMatch'
 import './DuplicatesModal.css'
+import { askConfirm } from '../../lib/confirm'
 
 interface DuplicatesModalProps {
   open: boolean
@@ -98,16 +99,16 @@ export default function DuplicatesModal({ open, onClose, tracks, onDeleteTracks,
 
   const chosen = [...selected].filter((id) => byId.has(id))
 
-  const removeFromLibrary = () => {
+  const removeFromLibrary = async () => {
     if (chosen.length === 0 || !onDeleteTracks) return
-    if (!window.confirm(t('duplicates.confirmLibrary', { n: chosen.length }))) return
+    if (!(await askConfirm(t('duplicates.confirmLibrary', { n: chosen.length })))) return
     onDeleteTracks(chosen)
     setSelected(new Set())
   }
 
   const removeFiles = async () => {
     if (chosen.length === 0 || !onRemoveFiles) return
-    if (!window.confirm(t('duplicates.confirmDisk', { n: chosen.length }))) return
+    if (!(await askConfirm(t('duplicates.confirmDisk', { n: chosen.length })))) return
     setBusy(true)
     try {
       await onRemoveFiles(chosen)
@@ -166,7 +167,7 @@ export default function DuplicatesModal({ open, onClose, tracks, onDeleteTracks,
         <span className="dup-note">{t('duplicates.note')}</span>
         <button className="btn" disabled={busy} onClick={onClose}>{t('common.close')}</button>
         {onDeleteTracks && (
-          <button className="btn" disabled={busy || chosen.length === 0} onClick={removeFromLibrary}>
+          <button className="btn" disabled={busy || chosen.length === 0} onClick={() => void removeFromLibrary()}>
             {t('duplicates.removeLibrary', { n: chosen.length })}
           </button>
         )}
