@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { readFile, remove } from '@tauri-apps/plugin-fs'
 import { EQ_BANDS } from './equalizer'
+import { isLinux, isWindows } from './platform'
 
 /*
  * Аудиодвижок Playly: две «деки» (HTMLAudioElement → GainNode) поверх одного AudioContext.
@@ -13,6 +14,8 @@ import { EQ_BANDS } from './equalizer'
  * Кроссфейд — это та же смена трека, только с длинной кривой. Кривые считаются
  * на аудиопотоке (AudioParam), поэтому не зависят от таймеров и троттлинга окна,
  * а при паузе (ctx.suspend) замирают вместе со звуком и продолжаются после неё.
+ * На Linux контекст на паузе не усыпляется (см. SUSPEND_ON_PAUSE): там кривые перехода
+ * фиксируются на паузе и доигрываются после неё.
  */
 
 export type CrossfadeCurve = 'equal' | 'linear' | 'smooth'
@@ -71,6 +74,8 @@ interface Deck {
   expectPause: number
   expectPlay: number
   url: string | null
+  /* Расшифрованный ffmpeg WAV, который дека играет прямо с диска (Linux): удаляется, когда дека его отпустит */
+  tempFile: string | null
   trackId: number | null
   /* Растёт при каждой новой загрузке — устаревшие загрузки по нему отбрасываются */
   token: number
@@ -81,7 +86,25 @@ interface Transition {
   outIdx: number
   endAt: number
   timer: ReturnType<typeof setTimeout> | null
+  /** Переход замер на паузе (без ctx.suspend): сколько секунд ему осталось */
+  frozenLeft?: number
 }
+
+/*
+ * Усыплять ли AudioContext на паузе. В WebKitGTK (Linux) resume() после suspend() синхронно
+ * держит страницу: в Ubuntu 22.04 (WebKitGTK 2.50, GStreamer 1.20) интерфейс замирал до 25 с,
+ * а звук возвращался ещё позже. Поэтому на Linux контекст работает и на паузе: <audio> стоят,
+ * через граф идёт тишина.
+ */
+const SUSPEND_ON_PAUSE = !isLinux
+
+/*
+ * Откуда <audio> берёт файл. На Linux — по http://127.0.0.1 (src-tauri/src/media_stream.rs), а не blob:-адресом:
+ * у blob WebKitGTK не буферизует файл на диск, и GStreamer читает файлы больше ~2 МБ со сдвигом — после
+ * перемотки, повторного запуска трека, а порой и с самого старта звучал кусок дальше нужного
+ * (у коротких треков — их конец), позиция в плеере врала. asset:// WebKitGTK для медиа не открывает.
+ */
+const STREAM_MEDIA = isLinux
 
 /* Плавная пауза/старт, сек */
 const PAUSE_FADE = 0.14
@@ -224,15 +247,20 @@ export class AudioEngine {
     for (let i = 0; i < 2; i++) {
       const el = new Audio()
       el.preload = 'auto'
+      /* Адрес 127.0.0.1 — другой источник: без CORS Web Audio получил бы от элемента тишину */
+      if (STREAM_MEDIA) el.crossOrigin = 'anonymous'
       /* Скорость меняется без изменения тональности */
       el.preservesPitch = true
+      /* WebKitGTK (Linux) знает только старое имя свойства */
+      const legacy = el as HTMLAudioElement & { webkitPreservesPitch?: boolean }
+      legacy.webkitPreservesPitch = true
       const gain = this.ctx.createGain()
       gain.gain.value = i === 0 ? 1 : 0
       const channels = this.ctx.createGain()
       this.ctx.createMediaElementSource(el).connect(gain)
       gain.connect(channels)
       channels.connect(this.fader)
-      this.decks.push({ el, gain, channels, baseRate: 1, expectPause: 0, expectPlay: 0, url: null, trackId: null, token: 0, pending: null })
+      this.decks.push({ el, gain, channels, baseRate: 1, expectPause: 0, expectPlay: 0, url: null, tempFile: null, trackId: null, token: 0, pending: null })
       this.bindDeck(i)
     }
   }
@@ -277,7 +305,8 @@ export class AudioEngine {
     const ctx = this.ctx as AudioContext & { setSinkId?: (id: string) => Promise<void> }
     if (typeof ctx.setSinkId === 'function') {
       await ctx.setSinkId(deviceId === 'default' ? '' : deviceId)
-    } else if (deviceId && deviceId !== 'default') {
+    } else if (deviceId && deviceId !== 'default' && isWindows) {
+      /* Без setSinkId (WebKitGTK на Linux) выбора устройства в настройках нет: сохранённый id просто не применяем */
       throw new Error('Эта версия WebView2 не поддерживает выбор устройства. Обнови Microsoft Edge WebView2 Runtime.')
     }
   }
@@ -510,8 +539,7 @@ export class AudioEngine {
       this.silence(i)
       d.el.removeAttribute('src')
       d.el.load()
-      if (d.url) URL.revokeObjectURL(d.url)
-      d.url = null
+      this.releaseSource(d)
     })
     this.setPlaying(false)
     this.events.onTime(0)
@@ -532,6 +560,7 @@ export class AudioEngine {
     this.playEl(active).catch((e) => console.warn('Не удалось воспроизвести:', e))
     if (this.transition) {
       this.playEl(this.decks[this.transition.outIdx]).catch(() => {})
+      this.thawTransition()
       this.armTransitionTimer()
     }
     this.rampTo(this.fader.gain, 1, PAUSE_FADE)
@@ -552,7 +581,8 @@ export class AudioEngine {
       this.pauseTimer = null
       this.decks.forEach((d) => this.pauseEl(d))
       /* Вместе с контекстом замирают и кривые кроссфейда — после паузы переход продолжится с того же места */
-      void this.ctx.suspend().catch(() => {})
+      if (SUSPEND_ON_PAUSE) void this.ctx.suspend().catch(() => {})
+      else this.freezeTransition()
     }, PAUSE_FADE * 1000 + 20)
   }
 
@@ -644,28 +674,36 @@ export class AudioEngine {
     this.silence(idx)
     const job = (async () => {
       try {
-        const bytes = await readFile(track.filePath)
-        if (deck.token !== token) return false
-        const url = URL.createObjectURL(
-          new Blob([bytes as unknown as BlobPart], { type: audioMime(track.filePath) })
-        )
-        if (deck.url) URL.revokeObjectURL(deck.url)
+        const url = await this.sourceUrl(track.filePath, audioMime(track.filePath))
+        if (deck.token !== token) {
+          if (!STREAM_MEDIA) URL.revokeObjectURL(url)
+          return false
+        }
+        this.releaseSource(deck)
         deck.url = url
         deck.el.src = url
         let ok = await waitReady(deck.el)
         if (!ok && deck.token === token) {
           // FFmpeg decodes only for playback; the imported source file stays untouched.
           const decoded = await invoke<string>('decode_media_audio', { path: track.filePath })
+          /* На Linux дека играет WAV прямо с диска — файл удалит releaseSource */
+          let kept = false
           try {
             if (deck.token !== token) return false
-            const pcm = await readFile(decoded)
-            if (deck.token !== token) return false
-            const decodedUrl = URL.createObjectURL(new Blob([pcm as unknown as BlobPart], { type: 'audio/wav' }))
-            if (deck.url) URL.revokeObjectURL(deck.url)
+            const decodedUrl = await this.sourceUrl(decoded, 'audio/wav')
+            if (deck.token !== token) {
+              if (!STREAM_MEDIA) URL.revokeObjectURL(decodedUrl)
+              return false
+            }
+            this.releaseSource(deck)
             deck.url = decodedUrl
+            if (STREAM_MEDIA) {
+              deck.tempFile = decoded
+              kept = true
+            }
             deck.el.src = decodedUrl
             ok = await waitReady(deck.el)
-          } finally { await remove(decoded).catch(() => {}) }
+          } finally { if (!kept) await remove(decoded).catch(() => {}) }
         }
         return ok && deck.token === token
       } catch (e) {
@@ -703,6 +741,31 @@ export class AudioEngine {
     this.armTransitionTimer()
   }
 
+  /** Пауза без ctx.suspend: кривые перехода останавливаются на текущих значениях */
+  private freezeTransition() {
+    const tr = this.transition
+    if (!tr || tr.frozenLeft !== undefined) return
+    tr.frozenLeft = Math.max(0, tr.endAt - this.ctx.currentTime)
+    const now = this.ctx.currentTime
+    for (const g of [this.decks[tr.outIdx].gain.gain, this.decks[this.active].gain.gain]) {
+      const v = g.value
+      g.cancelScheduledValues(0)
+      g.setValueAtTime(v, now)
+    }
+  }
+
+  /** После такой паузы переход доигрывается с того же места за оставшееся время */
+  private thawTransition() {
+    const tr = this.transition
+    if (!tr || tr.frozenLeft === undefined) return
+    const left = tr.frozenLeft
+    delete tr.frozenLeft
+    const now = this.ctx.currentTime + 0.005
+    tr.endAt = now + left
+    this.rampTo(this.decks[tr.outIdx].gain.gain, 0, left)
+    this.rampTo(this.decks[this.active].gain.gain, 1, left)
+  }
+
   private armTransitionTimer() {
     const tr = this.transition
     if (!tr) return
@@ -731,6 +794,21 @@ export class AudioEngine {
       this.setNow(out.gain.gain, 0)
       this.setNow(inGain, 1)
     }
+  }
+
+  /** Адрес файла для <audio>: на Linux — http://127.0.0.1 (см. STREAM_MEDIA), иначе blob: из прочитанных байтов */
+  private async sourceUrl(path: string, type: string): Promise<string> {
+    if (STREAM_MEDIA) return invoke<string>('media_stream_url', { path })
+    const bytes = await readFile(path)
+    return URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type }))
+  }
+
+  /** Дека отпускает свой файл: blob:-адрес освобождается, временный WAV удаляется */
+  private releaseSource(d: Deck) {
+    if (d.url?.startsWith('blob:')) URL.revokeObjectURL(d.url)
+    d.url = null
+    if (d.tempFile) void remove(d.tempFile).catch(() => {})
+    d.tempFile = null
   }
 
   private silence(idx: number) {

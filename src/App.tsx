@@ -29,6 +29,7 @@ import VideoGifHost from './components/VideoGifEditor'
 import AppBackdrop from './components/AppBackdrop'
 import UpdateToast from './components/UpdateToast'
 import { startUpdater } from './lib/updater'
+import { copyText } from './lib/clipboard'
 import {
   activeParticleKind,
   customIdOf,
@@ -57,6 +58,7 @@ import { setPlaybackClock } from './lib/playbackClock'
 import type { TrackUpdates } from './components/views/TrackEditModal'
 import { MINI_COMMAND_EVENT, MINI_HELLO_EVENT, MINI_STATE_EVENT, type MiniCommand, type MiniState } from './lib/miniBridge'
 import { DEFAULT_DISCORD_PARTS, normalizeDiscordParts, type DiscordParts } from './lib/discord'
+import { NATIVE_SYSTEM_MEDIA, useSystemMedia, type SystemMediaAction } from './lib/systemMedia'
 import { I18nProvider, useI18n } from './i18n'
 import { loadMiniPreferences, useMiniPreferences } from './lib/miniPreferences'
 import PersonalizationHost from './components/PersonalizationHost'
@@ -1131,7 +1133,7 @@ function AppInner() {
   const handleCopyTitle = useCallback(
     async (trackId: number) => {
       const tr = tracks.find((x) => x.id === trackId)
-      if (tr) await navigator.clipboard.writeText(tr.title)
+      if (tr) await copyText(tr.title)
     },
     [tracks]
   )
@@ -1139,7 +1141,7 @@ function AppInner() {
   const handleCopyArtist = useCallback(
     async (trackId: number) => {
       const tr = tracks.find((x) => x.id === trackId)
-      if (tr) await navigator.clipboard.writeText(tr.artist)
+      if (tr) await copyText(tr.artist)
     },
     [tracks]
   )
@@ -1147,7 +1149,7 @@ function AppInner() {
   const handleCopyTitleArtist = useCallback(
     async (trackId: number) => {
       const tr = tracks.find((x) => x.id === trackId)
-      if (tr) await navigator.clipboard.writeText(`${tr.title} - ${tr.artist}`)
+      if (tr) await copyText(`${tr.title} - ${tr.artist}`)
     },
     [tracks]
   )
@@ -1155,7 +1157,7 @@ function AppInner() {
   const handleCopyPath = useCallback(
     async (trackId: number) => {
       const tr = tracks.find((x) => x.id === trackId)
-      if (tr) await navigator.clipboard.writeText(tr.filePath)
+      if (tr) await copyText(tr.filePath)
     },
     [tracks]
   )
@@ -1318,10 +1320,11 @@ function AppInner() {
 
   /*
    * Медиаклавиши «Далее»/«Назад» (клавиатура, гарнитура) Chromium отдаёт в mediaSession.
-   * Play/Pause не трогаем: их получают сами <audio>, и движок это уже отслеживает
+   * Play/Pause не трогаем: их получают сами <audio>, и движок это уже отслеживает.
+   * На Linux WebKitGTK этого не делает — там MPRIS (useSystemMedia ниже)
    */
   useEffect(() => {
-    const ms = typeof navigator !== 'undefined' ? navigator.mediaSession : undefined
+    const ms = typeof navigator !== 'undefined' && !NATIVE_SYSTEM_MEDIA ? navigator.mediaSession : undefined
     if (!ms) return
     const set = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
       try {
@@ -1346,6 +1349,38 @@ function AppInner() {
     },
     []
   )
+
+  /* Linux: «Сейчас играет» в системе и медиаклавиши через MPRIS (src/lib/systemMedia.ts) */
+  const handleSystemMedia = useCallback(
+    (action: SystemMediaAction, positionSec?: number) => {
+      const eng = engineRef.current
+      /* Пока трек грузится, «играет» — то, что случится после загрузки */
+      const playing = eng ? (eng.isSwitching ? eng.willPlay : eng.isPlaying) : false
+      if (action === 'toggle' || (action === 'play' && !playing) || ((action === 'pause' || action === 'stop') && playing)) {
+        handlePlayPause()
+      }
+      if (action === 'stop') handleSeek(0)
+      else if (action === 'next') handleNext()
+      else if (action === 'previous') handlePrev()
+      else if (action === 'seek' && positionSec !== undefined) handleSeek(positionSec)
+    },
+    [handlePlayPause, handleNext, handlePrev, handleSeek]
+  )
+  useSystemMedia({
+    enabled: rpcReady,
+    track: selectedTrack,
+    privateTitle: t('discord.privateTitle'),
+    isPlaying,
+    duration,
+    rate: rpcRate,
+    seekTick,
+    getPosition: () => {
+      /* Пока новый трек грузится, движок ещё играет старый — как у Discord */
+      const eng = engineRef.current
+      return eng && eng.currentTrackId === selectedTrack?.id ? eng.currentTime : currentTime
+    },
+    onAction: handleSystemMedia,
+  })
 
   const handleVolumeChange = useCallback(
     (p: number) => {
@@ -2195,17 +2230,17 @@ function AppInner() {
         isQueueOpen={isQueueOpen}
         onToggleQueue={() => setIsQueueOpen((v) => !v)}
         onCopyTitle={
-          selectedTrack ? () => navigator.clipboard.writeText(selectedTrack.title) : undefined
+          selectedTrack ? () => void copyText(selectedTrack.title) : undefined
         }
         onCopyArtist={
           selectedTrack
-            ? () => navigator.clipboard.writeText(selectedTrack.artist)
+            ? () => void copyText(selectedTrack.artist)
             : undefined
         }
         onCopyTitleArtist={
           selectedTrack
             ? () =>
-                navigator.clipboard.writeText(
+                void copyText(
                   `${selectedTrack.title} - ${selectedTrack.artist}`
                 )
             : undefined

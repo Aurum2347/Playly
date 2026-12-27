@@ -36,15 +36,15 @@
   flex-wrap: wrap;
   gap: 8px 10px;
   margin-inline-start: auto;
+  flex: 1 1 auto;
   min-width: 0;
 }
-/* Без выделения панели нет совсем; с выделением кнопки не обрезаются, а переносятся */
+/* Без выделения панели нет совсем; с выделением - одна строка, как в LikedView.css */
 .playlist-view .selection-actions {
   display: none;
   align-items: center;
   justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 8px 10px;
+  gap: 8px;
   margin-inline-start: auto;
 }
 .playlist-view .selection-actions.visible {
@@ -59,7 +59,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 18px;
+  padding: 10px 14px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--panel);
@@ -92,6 +92,10 @@
   background: var(--danger-hover);
   border-color: var(--danger-border);
   color: var(--danger);
+}
+/* Узкая панель: одни значки (как в LikedView.css), здесь - чтобы перебить отступы выше */
+@container selbar (max-width: 560px) {
+  .playlist-view .selection-actions .btn { width: var(--btn-h, 36px); padding: 0; justify-content: center; }
 }
 
 

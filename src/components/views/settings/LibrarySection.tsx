@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useI18n } from '../../../i18n'
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
+import { anyCaseExtensions } from '../../../lib/platform'
 import { PACK_EXT, PACK_UNDO_EVENT, loadLastImport, requestPackOpen } from '../../../lib/pack'
 
 type SyncMode = 'auto' | 'manual'
@@ -181,7 +182,7 @@ export default function LibrarySection({
             <button
               className="btn"
               onClick={() => {
-                void openDialog({ multiple: false, filters: [{ name: t('pack.filter'), extensions: [PACK_EXT] }] }).then((p) => {
+                void openDialog({ multiple: false, filters: [{ name: t('pack.filter'), extensions: anyCaseExtensions([PACK_EXT]) }] }).then((p) => {
                   if (typeof p === 'string') requestPackOpen(p)
                 })
               }}

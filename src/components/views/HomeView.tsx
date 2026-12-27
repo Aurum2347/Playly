@@ -7,6 +7,7 @@ import CoverMenu, { type CoverMenuTarget } from '../CoverMenu'
 import { computeMenuPosition, useContextMenu, usePresence } from './shared'
 import { useI18n } from '../../i18n'
 import { useCoverColor } from '../../lib/coverColor'
+import { copyText } from '../../lib/clipboard'
 import './HomeView.css'
 
 interface HomeViewProps extends TrackActionHandlers {
@@ -288,7 +289,7 @@ function TextCopyMenu({ target, onClose }: { target: { x: number; y: number; tra
   const pos = computeMenuPosition(shown.x, shown.y, TEXT_MENU_W, TEXT_MENU_H)
   const copy = (text: string) => {
     onClose()
-    navigator.clipboard.writeText(text).catch(() => {})
+    void copyText(text)
   }
   const tr = shown.track
 

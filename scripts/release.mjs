@@ -8,6 +8,8 @@
  *   npm run release -- --notes-file=notes.md            описание релиза из файла (markdown, можно с картинками)
  *   npm run release -- --merge-latest=win/latest.json   дописать в latest.json платформы из сборки под другую ОС
  *   npm run release -- --upload …                       доложить файлы в уже опубликованный релиз (нужен gh)
+ *   npm run release -- --with-linux "Что нового"        на Windows: заодно собрать Linux в Docker (npm run build:linux)
+ *                                                       и положить AppImage, .deb, .rpm и запись linux-x86_64 в тот же latest.json
  *
  * 1. Проверяет, что версия одинаковая во всех местах.
  * 2. Собирает и подписывает ключом ~/.tauri/playly.key:
@@ -136,6 +138,24 @@ if (isWin) {
       signature: readFileSync(join(appimageDir, `${appimage}.sig`), 'utf8').trim(),
       url: download(appimage),
     },
+  }
+}
+
+/* Linux из Docker на той же машине (Windows): сборка подписывается тем же ключом */
+if (isWin && flag('--with-linux')) {
+  console.log('\n▶ Сборка под Linux в Docker…\n')
+  const linux = spawnSync('node', [join(root, 'scripts', 'build-linux.mjs')], { cwd: root, env, stdio: 'inherit' })
+  if (linux.status !== 0) fail('Сборка под Linux не удалась — смотрите вывод выше')
+  const linuxDir = join(root, 'release-linux')
+  const appimage = findIn(linuxDir, (f) => f.endsWith('.AppImage') && f.includes(version))
+  if (!appimage || !existsSync(join(linuxDir, `${appimage}.sig`))) fail(`Не найден AppImage или его подпись в ${linuxDir}`)
+  for (const f of readdirSync(linuxDir).filter((f) => f.includes(version) && /\.(AppImage|deb|rpm)$/.test(f))) {
+    copyFileSync(join(linuxDir, f), join(out, f))
+    files.push(f)
+  }
+  platforms['linux-x86_64'] = {
+    signature: readFileSync(join(linuxDir, `${appimage}.sig`), 'utf8').trim(),
+    url: download(appimage),
   }
 }
 

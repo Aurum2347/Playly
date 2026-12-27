@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { invoke } from '@tauri-apps/api/core'
 import { createPortal } from 'react-dom'
 import {
   enable as enableAutostart,
@@ -36,6 +37,11 @@ export default function SystemSection({
   getReferencedCovers,
 }: SystemSectionProps) {
   const prefs = usePrefs()
+  /* Без значка в трее (GNOME без расширения AppIndicator) окно при закрытии сворачивается — уведомлять не о чем */
+  const [trayAvailable, setTrayAvailable] = useState(true)
+  useEffect(() => {
+    invoke<boolean>('tray_available').then(setTrayAvailable, () => {})
+  }, [])
   const {
     lang,
     setLang,
@@ -152,6 +158,7 @@ export default function SystemSection({
             </label>
           </div>
         </div>
+        {trayAvailable && (
         <div className="setting-row">
           <div className="setting-info">
             <div className="setting-name">{t('trayNotice.setting')}</div>
@@ -164,6 +171,7 @@ export default function SystemSection({
             </label>
           </div>
         </div>
+        )}
       </div>
 
       <div className="settings-section">

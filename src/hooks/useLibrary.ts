@@ -19,6 +19,7 @@ import {
 } from '../lib/libraryMatch'
 import { writeLibraryJson } from '../lib/libraryFiles'
 import { open } from '@tauri-apps/plugin-dialog'
+import { anyCaseExtensions } from '../lib/platform'
 import {
   loadPlayHistory,
   loadPlaylists,
@@ -264,7 +265,7 @@ export default function useLibrary(options: UseLibraryOptions) {
     try {
       const selected = await open({
         multiple: true,
-        filters: [{ name: tRef.current('settings.profile.audioFilter'), extensions: SUPPORTED_EXT }],
+        filters: [{ name: tRef.current('settings.profile.audioFilter'), extensions: anyCaseExtensions(SUPPORTED_EXT) }],
       })
       if (!selected) return []
       return await addTracksFromPaths(Array.isArray(selected) ? selected : [selected])

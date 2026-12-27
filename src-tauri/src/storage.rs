@@ -114,9 +114,19 @@ fn apply_icon(
 #[tauri::command]
 pub async fn create_icon_shortcut(app: tauri::AppHandle) -> Result<(), String> {
     let dir = icon_dir(&app)?;
+    #[cfg(windows)]
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    #[cfg(unix)]
-    let desktop = app.path().desktop_dir().map_err(|e| e.to_string())?;
+    /* В AppImage current_exe — /tmp/.mount_XXX/…, эта папка исчезает после выхода; сам файл образа — в $APPIMAGE */
+    #[cfg(target_os = "linux")]
+    let exe = match std::env::var_os("APPIMAGE").filter(|p| !p.is_empty()) {
+        Some(p) => std::path::PathBuf::from(p),
+        None => std::env::current_exe().map_err(|e| e.to_string())?,
+    };
+    #[cfg(target_os = "linux")]
+    let home = app.path().home_dir().map_err(|e| e.to_string())?;
+    /* desktop_dir читает ~/.config/user-dirs.dirs (то же, что xdg-user-dir DESKTOP) */
+    #[cfg(target_os = "linux")]
+    let desktop = app.path().desktop_dir().unwrap_or_else(|_| home.join("Desktop"));
     tauri::async_runtime::spawn_blocking(move || {
         #[cfg(windows)]
         {
@@ -141,32 +151,105 @@ pub async fn create_icon_shortcut(app: tauri::AppHandle) -> Result<(), String> {
                 return Err("PowerShell не смог создать ярлык".into());
             }
         }
-        #[cfg(unix)]
+        #[cfg(target_os = "linux")]
         {
+            use std::os::unix::fs::PermissionsExt;
             let png = dir.join("custom-icon.png");
             if !png.is_file() {
                 return Err("Сначала примените иконку".into());
             }
-            let escape = |s: &str| {
-                s.replace('\\', "\\\\")
-                    .replace('"', "\\\"")
-                    .replace('`', "\\`")
-                    .replace('$', "\\$")
-            };
-            let file = desktop.join("Playly Custom.desktop");
-            let content = format!(
-                "[Desktop Entry]\nType=Application\nName=Playly\nExec=\"{}\"\nIcon={}\nTerminal=false\n",
-                escape(&exe.to_string_lossy()),
-                png.display()
-            );
-            replace(&file, content.as_bytes())?;
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(file, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+            let content = desktop_entry(&exe.to_string_lossy(), &png.to_string_lossy());
+            /* Меню приложений: $XDG_DATA_HOME/applications (по умолчанию ~/.local/share/applications) */
+            let data_home = std::env::var_os("XDG_DATA_HOME")
+                .map(std::path::PathBuf::from)
+                .filter(|p| p.is_absolute())
+                .unwrap_or_else(|| home.join(".local").join("share"));
+            let apps = data_home.join("applications");
+            fs::create_dir_all(&apps).map_err(|e| e.to_string())?;
+            let mut files = vec![apps.join("playly-custom.desktop")];
+            /* Рабочий стол — только если такая папка есть (во многих окружениях её нет) */
+            if desktop.is_dir() {
+                files.push(desktop.join("Playly Custom.desktop"));
+            }
+            for (i, file) in files.iter().enumerate() {
+                replace(file, content.as_bytes())?;
+                fs::set_permissions(file, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+                /* GNOME запускает ярлык с рабочего стола, только если он помечен как доверенный */
+                if i > 0 {
+                    let _ = crate::system::host_command("gio")
+                        .args(["set", "-t", "string"])
+                        .arg(file)
+                        .args(["metadata::trusted", "true"])
+                        .stdout(std::process::Stdio::null())
+                        .stderr(std::process::Stdio::null())
+                        .status();
+                }
+            }
         }
         Ok(())
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// Текст .desktop для ярлыка. Exec — по спецификации Desktop Entry: путь в кавычках,
+/// внутри \ " ` $ экранируются, % удваивается, затем обратные слеши ещё раз (правило для строк)
+#[cfg(any(target_os = "linux", test))]
+fn desktop_entry(exe: &str, icon: &str) -> String {
+    let quoted = exe
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('`', "\\`")
+        .replace('$', "\\$")
+        .replace('%', "%%");
+    let string = |s: &str| {
+        s.replace('\\', "\\\\")
+            .replace('\n', "\\n")
+            .replace('\r', "\\r")
+            .replace('\t', "\\t")
+    };
+    /* StartupWMClass: GTK берёт WM_CLASS (и app_id в Wayland) из имени программы — mainBinaryName «playly» */
+    format!(
+        "[Desktop Entry]\nType=Application\nName=Playly\nExec=\"{}\"\nIcon={}\nTerminal=false\nCategories=AudioVideo;Audio;Player;\nStartupWMClass=playly\n",
+        string(&quoted),
+        string(icon)
+    )
+}
+
+/// Файл рядом с аудио с тем же именем и расширением ext (без учёта регистра: song.LRC, Song.lrc).
+/// Сначала точное совпадение, затем то же имя с другим регистром расширения, затем любой регистр
+pub fn find_sidecar(audio: &Path, ext: &str) -> Option<std::path::PathBuf> {
+    let exact = audio.with_extension(ext);
+    if exact.is_file() {
+        return Some(exact);
+    }
+    /* В Windows файловая система и так не различает регистр */
+    if cfg!(windows) {
+        return None;
+    }
+    let stem = audio.file_stem()?.to_str()?;
+    let dir = match audio.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    };
+    let mut loose = None;
+    for entry in fs::read_dir(dir).ok()?.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        let Some((s, e)) = name.rsplit_once('.') else { continue };
+        if !e.eq_ignore_ascii_case(ext) || !s.to_lowercase().eq(&stem.to_lowercase()) {
+            continue;
+        }
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        if s == stem {
+            return Some(path);
+        }
+        loose.get_or_insert(path);
+    }
+    loose
 }
 
 pub(crate) fn replace(path: &Path, bytes: &[u8]) -> Result<(), String> {
@@ -190,7 +273,9 @@ pub fn save_track_lyrics(path: String, text: String) -> Result<(), String> {
         return Err("Недоступный трек или слишком большой текст".into());
     }
     let _lock = AUDIO_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    replace(&audio.with_extension("lrc"), text.as_bytes())
+    /* Уже есть song.LRC — переписываем его, а не заводим рядом второй song.lrc */
+    let sidecar = find_sidecar(audio, "lrc").unwrap_or_else(|| audio.with_extension("lrc"));
+    replace(&sidecar, text.as_bytes())
 }
 
 const LIBRARY_FILES: [&str; 5] = [
@@ -399,6 +484,38 @@ mod tests {
             expected_offset += bytes.len();
         }
         assert_eq!(ico.len(), expected_offset);
+    }
+
+    #[test]
+    fn desktop_entry_escapes_exec() {
+        let text = desktop_entry("/home/u/My $Apps/\"x\"`y`\\100%.AppImage", "/home/u/icon.png");
+        assert!(text.contains("Exec=\"/home/u/My \\\\$Apps/\\\\\"x\\\\\"\\\\`y\\\\`\\\\\\\\100%%.AppImage\"\n"));
+        assert!(text.contains("Icon=/home/u/icon.png\n"));
+        assert!(text.contains("StartupWMClass=playly\n"));
+    }
+
+    #[test]
+    fn sidecar_is_found_in_any_case() {
+        let dir = std::env::temp_dir().join(format!("playly-sidecar-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let audio = dir.join("Song.mp3");
+        fs::write(&audio, b"x").unwrap();
+        assert_eq!(find_sidecar(&audio, "lrc"), None);
+        fs::write(dir.join("Song.LRC"), b"[00:01]a").unwrap();
+        let found = find_sidecar(&audio, "lrc").unwrap();
+        assert!(found.file_name().unwrap().to_string_lossy().eq_ignore_ascii_case("Song.lrc"));
+        assert_eq!(fs::read(found).unwrap(), b"[00:01]a");
+        #[cfg(unix)]
+        {
+            /* Точное имя важнее совпадения без учёта регистра */
+            fs::write(dir.join("Song.lrc"), b"exact").unwrap();
+            assert_eq!(find_sidecar(&audio, "lrc"), Some(dir.join("Song.lrc")));
+            fs::remove_file(dir.join("Song.lrc")).unwrap();
+            fs::remove_file(dir.join("Song.LRC")).unwrap();
+            fs::write(dir.join("song.Lrc"), b"loose").unwrap();
+            assert_eq!(find_sidecar(&audio, "lrc"), Some(dir.join("song.Lrc")));
+        }
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -2,7 +2,8 @@ import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import './index.css'
-import '@fontsource/noto-color-emoji'
+/* Эмодзи из @fontsource/noto-color-emoji, но системный шрифт вперёд (WebKitGTK не рисует OpenType-SVG) */
+import './i18n/fonts/emoji.css'
 import { installTooltips } from './lib/tooltips'
 import { installIconMotion } from './lib/iconMotion'
 

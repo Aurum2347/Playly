@@ -177,7 +177,14 @@ fn notice_window(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
 }
 
 fn place_notice(app: &tauri::AppHandle, w: &tauri::WebviewWindow) {
-    let Some(monitor) = app.primary_monitor().ok().flatten() else { return };
+    /* В X11 основной монитор часто не задан (primary_monitor = None): берём монитор главного окна или первый */
+    let monitor = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| app.get_webview_window("main").and_then(|m| m.current_monitor().ok().flatten()))
+        .or_else(|| app.available_monitors().ok().and_then(|list| list.into_iter().next()));
+    let Some(monitor) = monitor else { return };
     let scale = monitor.scale_factor();
     let area = monitor.work_area();
     let (ax, ay) = (area.position.x as f64, area.position.y as f64);
@@ -227,4 +234,52 @@ pub fn hide_tray_notice(app: tauri::AppHandle) {
     if let Some(w) = app.get_webview_window(NOTICE_LABEL) {
         let _ = w.hide();
     }
+}
+
+/// Запуск внешней программы (файловый менеджер, ffmpeg, dbus-send) с окружением системы, а не Playly.
+/// Внутри AppImage окружение переписано под вшитые библиотеки (GTK_PATH, GIO_EXTRA_MODULES, GST_*, XDG_DATA_DIRS…),
+/// а GDK_BACKEND и WEBKIT_DISABLE_DMABUF_RENDERER ставит сам Playly (linux_env_defaults в main.rs) —
+/// чужой программе это всё не нужно и может ей помешать. На Windows — обычный Command::new
+pub fn host_command<S: AsRef<std::ffi::OsStr>>(program: S) -> std::process::Command {
+    #[allow(unused_mut)]
+    let mut cmd = std::process::Command::new(program);
+    #[cfg(target_os = "linux")]
+    {
+        /* Что выставили мы сами — убираем, если пользователь не задал это заранее (тогда остаётся *_ORIG) */
+        for key in ["GDK_BACKEND", "WEBKIT_DISABLE_DMABUF_RENDERER"] {
+            if std::env::var_os(format!("PLAYLY_SET_{key}")).is_some() {
+                cmd.env_remove(key);
+            }
+        }
+        if std::env::var_os("APPIMAGE").is_some() {
+            const APPIMAGE_VARS: [&str; 14] = [
+                "GTK_PATH", "GTK_EXE_PREFIX", "GTK_DATA_PREFIX", "GTK_IM_MODULE_FILE", "GIO_EXTRA_MODULES",
+                "GDK_PIXBUF_MODULE_FILE", "GDK_PIXBUF_MODULEDIR", "GSETTINGS_SCHEMA_DIR", "GST_PLUGIN_PATH",
+                "GST_PLUGIN_SYSTEM_PATH", "GST_PLUGIN_SYSTEM_PATH_1_0", "GST_PLUGIN_SCANNER", "GST_REGISTRY",
+                "PYTHONHOME",
+            ];
+            for key in APPIMAGE_VARS {
+                cmd.env_remove(key);
+            }
+            /* Списки путей: исходное значение (*_ORIG), если его сохранили, иначе — без папок самого AppImage */
+            let appdir = std::env::var_os("APPDIR").map(std::path::PathBuf::from);
+            for key in ["LD_LIBRARY_PATH", "XDG_DATA_DIRS", "PATH", "PYTHONPATH", "PERLLIB", "QT_PLUGIN_PATH"] {
+                if let Some(orig) = std::env::var_os(format!("{key}_ORIG")) {
+                    cmd.env(key, orig);
+                    continue;
+                }
+                let (Some(dir), Some(value)) = (appdir.as_ref(), std::env::var_os(key)) else { continue };
+                let kept: Vec<_> = std::env::split_paths(&value).filter(|p| !p.starts_with(dir)).collect();
+                match std::env::join_paths(&kept) {
+                    Ok(v) if !kept.is_empty() => {
+                        cmd.env(key, v);
+                    }
+                    _ => {
+                        cmd.env_remove(key);
+                    }
+                }
+            }
+        }
+    }
+    cmd
 }

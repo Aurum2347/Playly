@@ -3,6 +3,7 @@ import Logo from '../../Logo'
 import { readSettingsRaw, removeSettingsKeys, writeSettingsRaw } from './helpers'
 import { notify, reportError } from '../../../lib/feedback'
 import { useI18n } from '../../../i18n'
+import { isLinux } from '../../../lib/platform'
 import {
   applyIconSvg,
   createIconShortcut,
@@ -232,7 +233,8 @@ export default function IconEditor() {
           {t('iconEditor.shortcut')}
         </button>
       </div>
-      <p className="setting-desc">{t('iconEditor.note')}</p>
+      {/* Подсказка про панель задач Windows; на Linux значок в доке берётся из .desktop-файла */}
+      {!isLinux && <p className="setting-desc">{t('iconEditor.note')}</p>}
     </div>
   )
 }

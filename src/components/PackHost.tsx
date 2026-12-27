@@ -62,8 +62,10 @@ export default function PackHost({ tracks, libraryFolder, addTracksFromPaths, cr
     const list = tracksRef.current.filter((tr) => set.has(tr.id))
     if (list.length === 0) return
     const title = name || (list.length === 1 ? `${list[0].artist ? list[0].artist + ' - ' : ''}${list[0].title}` : t('pack.defaultName'))
-    const dest = await save({ defaultPath: safeFileName(title) + '.' + PACK_EXT, filters: [{ name: t('pack.filter'), extensions: [PACK_EXT] }] })
-    if (!dest) return
+    const picked = await save({ defaultPath: safeFileName(title) + '.' + PACK_EXT, filters: [{ name: t('pack.filter'), extensions: [PACK_EXT] }] })
+    if (!picked) return
+    /* Диалог GTK не дописывает расширение из фильтра сам */
+    const dest = picked.toLowerCase().endsWith('.' + PACK_EXT) ? picked : picked + '.' + PACK_EXT
     setBusy(t('pack.exporting'))
     setProgress(0)
     try {

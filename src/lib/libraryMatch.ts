@@ -9,7 +9,8 @@ export interface DiskFile {
   mtime: number
 }
 
-/* Пути Windows не различают регистр и оба вида слешей */
+/* Пути Windows не различают регистр и оба вида слешей (на Linux регистр важен).
+   Своя проверка вместо lib/platform: scripts/test.mjs грузит этот модуль без его импортов */
 const caseless = typeof navigator === 'undefined' || /windows/i.test(navigator.userAgent)
 
 export function normPath(p: string): string {

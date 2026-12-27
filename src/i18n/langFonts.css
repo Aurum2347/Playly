@@ -1,27 +1,66 @@
 /* ===== Шрифты для письменностей, которых нет в Inter =====
  * Inter (в сборке) покрывает латиницу, кириллицу, греческий и вьетнамский. Для остальных языков после
- * Inter идут системные шрифты Windows этой письменности: латиница внутри текста остаётся в Inter.
+ * Inter идут системные шрифты Windows этой письменности (они ближе к Segoe UI, и с ними Windows выглядит
+ * как раньше), потом шрифты Linux и в конце свои Noto Sans из сборки: на голом Linux без шрифтов нужной
+ * письменности текст всё равно рисуется. Свои файлы скачиваются, только когда на экране есть их буквы.
+ * Латиница внутри текста остаётся в Inter.
  * Атрибут lang ставит I18nProvider (<html lang>), правила действуют во всех окнах Playly.
  */
+@import './fonts/scripts.css';
+@import './fonts/cjk-names.css';
+
+:root {
+  /* Свои шрифты письменностей (fonts/scripts.css) — можно дописывать в любой стек через var() */
+  --noto-scripts: 'Noto Sans Arabic Variable', 'Noto Sans Hebrew Variable', 'Noto Sans Devanagari Variable',
+    'Noto Sans Thai Variable', 'Noto Sans Georgian Variable', 'Noto Sans Armenian Variable';
+  --emoji-fonts: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji';
+}
+
+/* CJK: своих полных шрифтов нет (это мегабайты), поэтому после Windows — системные шрифты Linux своего
+   региона: один иероглиф в китайском, японском и корейском рисуется по-разному */
 html:lang(zh-CN) body {
-  font-family: 'Inter', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  font-family: 'Inter', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC',
+    'Noto Sans SC', 'WenQuanYi Micro Hei', 'WenQuanYi Zen Hei', 'Segoe UI', var(--emoji-fonts), sans-serif;
 }
 html:lang(zh-TW) body {
-  font-family: 'Inter', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'Segoe UI', sans-serif;
+  font-family: 'Inter', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'Noto Sans CJK TC', 'Source Han Sans TC',
+    'Noto Sans TC', 'WenQuanYi Micro Hei', 'WenQuanYi Zen Hei', 'Segoe UI', var(--emoji-fonts), sans-serif;
 }
 html:lang(ja) body {
-  font-family: 'Inter', 'Yu Gothic UI', 'Meiryo UI', 'Meiryo', 'Segoe UI', sans-serif;
+  font-family: 'Inter', 'Yu Gothic UI', 'Meiryo UI', 'Meiryo', 'Noto Sans CJK JP', 'Source Han Sans JP',
+    'Source Han Sans', 'Noto Sans JP', 'IPAexGothic', 'IPAGothic', 'TakaoGothic', 'Segoe UI', var(--emoji-fonts),
+    sans-serif;
 }
 html:lang(ko) body {
-  font-family: 'Inter', 'Malgun Gothic', 'Segoe UI', sans-serif;
+  font-family: 'Inter', 'Malgun Gothic', 'Noto Sans CJK KR', 'Source Han Sans KR', 'Noto Sans KR', 'NanumGothic',
+    'UnDotum', 'Segoe UI', var(--emoji-fonts), sans-serif;
 }
 html:lang(th) body {
-  font-family: 'Inter', 'Leelawadee UI', 'Segoe UI', sans-serif;
+  font-family: 'Inter', 'Leelawadee UI', 'Noto Sans Thai Variable', 'Segoe UI', var(--emoji-fonts), sans-serif;
 }
 html:lang(hi) body {
-  font-family: 'Inter', 'Nirmala UI', 'Segoe UI', sans-serif;
+  font-family: 'Inter', 'Nirmala UI', 'Noto Sans Devanagari Variable', 'Segoe UI', var(--emoji-fonts), sans-serif;
 }
-html:lang(ar) body, html:lang(fa) body, html:lang(he) body,
-html:lang(ka) body, html:lang(hy) body {
-  font-family: 'Inter', 'Segoe UI', 'Segoe UI Historic', sans-serif;
+/* Арабский, иврит, грузинский и армянский в Windows есть в самом Segoe UI */
+html:lang(ar) body, html:lang(fa) body {
+  font-family: 'Inter', 'Segoe UI', 'Noto Sans Arabic Variable', 'Segoe UI Historic', var(--emoji-fonts), sans-serif;
+}
+html:lang(he) body {
+  font-family: 'Inter', 'Segoe UI', 'Noto Sans Hebrew Variable', 'Segoe UI Historic', var(--emoji-fonts), sans-serif;
+}
+html:lang(ka) body {
+  font-family: 'Inter', 'Segoe UI', 'Noto Sans Georgian Variable', 'Segoe UI Historic', var(--emoji-fonts), sans-serif;
+}
+html:lang(hy) body {
+  font-family: 'Inter', 'Segoe UI', 'Noto Sans Armenian Variable', 'Segoe UI Historic', var(--emoji-fonts), sans-serif;
+}
+
+/* Список языков показывает все названия разом, на любом языке интерфейса. Начало стека — как у body
+   главного окна (App.css), дальше всё, чтобы 44 названия рисовались и без системных шрифтов.
+   'Playly CJK Names' (fonts/cjk-names.css) — только 12 знаков из названий 简体中文, 繁體中文, 日本語, 한국어,
+   каждый в начертании своего региона. В общие стеки его не ставить: в чужом тексте эти знаки
+   выбивались бы из остальных иероглифов. */
+.language-picker .language-native {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Inter',
+    'Nirmala UI', 'Leelawadee UI', var(--noto-scripts), 'Playly CJK Names', var(--emoji-fonts), sans-serif;
 }

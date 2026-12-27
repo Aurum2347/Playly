@@ -44,6 +44,7 @@
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px 10px;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -51,9 +52,21 @@
 .selectionActions {
   display: none;
   align-items: center;
-  flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px 10px;
+  gap: 8px;
+  /* Одна строка: панель занимает свободное место шапки, не больше. Подписи сжимаются
+   * с многоточием, а в узкой панели остаются одни значки (полный текст - в подсказке).
+   * min-width - пять кнопок-значков, чуть сжатых; ещё уже - и шапка переносит панель целиком. */
+  flex: 1 1 0;
+  min-width: 176px;
+  container: selbar / inline-size;
+}
+
+.selectionActions .btn { flex: 0 1 auto; min-width: 0; }
+.selLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@container selbar (max-width: 560px) {
+  .selLabel { display: none; }
+  .selectionActions .btn { width: var(--btn-h, 36px); padding: 0; }
 }
 
 .selectionActions.visible {

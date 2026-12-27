@@ -47,30 +47,103 @@ fn has_ext(path: &Path, exts: &[String]) -> bool {
         .and_then(|e| e.to_str())
         .map(|e| {
             let e = e.to_ascii_lowercase();
-            exts.iter().any(|x| *x == e)
+            exts.contains(&e)
         })
         .unwrap_or(false)
 }
 
-/// Обходит папку; visit возвращает false — обход прекращается
-fn walk(dir: &Path, depth: u32, visit: &mut dyn FnMut(&Path, &fs::Metadata) -> bool) -> bool {
+/// Папки корзины (.Trash-1000 на флешках, .Trashes): удалённые файлы — не библиотека
+fn is_trash(name: &std::ffi::OsStr) -> bool {
+    name.to_str().is_some_and(|n| n.starts_with(".Trash"))
+}
+
+/// Что уже обойдено: ключ — (устройство, inode), так одна папка не обходится дважды и ссылки не зацикливаются
+#[derive(Default)]
+struct Walked {
+    #[cfg(unix)]
+    dirs: std::collections::HashSet<(u64, u64)>,
+    #[cfg(unix)]
+    files: std::collections::HashSet<(u64, u64)>,
+    /* Ссылки и глубина, на которой их нашли: разворачиваются после обхода настоящих папок */
+    #[cfg(unix)]
+    links: Vec<(PathBuf, u32)>,
+}
+
+#[cfg(unix)]
+fn file_id(meta: &fs::Metadata) -> (u64, u64) {
+    use std::os::unix::fs::MetadataExt;
+    (meta.dev(), meta.ino())
+}
+
+/// Обходит папку; visit возвращает false — обход прекращается.
+/// В Linux символические ссылки на файлы и папки разворачиваются, но только после обхода настоящих папок:
+/// файл, до которого можно дойти и напрямую, и по ссылке, попадает в список один раз (по настоящему пути).
+/// В Windows ссылки и junction-точки не разворачиваем, как и раньше: в профиле пользователя их много
+/// и они ведут в уже просмотренные папки («Мои документы/Моя музыка» и т. п.)
+fn walk(root: &Path, depth: u32, visit: &mut dyn FnMut(&Path, &fs::Metadata) -> bool) -> bool {
+    let mut walked = Walked::default();
+    #[cfg(unix)]
+    if let Ok(meta) = fs::metadata(root) {
+        walked.dirs.insert(file_id(&meta));
+    }
+    if !walk_dir(root, depth, visit, &mut walked) {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        let mut i = 0;
+        while i < walked.links.len() {
+            let (link, at) = walked.links[i].clone();
+            i += 1;
+            /* fs::metadata идёт по ссылке до конца; битая ссылка — пропускаем */
+            let Ok(meta) = fs::metadata(&link) else { continue };
+            if meta.is_dir() {
+                if at < MAX_DEPTH && walked.dirs.insert(file_id(&meta)) && !walk_dir(&link, at + 1, visit, &mut walked) {
+                    return false;
+                }
+            } else if meta.is_file() && walked.files.insert(file_id(&meta)) && !visit(&link, &meta) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/* В Windows Walked пустой и только передаётся дальше */
+#[cfg_attr(not(unix), allow(clippy::only_used_in_recursion))]
+fn walk_dir(dir: &Path, depth: u32, visit: &mut dyn FnMut(&Path, &fs::Metadata) -> bool, walked: &mut Walked) -> bool {
     if depth > MAX_DEPTH {
         return true;
     }
     let Ok(rd) = fs::read_dir(dir) else { return true };
     for entry in rd.flatten() {
         let Ok(ft) = entry.file_type() else { continue };
-        /* Ссылки не разворачиваем: так не попадём в цикл */
+        let path = entry.path();
         if ft.is_symlink() {
+            #[cfg(unix)]
+            if !is_trash(&entry.file_name()) {
+                walked.links.push((path, depth));
+            }
             continue;
         }
-        let path = entry.path();
         if ft.is_dir() {
-            if !walk(&path, depth + 1, visit) {
+            if is_trash(&entry.file_name()) {
+                continue;
+            }
+            /* Та же папка ещё раз (bind mount) — не обходим */
+            #[cfg(unix)]
+            match entry.metadata() {
+                Ok(meta) if walked.dirs.insert(file_id(&meta)) => {}
+                _ => continue,
+            }
+            if !walk_dir(&path, depth + 1, visit, walked) {
                 return false;
             }
         } else if ft.is_file() {
             let Ok(meta) = entry.metadata() else { continue };
+            /* Жёсткие ссылки внутри папки показываем все; запоминаем, чтобы не повторять их по символической ссылке */
+            #[cfg(unix)]
+            walked.files.insert(file_id(&meta));
             if !visit(&path, &meta) {
                 return false;
             }
@@ -254,23 +327,24 @@ pub fn watch_library_folder(
     *slot = Some(watcher);
 
     /* Собираем пачку событий и отправляем одно уведомление. Поток завершится, когда watcher удалят (tx закроется) */
-    thread::spawn(move || loop {
-        let Ok(first) = rx.recv() else { break };
-        let started = Instant::now();
-        let mut count = first;
-        loop {
-            match rx.recv_timeout(QUIET) {
-                Ok(n) => {
-                    count += n;
-                    if started.elapsed() > MAX_BATCH {
-                        break;
+    thread::spawn(move || {
+        while let Ok(first) = rx.recv() {
+            let started = Instant::now();
+            let mut count = first;
+            loop {
+                match rx.recv_timeout(QUIET) {
+                    Ok(n) => {
+                        count += n;
+                        if started.elapsed() > MAX_BATCH {
+                            break;
+                        }
                     }
+                    Err(mpsc::RecvTimeoutError::Timeout) => break,
+                    Err(mpsc::RecvTimeoutError::Disconnected) => return,
                 }
-                Err(mpsc::RecvTimeoutError::Timeout) => break,
-                Err(mpsc::RecvTimeoutError::Disconnected) => return,
             }
+            let _ = app.emit_to("main", LIBRARY_FS_EVENT, count);
         }
-        let _ = app.emit_to("main", LIBRARY_FS_EVENT, count);
     });
     Ok(())
 }
@@ -301,5 +375,58 @@ mod tests {
         let f = status_of(&full.to_string_lossy());
         assert!(f.exists && f.readable);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn scanned(root: &Path) -> Vec<String> {
+        let mut out = Vec::new();
+        walk(root, 0, &mut |p, _| {
+            out.push(p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"));
+            true
+        });
+        out.sort();
+        out
+    }
+
+    #[test]
+    fn trash_folders_are_skipped() {
+        let dir = std::env::temp_dir().join(format!("playly-trash-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join(".Trash-1000/files")).unwrap();
+        fs::create_dir_all(dir.join("Album")).unwrap();
+        fs::write(dir.join(".Trash-1000/files/old.mp3"), b"x").unwrap();
+        fs::write(dir.join("Album/a.mp3"), b"x").unwrap();
+        assert_eq!(scanned(&dir), vec!["Album/a.mp3"]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn symlinks_are_followed_once_without_loops() {
+        use std::os::unix::fs::symlink;
+        let base = std::env::temp_dir().join(format!("playly-links-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let root = base.join("lib");
+        let outside = base.join("outside");
+        fs::create_dir_all(root.join("Album")).unwrap();
+        fs::create_dir_all(outside.join("Deep")).unwrap();
+        fs::write(root.join("Album/a.mp3"), b"x").unwrap();
+        fs::write(outside.join("b.mp3"), b"x").unwrap();
+        fs::write(outside.join("Deep/c.mp3"), b"x").unwrap();
+        fs::write(base.join("single.mp3"), b"x").unwrap();
+        /* Папка и файл снаружи — по ссылкам; ссылки на уже обойдённое и петли — не повторяются */
+        symlink(&outside, root.join("Linked")).unwrap();
+        symlink(&outside, root.join("Linked again")).unwrap();
+        symlink(base.join("single.mp3"), root.join("single.mp3")).unwrap();
+        symlink(root.join("Album/a.mp3"), root.join("a-link.mp3")).unwrap();
+        symlink(&root, root.join("Album/loop")).unwrap();
+        symlink(&outside, outside.join("Deep/back")).unwrap();
+        symlink(base.join("missing.mp3"), root.join("broken.mp3")).unwrap();
+        let found = scanned(&root);
+        assert_eq!(found.len(), 4, "{found:?}");
+        assert!(found.contains(&"Album/a.mp3".to_string()));
+        assert!(found.contains(&"single.mp3".to_string()));
+        assert!(found.iter().any(|p| p.ends_with("/b.mp3")));
+        assert!(found.iter().any(|p| p.ends_with("/Deep/c.mp3")));
+        let _ = fs::remove_dir_all(&base);
     }
 }

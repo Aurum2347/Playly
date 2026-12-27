@@ -4,6 +4,14 @@
  * сама она не включается: только звук снова направляется на вернувшееся устройство.
  */
 
+/*
+ * Выбор устройства вывода возможен, только если AudioContext умеет setSinkId (WebView2 на Windows).
+ * WebKitGTK на Linux его не умеет и устройств вывода не перечисляет — тогда и выбора устройства,
+ * и автопаузы при отключении нет (следить не за чем).
+ */
+export const outputDevicesSupported =
+  typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype && !!globalThis.navigator?.mediaDevices?.enumerateDevices
+
 interface Snapshot {
   /* Реальные устройства вывода (без псевдоустройств Windows «default» и «communications») */
   ids: Set<string>
@@ -45,7 +53,7 @@ export interface DeviceWatchHandlers {
 /** Следит за подключением устройств; возвращает функцию отписки */
 export function watchOutputDevices(h: DeviceWatchHandlers): () => void {
   const media = navigator.mediaDevices
-  if (!media?.addEventListener) return () => {}
+  if (!outputDevicesSupported || !media?.addEventListener) return () => {}
   let prev: Snapshot | null = null
   let alive = true
   let seq = 0

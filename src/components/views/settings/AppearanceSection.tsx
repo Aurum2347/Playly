@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { join } from '@tauri-apps/api/path'
 import { exists, readFile, writeFile } from '@tauri-apps/plugin-fs'
 import { open } from '@tauri-apps/plugin-dialog'
+import { anyCaseExtensions } from '../../../lib/platform'
 import {
   activateFont,
   applyTheme,
@@ -215,7 +216,7 @@ export default function AppearanceSection({
       const selected = await open({
         multiple: false,
         filters: [
-          { name: t('settings.appearance.fontsFilter'), extensions: ['ttf', 'otf', 'woff', 'woff2'] },
+          { name: t('settings.appearance.fontsFilter'), extensions: anyCaseExtensions(['ttf', 'otf', 'woff', 'woff2']) },
         ],
       })
       if (!selected || Array.isArray(selected)) return

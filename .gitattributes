@@ -1,0 +1,4 @@
+# Файлы, которые читает Linux (пакеты, Docker, тесты в контейнерах): всегда LF, даже при core.autocrlf
+src-tauri/linux/* text eol=lf
+scripts/linux/** text eol=lf
+*.sh text eol=lf
